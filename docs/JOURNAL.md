@@ -126,3 +126,32 @@ Old tags that no node was likely to hold (`job-start-cold.sh`, one sample, the t
 - Fractions of a core: affinity cannot do them. 0.5 CPU becomes 1.
 
 **Part 1, checked again** (`attack.sh`): Landlock alone, as root with all capabilities and no chroot, blocks signals, ptrace, `/proc/<pid>/{mem,environ,root,fd}`, writes, TCP and abstract sockets; not reads of host files, setuid, chroot or UDP. A directory descriptor left open by the daemon does not reach the sandbox (it starts normally).
+
+## 2026-12-22 · GPU: nvproxy works nested (`experiments/gpu/`, t4-small and a10g-small)
+**It works**, first try, with `--nested --nvproxy`: `nvidia-smi`, PyTorch 2.5.1 (CUDA 12.4) matmul with a checked result, a training step.
+- Host driver 620.73.04 on both flavors. gVisor knew 620.70.10 at most. The headers that define the interface (`src/common/sdk/nvidia/inc`, `uvm_ioctl.h`, `nv-ioctl*.h`, `nvos.h`, `nv_escape.h`) are identical in NVIDIA's open sources of both versions, so patch 0004 adds one line. For a driver we do not know yet, `--nvproxy-driver-version=<nearest known>` should do the same (not run), after the same comparison.
+
+Two runs each, native → sandbox (`run.sh <build> gpu.sh <flavor>`)
+| | t4-small | a10g-small |
+|---|---|---|
+| 8192² matmul, TFLOPS | 4.03, 3.95 → 3.98, 3.92 | 23.5, 23.4 → 23.4, 23.4 |
+| training step, ms | 31.5, 31.5 → 31.9, 31.7 | 12.0, 12.0 → 12.0, 12.0 |
+| result of a small op back on the CPU, µs | 21, 22 → 21, 21 | 28, 25 → 24, 23 |
+| ordinary memory to GPU, GB/s | 6.2, 6.1 → 4.7, 4.8 | 13.1, 13.1 → 12.9, 12.9 |
+| pinned memory to GPU, GB/s | 6.2, 6.3 → 6.2, 6.2 | 13.4, 13.4 → 13.4, 13.4 |
+| CUDA init, s | 0.18, 0.13 → 0.21, 0.18 | 0.14, 0.12 → 0.20, 0.19 |
+| `import torch`, s | 1.5, 1.4 → 2.8, 2.4 | 1.5, 1.4 → 3.0, 2.6 |
+| `nvidia-smi -L` with exec, ms | 28 → 57 | 28 → 65 |
+Computing costs nothing; reading many files does (`import torch`).
+
+**Pooled** (`pooled.sh`, t4-small, own rootfs, 2 CPUs, 6 GB)
+- Driver files: 56+ bind mounts make a start take 312 to 348 ms. Copying the compute libraries once per Job (376 MB, 149 ms) and mounting that one directory: 71 to 88 ms, against 72 ms without GPU. Needs `LD_LIBRARY_PATH` or `ldconfig` inside.
+- Two sandboxes on one GPU: about 1.7 TFLOPS each. When one holds 13 GB, the other gets "CUDA out of memory".
+- Checkpoint before CUDA is used, restore, then CUDA: works (33 ms, 389 ms with the 56+ mounts).
+- **Checkpoint while a process uses CUDA fails, and the sandbox is dead afterwards** ("nvproxy: object handle … is not restorable").
+- The memory limit kills a CUDA process like any other, and the GPU works afterwards.
+
+**Gap: host memory of the driver** (`hostmem.sh`, limit 1 GB): ordinary pinned memory counts, write-combined memory does not (the Job's cgroup sees it), managed memory does not (the Job's cgroup does not see it either, also without gVisor). libcuda refuses more than 256 MB of the first two here, but that check runs inside the sandbox, so it protects nothing.
+
+**First version of that test was wrong:** it measured after the process had ended and showed 0 MB for all.
+**Not tested:** several GPUs, MIG, other flavors, graphics and video, `apt`-installed CUDA, long training.

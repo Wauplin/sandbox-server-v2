@@ -55,6 +55,16 @@ What they do not do:
 - Zombies count as processes: the sandbox's first process must reap them.
 - No limit on disk or network bandwidth, nor on the memory of the gofer (a separate process).
 
+## GPU
+`--nvproxy` works with `--nested` (`experiments/gpu/`): the same uids, capabilities, chroot and seccomp as without GPU (✔). The gofer serves only the listed GPU devices from `/dev`.
+
+It is a weaker boundary, by nature:
+- **The host's NVIDIA driver is reachable.** nvproxy checks which ioctls pass, then forwards them to a large kernel driver. A bug there is a way out that gVisor does not close.
+- **GPU memory is shared, without a limit:** one sandbox can take it all (✔).
+- **The memory limit misses what the driver allocates:** `cuMemHostAlloc` with write-combining, managed memory (✔). 3 GB of managed memory passed under a 1 GB limit.
+
+So: **one GPU sandbox per GPU Job** for users who do not trust each other. Several per GPU only for one owner.
+
 ## Rules for the daemon
 - `--nested-hide` must list the runsc directory, `--root`, the bundles, and any file with a secret. The paths must exist when the sandbox starts (startup fails otherwise), and must not be replaced by a new directory afterwards.
 - Use one `--root` for all sandboxes: the host uids are reserved in it.
