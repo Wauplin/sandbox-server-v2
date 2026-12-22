@@ -426,6 +426,11 @@ func (s *Server) create(ctx context.Context, req CreateRequest) (*Sandbox, error
 	}
 	defer log.Close()
 	flags := []string{"--network=sandbox", "--network-proxy-path=" + sock, s.overlayFlag(&b.req)}
+	if s.cfg.MaxBoxes <= 8 {
+		// The default cache holds fewer files than an ordinary image. Each cached
+		// file costs descriptors and ~10 KB, too much for a crowded host.
+		flags = append(flags, "--dcache=50000")
+	}
 	if b.gpu {
 		flags = append(flags, "--nvproxy")
 		if b.rootfs == "/" {

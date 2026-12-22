@@ -6,3 +6,4 @@
 | 1 | images | Opus 5.6 medium | registry → rootfs, cache, benchmarks | 213,958 | 35 | 28m56s |
 | 2 | network gateway | Opus 5.6 medium | userspace gateway, policy, link patch | 290,213 | 46 | 35m59s |
 | 3 | hardening, limits, GPU | Opus 5.6 medium | patches 0003 and 0004, SECURITY.md, nvproxy | 186,466 | 74 | 44m20s |
+| 4 | alternatives and benchmarks | Opus 5.6 medium | QEMU, UML, proot, root + Landlock, gVisor tuning | 231,295 | 66 | 59m05s |
