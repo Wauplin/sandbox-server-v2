@@ -82,6 +82,7 @@ type Sandbox struct {
 	Token     string    `json:"token,omitempty"`
 	req       CreateRequest
 	rootfs    string
+	image     *images.Image // held while the sandbox exists; nil: the Job's own
 	env       []string
 	mu        sync.Mutex
 	procs     map[string]*Proc
@@ -111,6 +112,7 @@ type Snapshot struct {
 	SizeKB  int64         `json:"size_kb"`
 	Req     CreateRequest `json:"-"`
 	rootfs  string
+	image   *images.Image // held
 	env     []string
 }
 
@@ -315,9 +317,14 @@ func (s *Server) Begin(req CreateRequest) (string, *creation, error) {
 	return id, c, nil
 }
 
-func (s *Server) create(ctx context.Context, req CreateRequest) (*Sandbox, error) {
+func (s *Server) create(ctx context.Context, req CreateRequest) (_ *Sandbox, err error) {
 	t0 := time.Now()
 	b := &Sandbox{ID: newID(6), Name: req.Name, Image: req.Image, State: "starting", Created: t0, Token: newID(32), procs: map[string]*Proc{}, req: req}
+	defer func() {
+		if err != nil {
+			b.image.Release()
+		}
+	}()
 	var snap *Snapshot
 	switch {
 	case req.Snapshot != "":
@@ -326,6 +333,9 @@ func (s *Server) create(ctx context.Context, req CreateRequest) (*Sandbox, error
 		s.mu.Unlock()
 		if snap == nil {
 			return nil, bad("unknown snapshot %q", req.Snapshot)
+		}
+		if b.image, err = snap.image.Hold(); err != nil {
+			return nil, err
 		}
 		b.Image, b.rootfs, b.env = snap.Req.Image, snap.rootfs, mergeEnv(snap.env, req.Env)
 		if req.Workdir == "" {
@@ -347,6 +357,7 @@ func (s *Server) create(ctx context.Context, req CreateRequest) (*Sandbox, error
 		if err != nil {
 			return nil, bad("pulling %s: %v", req.Image, err)
 		}
+		b.image = img
 		if err := s.installGuest(img.Rootfs); err != nil {
 			return nil, err
 		}
@@ -411,7 +422,6 @@ func (s *Server) create(ctx context.Context, req CreateRequest) (*Sandbox, error
 	}
 	b.req.Network = &policy
 	sock := filepath.Join(b.dir, "net.sock")
-	var err error
 	if b.net, err = gateway.New(policy, sock); err != nil {
 		return fail(bad("network: %v", err))
 	}
@@ -493,6 +503,7 @@ func (s *Server) Delete(b *Sandbox) {
 	b.mu.Unlock()
 	s.runsc("delete", "-force", b.ID).Run()
 	b.net.Close()
+	b.image.Release()
 	s.mu.Lock()
 	delete(s.boxes, b.ID)
 	s.mu.Unlock()
@@ -500,13 +511,21 @@ func (s *Server) Delete(b *Sandbox) {
 	os.Remove(filepath.Join(s.cfg.StateDir, "oom", b.ID+".json"))
 }
 
-func (s *Server) Snapshot(b *Sandbox) (*Snapshot, error) {
+func (s *Server) Snapshot(b *Sandbox) (_ *Snapshot, err error) {
 	if b.gpu {
 		// A checkpoint while CUDA is in use fails and ends the sandbox.
 		return nil, bad("a sandbox with a GPU cannot be snapshotted: create it with gpu=false")
 	}
 	sn := &Snapshot{ID: newID(6), From: b.ID, Created: time.Now(), Req: b.req, rootfs: b.rootfs, env: b.env}
 	sn.Req.Image = b.Image
+	if sn.image, err = b.image.Hold(); err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			sn.image.Release()
+		}
+	}()
 	dir := filepath.Join(s.cfg.StateDir, "s", sn.ID)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err

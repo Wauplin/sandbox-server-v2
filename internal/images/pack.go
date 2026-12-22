@@ -306,6 +306,10 @@ func (s *Store) readPack(ctx context.Context, digest, dir string, charge func(in
 			if err != nil {
 				return nil, err
 			}
+			if err := out.Truncate(files[i].Size); err != nil { // see copySparse
+				out.Close()
+				return nil, err
+			}
 			larges[i] = &large{f: out}
 			larges[i].left.Store(files[i].Size)
 		}
@@ -343,9 +347,6 @@ func (s *Store) readPack(ctx context.Context, digest, dir string, charge func(in
 				}
 			}
 			if l.left.Add(-int64(len(b))) == 0 {
-				if err := l.f.Truncate(e.Size); err != nil {
-					return err
-				}
 				if err := setMeta(int(l.f.Fd()), e); err != nil {
 					return err
 				}

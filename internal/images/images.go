@@ -6,6 +6,9 @@
 //	cacheDir/refs/<hash>.json              last digest seen for a tag
 //	cacheDir/tmp/<id>/                     work in progress, committed by rename
 //
+// The images used least recently are deleted to keep the cache within a budget,
+// see evict.go.
+//
 // A rootfs must only be served read-only: its files are the ones of every
 // other image that holds the same layer. Its content is untrusted: read it from
 // the host with Image.Open, never with os.Open, which follows its symlinks.
@@ -39,6 +42,10 @@ type Image struct {
 	Files      int64    `json:"files"`
 	Compressed int64    `json:"compressed"`        // bytes to download without a cache
 	Skipped    int      `json:"skipped,omitempty"` // archive members left out: device nodes
+	Layers     []string `json:"layers"`            // names in the cache, each once
+	Disk       int64    `json:"disk"`              // bytes the rootfs takes besides its layers
+
+	held *os.File // see hold
 }
 
 // Open opens a regular file of the image, resolving symlinks inside it.
@@ -74,6 +81,9 @@ type Options struct {
 	// MaxSize bounds what an image may write, in bytes (default 30 GiB: a small
 	// Job has 50 GB of disk, and going over kills it).
 	MaxSize int64
+	// Budget bounds the cache on disk, in bytes (default: SBX_IMAGE_CACHE_MB, or
+	// 30 GiB, which leaves 20 GB of a small Job to its sandboxes and snapshots).
+	Budget int64
 	// Shared is a directory that outlives the Job, normally on a mounted bucket:
 	// layers found there are not downloaded from the registry, and pulled ones
 	// are added in the background unless SharedReadOnly is set. Whoever writes
@@ -101,7 +111,15 @@ type Store struct {
 	layers   flight[*layerWork]
 	slots    chan struct{} // layers extracted at once
 
-	bg       sync.WaitGroup // writes to the shared cache
+	mu         sync.Mutex // guards the rest of this block, see evict.go
+	pending    int64      // bytes reserved by work in progress
+	claimed    int64      // bytes other processes know of, at least pending
+	trash      int64      // bytes evicted and not deleted yet
+	discarded  chan struct{}
+	seenImages map[string]*Image // by name; content never changes
+	seenLayers map[string]int64  // size on disk
+
+	bg       sync.WaitGroup // writes to the shared cache, deletions
 	bgSlots  chan struct{}
 	bgCtx    context.Context
 	bgCancel context.CancelFunc
@@ -132,13 +150,18 @@ func Open(cacheDir string, opt Options) (*Store, error) {
 	if opt.MaxSize == 0 {
 		opt.MaxSize = 30 << 30
 	}
+	if opt.Budget == 0 {
+		opt.Budget = defaultBudget()
+	}
+	opt.MaxSize = min(opt.MaxSize, opt.Budget)
 	if opt.Mirrors == nil {
 		opt.Mirrors = map[string][]string{"docker.io": {"https://mirror.gcr.io"}}
 	}
 	if opt.Log == nil {
 		opt.Log = func(string, ...any) {}
 	}
-	s := &Store{dir: dir, opt: opt, slots: make(chan struct{}, maxLayers), bgSlots: make(chan struct{}, max(1, runtime.NumCPU()/2))}
+	s := &Store{dir: dir, opt: opt, slots: make(chan struct{}, maxLayers), bgSlots: make(chan struct{}, max(1, runtime.NumCPU()/2)),
+		seenImages: map[string]*Image{}, seenLayers: map[string]int64{}}
 	s.bgCtx, s.bgCancel = context.WithCancel(context.Background())
 	if err := s.claimTmp(); err != nil {
 		return nil, err
@@ -164,7 +187,8 @@ func Open(cacheDir string, opt Options) (*Store, error) {
 	return s, nil
 }
 
-func (s *Store) claimTmp() error {
+// sweep removes the temporary files of dead processes.
+func (s *Store) sweep() error {
 	root := filepath.Join(s.dir, "tmp")
 	old, err := os.ReadDir(root)
 	if err != nil {
@@ -185,7 +209,15 @@ func (s *Store) claimTmp() error {
 			return err
 		}
 	}
-	if s.tmp, err = os.MkdirTemp(root, ""); err != nil {
+	return nil
+}
+
+func (s *Store) claimTmp() error {
+	err := s.sweep()
+	if err != nil {
+		return err
+	}
+	if s.tmp, err = os.MkdirTemp(filepath.Join(s.dir, "tmp"), ""); err != nil {
 		return err
 	}
 	if s.lock, err = os.Create(filepath.Join(s.tmp, "lock")); err != nil {
@@ -194,7 +226,8 @@ func (s *Store) claimTmp() error {
 	return unix.Flock(int(s.lock.Fd()), unix.LOCK_EX|unix.LOCK_NB)
 }
 
-// Flush waits until the shared cache holds every layer pulled so far.
+// Flush waits until the shared cache holds every layer pulled so far, and
+// evicted images are deleted.
 func (s *Store) Flush() { s.bg.Wait() }
 
 // Close stops writes to the shared cache and removes this process's temporary files. Images stay.
@@ -236,17 +269,28 @@ func Pull(ctx context.Context, ref, cacheDir string) (*Image, error) {
 // A digest that is cached needs no network. A tag is resolved (see TagTTL); when the
 // registry cannot be reached or limits the rate, the last digest seen for it is
 // used if that image is cached.
+//
+// The image is held: it stays in the cache until its Release. When images in
+// use leave no room for this one, Pull fails.
 func (s *Store) Pull(ctx context.Context, ref string) (*Image, error) {
 	r, err := parseRef(ref)
 	if err != nil {
 		return nil, err
 	}
-	img, err := s.images.do(ctx, r.String(), func(ctx context.Context) (*Image, error) { return s.pull(ctx, r) })
-	if err != nil {
-		return nil, fmt.Errorf("pull %s: %w", r, err)
+	for range 5 { // again if the image, or a layer it needs, was evicted before we held it
+		var img *Image
+		img, err = s.images.do(ctx, r.String(), func(ctx context.Context) (*Image, error) { return s.pull(ctx, r) })
+		if err == nil {
+			img, err = img.Hold() // a copy: callers may change theirs
+		}
+		if err == nil {
+			return img, nil
+		}
+		if !errors.Is(err, errEvicted) {
+			break
+		}
 	}
-	c := *img // callers may change theirs
-	return &c, nil
+	return nil, fmt.Errorf("pull %s: %w", r, err)
 }
 
 func (s *Store) pull(ctx context.Context, r reference) (*Image, error) {
@@ -446,6 +490,12 @@ func (s *Store) build(ctx context.Context, rem *remote, digest string, m manifes
 	// the merge below follows their order. An image may name a layer twice.
 	layers := make([]*layerWork, len(m.Layers))
 	charges := make([]*atomic.Int64, len(m.Layers))
+	holds := make([]*os.File, len(m.Layers))
+	defer func() {
+		for _, h := range holds {
+			h.Close() // nil is fine
+		}
+	}()
 	first := map[string]int{}
 	for i, d := range m.Layers {
 		img.Compressed += d.Size
@@ -453,12 +503,15 @@ func (s *Store) build(ctx context.Context, rem *remote, digest string, m manifes
 			continue
 		}
 		first[d.Digest] = i
+		img.Layers = append(img.Layers, strings.TrimPrefix(d.Digest, "sha256:"))
 		c := s.layers.join(ctx, d.Digest, func(ctx context.Context, charged *atomic.Int64) (*layerWork, error) {
 			return s.layer(ctx, rem, d, charged)
 		})
 		charges[i] = &c.charged
 		run(func() (err error) {
-			layers[i], err = c.wait(ctx)
+			if layers[i], err = c.wait(ctx); err == nil {
+				holds[i], err = hold(layers[i].dir)
+			}
 			return err
 		})
 	}
@@ -510,6 +563,12 @@ func (s *Store) build(ctx context.Context, rem *remote, digest string, m manifes
 	}
 	merged := time.Now()
 
+	img.Disk = treeDisk(root) + serverFiles
+	if err := s.reserve(ctx, img.Disk); err != nil {
+		return nil, err
+	}
+	reserved := img.Disk
+	defer func() { s.settle(&reserved, nil) }() // after the removal of tmp
 	tmp, err := os.MkdirTemp(s.tmp, "image")
 	if err != nil {
 		return nil, err
@@ -529,7 +588,7 @@ func (s *Store) build(ctx context.Context, rem *remote, digest string, m manifes
 	if err := os.WriteFile(filepath.Join(tmp, "image.json"), b, 0o600); err != nil {
 		return nil, err
 	}
-	if err := commit(tmp, s.imageDir(digest)); err != nil {
+	if err := s.settle(&reserved, func() error { return commit(tmp, s.imageDir(digest)) }); err != nil {
 		return nil, err
 	}
 	s.opt.Log("%s: layers %v, merge %v, link %d names %v, total %v", digest,
@@ -574,14 +633,20 @@ func (s *Store) layer(ctx context.Context, rem *remote, d descriptor, charged *a
 		return nil, ctx.Err()
 	}
 	start := time.Now()
+	var reserved int64
 	charge := func(n int64) error {
 		if n < 0 || charged.Add(n) > s.opt.MaxSize {
 			return s.tooLarge()
 		}
+		if err := s.reserve(ctx, n); err != nil {
+			return err
+		}
+		reserved += n
 		return ctx.Err()
 	}
 	// store runs fill on a temporary directory and commits the result.
 	store := func(from string, fill func(dir string) (*layerWork, error)) (*layerWork, error) {
+		defer func() { s.settle(&reserved, nil) }() // after the removal of tmp
 		tmp, err := os.MkdirTemp(s.tmp, "layer")
 		if err != nil {
 			return nil, err
@@ -599,7 +664,10 @@ func (s *Store) layer(ctx context.Context, rem *remote, d descriptor, charged *a
 		}
 		w.dir = final
 		s.opt.Log("layer %.19s from %s: %7.1f MB, %6d entries, %v", d.Digest, from, float64(d.Size)/1e6, len(w.index), time.Since(start).Round(time.Millisecond))
-		return w, commit(tmp, final)
+		return w, s.settle(&reserved, func() error {
+			s.seenLayers[filepath.Base(final)] = layerDisk(w.index)
+			return commit(tmp, final)
+		})
 	}
 	if s.opt.Shared != "" && d.Size >= sharedMin {
 		w, err := store("shared cache", func(dir string) (*layerWork, error) { return s.readPack(ctx, d.Digest, dir, charge) })
@@ -624,6 +692,11 @@ func (s *Store) layer(ctx context.Context, rem *remote, d descriptor, charged *a
 		return w, nil
 	}
 	s.share(func() {
+		held, err := hold(w.dir)
+		if err != nil {
+			return
+		}
+		defer held.Close()
 		start := time.Now()
 		if err := s.writePack(s.bgCtx, d.Digest, w); err != nil {
 			s.opt.Log("shared cache: write layer %s: %v", d.Digest, err)

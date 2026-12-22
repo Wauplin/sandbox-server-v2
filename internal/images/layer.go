@@ -305,6 +305,10 @@ func setMeta(fd int, e *entry) error {
 
 // copySparse skips blocks of zeros instead of writing them.
 func copySparse(f *os.File, r io.Reader, size int64) error {
+	// First: XFS allocates much more than is written to a file that grows.
+	if err := f.Truncate(size); err != nil {
+		return err
+	}
 	buf := bufPool.Get().([]byte)
 	defer bufPool.Put(buf) //nolint:staticcheck
 	var off int64
@@ -326,7 +330,7 @@ func copySparse(f *os.File, r io.Reader, size int64) error {
 	if off != size {
 		return io.ErrUnexpectedEOF
 	}
-	return f.Truncate(size)
+	return nil
 }
 
 func allZero(b []byte) bool {
