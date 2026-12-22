@@ -104,3 +104,8 @@ Old tags that no node was likely to hold (`job-start-cold.sh`, one sample, the t
 - After a sentry escape the policy does not hold: there is no network namespace (see SECURITY.md).
 - Mode all reaches any public service with the Job's IP, including this Job's own public URL (the daemon's token protects it).
 - Limits, not gaps: IPv4 only, no ping to the outside, no QUIC or UDP for host rules, no WebSocket over plain HTTP for host rules. A sandbox can hold 1024 connections, up to 2 MB of gateway memory each. No bandwidth limit.
+
+## 2026-12-22 · Host start and forks
+- Start of a host (`bench/startup/start.py`, 4 Jobs): 14.0-14.5 s, of which 13-14 s in the platform's SCHEDULING stage. The client sees the server 0.14-0.32 s after it starts; creating a sandbox and its first command add 0.34-0.48 s.
+- Not our Job spec (`bench/startup/spec.py`, 3 rounds, six Jobs at once): plain 15.3-19.4 s, volume 17.3-20.5, expose 15.6-18.6, volume + expose 21.2-21.5. The same spec gave 5 s and 14 s at different times of the evening: measure again before quoting a number.
+- gVisor does not restore processes started by `runsc exec`. Added "services", children of init: a live HTTP server and its in-memory counter go on in two forks (`tests/test_fork.py`).
