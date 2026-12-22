@@ -1,0 +1,107 @@
+diff --git a/pkg/tcpip/link/fdbased/endpoint.go b/pkg/tcpip/link/fdbased/endpoint.go
+index 22b7bb4..6be2ebe 100644
+--- a/pkg/tcpip/link/fdbased/endpoint.go
++++ b/pkg/tcpip/link/fdbased/endpoint.go
+@@ -733,12 +733,29 @@ func (e *endpoint) writePacket(pkt *stack.PacketBuffer) tcpip.Error {
+ 	for _, v := range views {
+ 		iovecs = rawfile.AppendIovecFromBytes(iovecs, v, numIovecs)
+ 	}
+-	if errno := rawfile.NonBlockingWriteIovec(fd, iovecs); errno != 0 {
++	errno := rawfile.NonBlockingWriteIovec(fd, iovecs)
++	if errno == unix.EAGAIN && e.waitWritable(fd) {
++		errno = rawfile.NonBlockingWriteIovec(fd, iovecs)
++	}
++	if errno != 0 {
+ 		return tcpip.TranslateErrno(errno)
+ 	}
+ 	return nil
+ }
+ 
++// waitWritable waits for room in the socket of a link without Ethernet headers
++// (a Unix socket to a userspace peer), whose buffer holds only a few packets of
++// the largest MTU: dropping them would halve the throughput. The wait is short,
++// so a peer that stops reading only makes the link lossy.
++func (e *endpoint) waitWritable(fd int) bool {
++	if e.hdrSize != 0 {
++		return false
++	}
++	events := []rawfile.PollEvent{{FD: int32(fd), Events: unix.POLLOUT}}
++	n, errno := rawfile.BlockingPoll(&events[0], 1, &unix.Timespec{Nsec: 20e6})
++	return errno == 0 && n > 0 && events[0].Revents&unix.POLLOUT != 0
++}
++
+ func (e *endpoint) sendBatch(batchFDInfo fdInfo, pkts []*stack.PacketBuffer) (int, tcpip.Error) {
+ 	// Degrade to writePacket if underlying fd is not a socket.
+ 	if !batchFDInfo.isSocket {
+@@ -844,6 +861,9 @@ func (e *endpoint) sendBatch(batchFDInfo fdInfo, pkts []*stack.PacketBuffer) (in
+ 		} else {
+ 			for len(mmsgHdrs) > 0 {
+ 				sent, errno := rawfile.NonBlockingSendMMsg(batchFD, mmsgHdrs)
++				if errno == unix.EAGAIN && e.waitWritable(batchFD) {
++					continue
++				}
+ 				if errno != 0 {
+ 					return packets, tcpip.TranslateErrno(errno)
+ 				}
+diff --git a/runsc/sandbox/nested_network.go b/runsc/sandbox/nested_network.go
+new file mode 100644
+index 0000000..e017f6f
+--- /dev/null
++++ b/runsc/sandbox/nested_network.go
+@@ -0,0 +1,41 @@
++package sandbox
++
++import (
++	"fmt"
++	"net/netip"
++
++	"gvisor.dev/gvisor/pkg/urpc"
++	"gvisor.dev/gvisor/runsc/boot/sentryapi"
++	"gvisor.dev/gvisor/runsc/config"
++)
++
++// --network-proxy-path in a nested sandbox: there is no network
++// namespace to scrape, so eth0 gets a fixed configuration. The peer behind the
++// socket is the only thing on the link: it is the gateway, the DNS server and
++// the policy. All sandboxes share these addresses because each has its own
++// link, which also lets a checkpoint restore anywhere. TEST-NET-1 never
++// collides with a network that the peer may route to.
++var (
++	nestedGuestAddr = netip.MustParsePrefix("192.0.2.2/30")
++	nestedGateway   = netip.MustParseAddr("192.0.2.1")
++)
++
++func setupNestedNetwork(conn *urpc.Client, conf *config.Config, disableIPv6, isRestore bool) error {
++	uds, err := dialExternalUDS(conf.NetworkProxyPath)
++	if err != nil {
++		return fmt.Errorf("dialing the network proxy: %w", err)
++	}
++	defer uds.Close()
++
++	// The link is the same as in passt mode: IP packets over SOCK_SEQPACKET,
++	// at the largest MTU.
++	args := passtLinksAndRoutes(conf, disableIPv6, isRestore, uds)
++	eth0 := &args.FDBasedLinks[0]
++	eth0.Addresses = []netip.Prefix{nestedGuestAddr}
++	eth0.Routes = []sentryapi.Route{{Destination: nestedGuestAddr.Masked()}}
++	args.Defaultv4Gateway.Route.Gateway = nestedGateway
++	if err := conn.Call(sentryapi.ContMgrSetNetworkArgs, &args, nil); err != nil {
++		return fmt.Errorf("creating links and routes: %w", err)
++	}
++	return nil
++}
+diff --git a/runsc/sandbox/network.go b/runsc/sandbox/network.go
+index 28c2b9f..e41d32f 100644
+--- a/runsc/sandbox/network.go
++++ b/runsc/sandbox/network.go
+@@ -104,6 +104,10 @@ func (s *Sandbox) setupNetwork(conn *urpc.Client, pid int, spec *specs.Spec, con
+ 			}
+ 			return nil, s.setupPasstNetwork(conn, pid, spec, conf, disableIPv6, isRestore, udsHost, udsSandbox)
+ 		}
++		if conf.NetworkProxyPath != "" {
++			// Unlike upstream, which copies the interfaces of a namespace.
++			return nil, setupNestedNetwork(conn, conf, disableIPv6, isRestore)
++		}
+ 		// Build the path to the net namespace of the sandbox process.
+ 		// This is what we will copy.
+ 		nsPath := filepath.Join("/proc", strconv.Itoa(pid), "ns/net")

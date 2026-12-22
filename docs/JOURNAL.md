@@ -70,3 +70,37 @@ Old tags that no node was likely to hold (`job-start-cold.sh`, one sample, the t
 - Host that never saw the image: debian-slim 1.0 s, alpine 1.8 s, node-slim 2.5 s, chess-best-move 3.5 s (five pulls at once, client round trip included). Warm: 278 ms; 20 warm sandboxes: 1.05 s.
 - Job start varies: 5 s earlier, 14 s in this run. Our own part (copying 83 MB from the bucket mount) is 0.9-1.1 s (`experiments/probes/boot.sh`), the rest is the platform.
 - `apt-get install sudo openssh-server python3`, sandbox vs native on the same Job (`experiments/probes/apt.sh`, single runs): cpu-basic 13.4 vs 9.8 s, cpu-upgrade 22.4 vs 12.9 s. `find /usr | xargs stat`: 1.1 vs 0.15 s, 1.5 vs 0.35 s. One native download stalled for 31 s, so a stall is not the gateway's by itself.
+
+## 2026-12-22 · Network gateway (`internal/gateway`, patch 0002, `experiments/net/`)
+**Link.** Upstream already has `--network-proxy-path=<unix socket>` (SOCK_SEQPACKET, one IP packet per message), but it copies its addresses from a network namespace. Patch 0002 gives it a fixed configuration instead, built on the passt code: eth0 `192.0.2.2/30`, gateway and DNS `192.0.2.1`, MTU 65520. All sandboxes share the addresses because each has its own link and `Gateway`. No new seccomp rule was needed. `run` and `restore` each connect to a new socket.
+**Seen on Jobs.**
+- `huggingface.co` resolves to **private** addresses (10.0.24x.x) in a Job: closing the private ranges blindly breaks the Hub. It is the one built-in exception, and only when the client proves the name.
+- The API server, metadata and other private addresses tried time out from a Job. We refuse them anyway.
+- Network group aliases (`master`) only resolve through the search domains, so the sandbox's resolv.conf needs them (`ResolvConf()`). A first version without them broke groups.
+- gVisor kills on restore every process that descends from `runsc exec`; only children of the first process survive. The daemon must start background processes from its in-sandbox helper.
+
+**Host rules: pinning and names, both.** The gateway resolves names itself and pins address → name (1 h at least). A connection needs a pinned address, then the SNI (TLS) or the Host of *each* request (HTTP, parsed and rewritten) must be allowed too. Pinning alone lets a whole CDN through (`www.python.org` behind the address of `pypi.org`: refused, ✔); names alone let the client pick the address.
+**Results** (`job.sh`, 41 checks pass on cpu-basic and cpu-upgrade, with `--nested`): mode all (curl, apt, pip, git, ssh banner, UDP); allow, also as root after changing iptables, routes and addresses, and after `su`; none (TCP, UDP, DNS, ping, raw sockets) with loopback and `Dial` working; all → none cuts a busy connection within 11-12 ms; checkpoint, then two forks with their own gateways. Connections open at the checkpoint are reset right after the restore.
+
+**Speed** (`bench.sh`, peer = second Job of a network group, one run each. Jobs land on different nodes: compare within a column. `host` = `--network=host`, without `--nested`)
+| | cpu-basic native / host / gateway | cpu-upgrade native / host / gateway |
+|---|---|---|
+| up, 1 stream, Gbit/s | 4.96 / 4.96 / 4.96 | 4.93 / 4.95 / 3.95 |
+| down, 1 stream | 4.96 / 4.96 / 4.50 | 4.96 / 4.94 / 3.77 |
+| up, 8 streams | 12.4 / 12.4 / 8.7 | 23.8 / 24.4 / 6.8 |
+| HTTPS download of 548 MB, MB/s | 552 / 489 / 344 | 482 / 164 / 198 |
+| TCP connect p50, µs | 414 / 495 / 582 | 1002 / 1233 / 2037 |
+| round trip p50, µs | 336 / 405 / 442 | 834 / 980 / 1341 |
+`Dial` into / out of the sandbox: 7.8 / 10.3 and 4.0 / 3.8 Gbit/s. In an earlier run on a less busy cpu-upgrade node (native 17 Gbit/s), the gateway reached 7.3 up, 9.9 down, 12.5 with 8 streams: one gateway tops out around 7-13 Gbit/s. The gateway process: 16 MB.
+
+**Did not work, or dropped**
+- Unmodified link: a Job's socket buffers are capped (212992 bytes), the sentry drops packets when they fill: 900 retransmits and 2.7 Gbit/s up. Fixed by a wait of at most 20 ms in the sentry (patch 0002) and 1 MB TCP buffers in the gateway. A 384 KB cap instead of the wait also fixed one stream, but halved the traffic out of `Dial`.
+- Adding an address to eth0 as root can make the kernel pick it as source: the gateway drops those packets, so that sandbox loses its network until it removes it.
+
+**Gaps**
+- Domain fronting inside TLS (allowed SNI, other Host encrypted), and ECH (hidden inner SNI): only the CDN can refuse these. We withhold the ECH keys from DNS in mode allow, but a client can bring its own.
+- `host:port` other than 80 and 443: names are checked only if the client speaks TLS or HTTP first. Otherwise the pinned address is the only check.
+- Any allowed host is a way out for data; so are DNS queries under an allowed wildcard.
+- After a sentry escape the policy does not hold: there is no network namespace (see SECURITY.md).
+- Mode all reaches any public service with the Job's IP, including this Job's own public URL (the daemon's token protects it).
+- Limits, not gaps: IPv4 only, no ping to the outside, no QUIC or UDP for host rules, no WebSocket over plain HTTP for host rules. A sandbox can hold 1024 connections, up to 2 MB of gateway memory each. No bandwidth limit.
