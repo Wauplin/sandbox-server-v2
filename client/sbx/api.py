@@ -1,0 +1,449 @@
+from __future__ import annotations
+
+import io
+import json
+import os
+import secrets as _secrets
+import tarfile
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+from .transport import Http, SandboxError, hf_token
+
+
+ENDPOINT = os.environ.get("HF_ENDPOINT", "https://huggingface.co")
+PORT = 49983
+CHUNK = 16 * 1024 * 1024
+# Where the server binaries live: a bucket, mounted read-only in the Job.
+DIST = os.environ.get("SBX_DIST", "Wauplin/sbx2-dev/lead")
+
+# The binaries are copied out of the mount: a sandbox must not depend on it.
+_BOOT = """set -e
+mkdir -p /.sbx/bin /.sbx-guest; cp -r {root}/. /.sbx/bin/; mv /.sbx/bin/guest /.sbx-guest/guest
+chmod -R 755 /.sbx/bin /.sbx-guest; chmod 700 /.sbx
+exec /.sbx/bin/sbxd"""
+
+_PING, _STDOUT, _STDERR, _EXIT = 0, 1, 2, 3
+
+
+class CommandError(SandboxError):
+    def __init__(self, result: "ExecResult"):
+        super().__init__(f"Command failed ({result.reason}, exit code {result.exit_code}): {result.stderr[-2000:]}")
+        self.result = result
+
+
+@dataclass
+class ExecResult:
+    exit_code: int
+    stdout: str
+    stderr: str
+    reason: str = "exited"  # exited, timeout, killed, sandbox_died, start_failed
+    detail: str = ""
+
+    @property
+    def ok(self) -> bool:
+        return self.exit_code == 0 and self.reason == "exited"
+
+
+@dataclass
+class Snapshot:
+    id: str
+    host: "Host" = field(repr=False)
+    size_kb: int = 0
+
+    def create(self, **kwargs) -> "Sandbox":
+        return self.host.create(snapshot=self.id, **kwargs)
+
+
+class Host:
+    """One Job running sbxd. It hosts one sandbox (dedicated) or many (pooled)."""
+
+    def __init__(self, url: str, token: str, *, job_id: str | None = None, namespace: str | None = None, headers=None):
+        self.url, self.token, self.job_id, self.namespace = url, token, job_id, namespace
+        self.http = Http(url, {"X-Sandbox-Token": token, **(headers or {})})
+        self.timings: dict[str, float] = {}
+
+    @classmethod
+    def launch(
+        cls,
+        image: str = "python:3.12",
+        *,
+        flavor: str = "cpu-basic",
+        env: dict[str, str] | None = None,
+        secrets: dict[str, str] | None = None,
+        volumes: list[dict[str, Any]] | None = None,
+        namespace: str = "me",
+        idle_timeout: int | None = 600,
+        timeout: int = 24 * 3600,
+        capacity: int = 64,
+        name: str | None = None,
+        public: bool = False,
+        server_env: dict[str, str] | None = None,
+        start_timeout: float = 600,
+    ) -> "Host":
+        """Start a Job and wait until its server answers.
+
+        `public` skips the Hugging Face login of the Jobs proxy: the sandbox token alone then protects the server.
+        """
+        token, hf = _secrets.token_hex(32), hf_token()
+        dist = DIST.split("/")
+        mount = "/.sbx-dist"
+        root = "/".join([mount, *dist[2:]])
+        spec: dict[str, Any] = {
+            "dockerImage": image,
+            "command": ["/bin/sh", "-c", _BOOT.format(root=root)],
+            "arguments": [],
+            "flavor": flavor,
+            "timeoutSeconds": timeout,
+            "environment": {
+                **(env or {}),
+                "SBX_PORT": str(PORT),
+                "SBX_IMAGE": image,
+                "SBX_CAPACITY": str(capacity),
+                "SBX_IDLE_TIMEOUT": str(idle_timeout or 0),
+                **(server_env or {}),
+            },
+            "secrets": {**(secrets or {}), "SBX_TOKEN": token},
+            "volumes": [
+                *(volumes or []),
+                {"type": "bucket", "source": "/".join(dist[:2]), "mountPath": mount, "readOnly": True},
+            ],
+            "labels": {"sbx": "2", "name": name or "sbx"},
+            "expose": _expose(public),
+        }
+        t0 = time.monotonic()
+        hub = Http(ENDPOINT, {"Authorization": f"Bearer {hf}"})
+        job = hub.call("POST", f"/api/jobs/{namespace}", body=spec)
+        owner = job["owner"]["name"]
+        host = cls(
+            f"https://{job['id']}--{PORT}.hf.jobs",
+            token,
+            job_id=job["id"],
+            namespace=owner,
+            headers=None if public else {"Authorization": f"Bearer {hf}"},
+        )
+        host.timings["submitted"] = time.monotonic() - t0
+        try:
+            host._wait_ready(hub, start_timeout)
+        except BaseException:
+            host.close()
+            raise
+        host.timings["ready"] = time.monotonic() - t0
+        return host
+
+    def _wait_ready(self, hub: Http, timeout: float) -> None:
+        deadline, next_status = time.monotonic() + timeout, time.monotonic() + 2
+        last = ""
+        while time.monotonic() < deadline:
+            try:
+                response = self.http.open("GET", "/health", retry=False)
+                body = response.read()
+                self.http.done(response)
+                if response.status == 200 and b'"version"' in body:
+                    return
+                last = f"HTTP {response.status}: {body[:200].decode(errors='replace')}"
+            except SandboxError as exc:
+                last = str(exc)
+            if time.monotonic() > next_status:
+                next_status = time.monotonic() + 2
+                status = self.status(hub)
+                if status["stage"] in ("COMPLETED", "ERROR", "CANCELED", "DELETED"):
+                    raise SandboxError(f"Job {self.job_id} ended before its server was ready: {status}")
+            time.sleep(0.1)
+        raise SandboxError(f"Job {self.job_id} was not ready after {timeout:.0f}s ({last})")
+
+    def status(self, hub: Http | None = None) -> dict[str, Any]:
+        hub = hub or Http(ENDPOINT, {"Authorization": f"Bearer {hf_token()}"})
+        return hub.call("GET", f"/api/jobs/{self.namespace}/{self.job_id}")["status"]
+
+    def create(
+        self,
+        image: str | None = None,
+        *,
+        env: dict[str, str] | None = None,
+        user: str | None = None,
+        workdir: str | None = None,
+        network: Any = None,
+        memory_mb: int | None = None,
+        cpus: int | None = None,
+        name: str | None = None,
+        snapshot: str | None = None,
+    ) -> "Sandbox":
+        body = {
+            "image": image, "env": env, "user": user, "workdir": workdir, "network": network,
+            "memory_mb": memory_mb, "cpus": cpus, "name": name, "snapshot": snapshot,
+        }  # fmt: skip
+        info = self.http.call("POST", "/v2/sandboxes", body={k: v for k, v in body.items() if v is not None})
+        return Sandbox(self, info)
+
+    def list(self) -> list[dict[str, Any]]:
+        return self.http.call("GET", "/v2/sandboxes")
+
+    def close(self) -> None:
+        """Cancel the Job."""
+        if self.job_id:
+            hub = Http(ENDPOINT, {"Authorization": f"Bearer {hf_token()}"})
+            hub.call("POST", f"/api/jobs/{self.namespace}/{self.job_id}/cancel", retry=True)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+
+class Process:
+    def __init__(self, sandbox: "Sandbox", id: str):
+        self.sandbox, self.id = sandbox, id
+        self._path = f"{sandbox._path}/processes/{id}"
+
+    def info(self) -> dict[str, Any]:
+        return self.sandbox._http.call("GET", self._path)
+
+    def kill(self, signal: str = "KILL") -> None:
+        """Signal the process and every descendant, also those that detached."""
+        self.sandbox._http.call("POST", f"{self._path}/kill", params={"signal": signal}, retry=True)
+
+    def write_stdin(self, data: str | bytes, close: bool = False) -> None:
+        data = data.encode() if isinstance(data, str) else data
+        self.sandbox._http.call("POST", f"{self._path}/stdin", params={"close": "true" if close else None}, body=data)
+
+    def wait(self, on_stdout=None, on_stderr=None) -> ExecResult:
+        return self.sandbox._collect(self.id, None, on_stdout, on_stderr)
+
+
+class Sandbox:
+    def __init__(self, host: Host, info: dict[str, Any], *, owns_host: bool = False):
+        self.host, self.info, self.id = host, info, info["id"]
+        self._http, self._path, self._owns_host = host.http, f"/v2/sandboxes/{info['id']}", owns_host
+        self.files = Files(self)
+
+    @classmethod
+    def create(cls, image: str = "python:3.12", *, network=None, user=None, workdir=None, **host_options) -> "Sandbox":
+        """A dedicated sandbox: its own Job, any flavor, running `image`."""
+        host = Host.launch(image, capacity=8, **host_options)
+        try:
+            sandbox = host.create(network=network, user=user, workdir=workdir)
+        except BaseException:
+            host.close()
+            raise
+        sandbox._owns_host = True
+        return sandbox
+
+    def run(
+        self,
+        cmd: str | list[str],
+        *,
+        user: str | None = None,
+        env: dict[str, str] | None = None,
+        cwd: str | None = None,
+        timeout: float | None = None,
+        stdin: str | None = None,
+        check: bool = True,
+        on_stdout: Callable[[str], None] | None = None,
+        on_stderr: Callable[[str], None] | None = None,
+    ) -> ExecResult:
+        """Run a command to its end. A lost connection resumes where it stopped: no output is lost or repeated."""
+        body = self._exec_body(cmd, user=user, env=env, cwd=cwd, timeout=timeout, stdin=stdin)
+        response = self._http.open("POST", f"{self._path}/exec", body=body)
+        if response.status >= 400:
+            data = response.read()
+            self._http.done(response)
+            raise SandboxError(f"{response.status}: {data.decode(errors='replace')}", response.status)
+        result = self._collect(response.headers["X-Process-Id"], response, on_stdout, on_stderr)
+        if check and not result.ok:
+            raise CommandError(result)
+        return result
+
+    def start(self, cmd: str | list[str], *, open_stdin: bool = False, tag: str | None = None, **kwargs) -> Process:
+        """Run a command in the background."""
+        body = {**self._exec_body(cmd, **kwargs), "background": True, "open_stdin": open_stdin, "tag": tag or ""}
+        return Process(self, self._http.call("POST", f"{self._path}/exec", body=body)["id"])
+
+    @staticmethod
+    def _exec_body(cmd, **kwargs) -> dict[str, Any]:
+        return {"cmd": cmd, **{k: v for k, v in kwargs.items() if v is not None}}
+
+    def _collect(self, pid: str, response, on_stdout, on_stderr) -> ExecResult:
+        import codecs
+
+        decoders = {kind: codecs.getincrementaldecoder("utf-8")("replace") for kind in (_STDOUT, _STDERR)}
+        parts: dict[int, list[str]] = {_STDOUT: [], _STDERR: []}
+        callbacks = {_STDOUT: on_stdout, _STDERR: on_stderr}
+        offset, failures = 0, 0
+        while True:
+            try:
+                if response is None:
+                    response = self._http.open("GET", f"{self._path}/processes/{pid}/output", params={"offset": offset})
+                    if response.status >= 400:
+                        raise SandboxError(f"{response.status}: {response.read()[:500]!r}", response.status)
+                while True:
+                    head = _exactly(response, 5)
+                    kind, data = head[0], _exactly(response, int.from_bytes(head[1:], "big"))
+                    failures = 0
+                    if kind == _PING:  # not in the log
+                        continue
+                    offset += 5 + len(data)
+                    if kind == _EXIT:
+                        info = json.loads(data)
+                        response.read()
+                        self._http.done(response)
+                        out, err = ("".join(parts[k]) for k in (_STDOUT, _STDERR))
+                        return ExecResult(info["code"], out, err, info["reason"], info.get("detail", ""))
+                    text = decoders[kind].decode(data)
+                    parts[kind].append(text)
+                    if callbacks[kind] and text:
+                        callbacks[kind](text)
+            except (OSError, EOFError) as exc:
+                if response is not None:
+                    response.sbx_conn.close()
+                response, failures = None, failures + 1
+                if failures > 8:
+                    raise SandboxError(f"Lost the connection to process {pid}: {exc!r}. {self._why()}") from exc
+                time.sleep(min(0.1 * 2**failures, 10))
+
+    def _why(self) -> str:
+        """What the platform says about the Job, for errors where the server is gone."""
+        try:
+            return f"Job {self.host.job_id}: {self.host.status()}" if self.host.job_id else ""
+        except SandboxError as exc:
+            return str(exc)
+
+    def snapshot(self) -> Snapshot:
+        """Freeze memory, processes and files. The sandbox goes on."""
+        info = self._http.call("POST", f"{self._path}/snapshot")
+        return Snapshot(info["id"], self.host, info["size_kb"])
+
+    def fork(self, count: int = 1) -> list["Sandbox"]:
+        snapshot = self.snapshot()
+        with ThreadPoolExecutor(min(count, 16)) as pool:
+            return list(pool.map(lambda _: snapshot.create(), range(count)))
+
+    def set_network(self, policy: Any) -> None:
+        self._http.call("PUT", f"{self._path}/network", body=policy, retry=True)
+
+    def refresh(self) -> dict[str, Any]:
+        self.info = {**self.info, **self._http.call("GET", self._path)}
+        return self.info
+
+    def processes(self) -> list[dict[str, Any]]:
+        return self._http.call("GET", f"{self._path}/processes")
+
+    def kill(self) -> None:
+        if self._owns_host:
+            self.host.close()
+        else:
+            self._http.call("DELETE", self._path, retry=True)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.kill()
+
+
+def _exactly(response, n: int) -> bytes:
+    data = b""
+    while len(data) < n:
+        chunk = response.read(n - len(data))
+        if not chunk:
+            raise EOFError("stream ended early")
+        data += chunk
+    return data
+
+
+class Files:
+    """File access with the rights of the sandbox's user (root by default)."""
+
+    def __init__(self, sandbox: Sandbox):
+        self._s = sandbox
+
+    def _call(self, method: str, op: str, path: str, *, body=None, retry=True, **params):
+        return self._s._http.call(
+            method, f"{self._s._path}/files/{op}", params={"path": path, **params}, body=body, retry=retry
+        )
+
+    def read(self, path: str, user: str | None = None) -> bytes:
+        return self._call("GET", "read", path, user=user)
+
+    def read_text(self, path: str) -> str:
+        return self.read(path).decode()
+
+    def write(self, path: str, data: str | bytes, *, mode: str | None = None, user: str | None = None) -> None:
+        self._call("PUT", "write", path, body=data.encode() if isinstance(data, str) else data, mode=mode, user=user)
+
+    def stat(self, path: str) -> dict[str, Any]:
+        return self._call("GET", "stat", path)
+
+    def exists(self, path: str) -> bool:
+        try:
+            self.stat(path)
+            return True
+        except SandboxError as exc:
+            if exc.status == 404:
+                return False
+            raise
+
+    def list(self, path: str) -> list[dict[str, Any]]:
+        return self._call("GET", "list", path)
+
+    def mkdir(self, path: str) -> None:
+        self._call("POST", "mkdir", path)
+
+    def delete(self, path: str) -> None:
+        self._call("POST", "delete", path, retry=False)
+
+    def upload(self, local: str | Path, path: str, *, mode: str | None = None) -> None:
+        """Upload a file (in parallel chunks when large) or a directory."""
+        local = Path(local)
+        if local.is_dir():
+            with tempfile.SpooledTemporaryFile(64 << 20) as tmp:
+                with tarfile.open(fileobj=tmp, mode="w") as tar:
+                    tar.add(local, arcname=".")
+                tmp.seek(0)
+                self._call("PUT", "untar", path, body=tmp.read())
+            return
+        size = local.stat().st_size
+        mode = mode or f"{local.stat().st_mode & 0o777:o}"
+        if size <= CHUNK:
+            self.write(path, local.read_bytes(), mode=mode)
+            return
+        self._call("PUT", "write", path, body=b"", mode=mode)
+
+        def send(offset: int) -> None:
+            with local.open("rb") as f:
+                f.seek(offset)
+                self._call("PUT", "write", path, body=f.read(CHUNK), offset=offset, truncate="false")
+
+        with ThreadPoolExecutor(8) as pool:
+            list(pool.map(send, range(0, size, CHUNK)))
+
+    def download(self, path: str, local: str | Path) -> None:
+        """Download a file (in parallel chunks when large) or a directory."""
+        local, info = Path(local), self.stat(path)
+        if info["type"] == "dir":
+            local.mkdir(parents=True, exist_ok=True)
+            with tarfile.open(fileobj=io.BytesIO(self._call("GET", "tar", path))) as tar:
+                tar.extractall(local, filter="data")
+            return
+        local.parent.mkdir(parents=True, exist_ok=True)
+        size = info["size"]
+        with local.open("wb") as f:
+            f.truncate(size)
+
+        def fetch(offset: int) -> None:
+            data = self._call("GET", "read", path, offset=offset, length=CHUNK)
+            with local.open("r+b") as f:
+                f.seek(offset)
+                f.write(data)
+
+        with ThreadPoolExecutor(8) as pool:
+            list(pool.map(fetch, range(0, size, CHUNK)))
+
+
+def _expose(public: bool) -> dict[str, list[int]]:
+    return {"ports": [PORT], "portsPublic": [PORT] if public else []}

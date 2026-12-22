@@ -1,0 +1,415 @@
+package server
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+type Config struct {
+	Runsc     string   // path of the runsc binary
+	Guest     string   // path of the helper, inside every sandbox
+	StateDir  string   // logs, bundles, snapshots, overlays
+	Flags     []string // extra runsc flags
+	Token     string
+	MaxBoxes  int
+	Idle      time.Duration
+	OnIdle    func()
+	HostImage string // name of the image the Job runs
+}
+
+type CreateRequest struct {
+	Image    string            `json:"image,omitempty"` // empty: the Job's own image
+	Env      map[string]string `json:"env,omitempty"`
+	Workdir  string            `json:"workdir,omitempty"`
+	User     string            `json:"user,omitempty"`
+	Network  json.RawMessage   `json:"network,omitempty"`
+	Snapshot string            `json:"snapshot,omitempty"`
+	Name     string            `json:"name,omitempty"`
+	MemoryMB int               `json:"memory_mb,omitempty"`
+	CPUs     int               `json:"cpus,omitempty"`
+}
+
+type ExecRequest struct {
+	Cmd        json.RawMessage   `json:"cmd"` // string (sh -c) or argv
+	Env        map[string]string `json:"env,omitempty"`
+	Cwd        string            `json:"cwd,omitempty"`
+	User       string            `json:"user,omitempty"`
+	Timeout    float64           `json:"timeout,omitempty"`
+	Stdin      string            `json:"stdin,omitempty"`
+	OpenStdin  bool              `json:"open_stdin,omitempty"`
+	TTY        bool              `json:"tty,omitempty"`
+	Background bool              `json:"background,omitempty"`
+	Tag        string            `json:"tag,omitempty"`
+}
+
+type Sandbox struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name,omitempty"`
+	Image     string    `json:"image"`
+	State     string    `json:"state"` // running, dead
+	Reason    string    `json:"reason,omitempty"`
+	Created   time.Time `json:"created"`
+	StartupMS float64   `json:"startup_ms"`
+	Token     string    `json:"token,omitempty"`
+	req       CreateRequest
+	rootfs    string
+	env       []string
+	mu        sync.Mutex
+	procs     map[string]*Proc
+	dir       string
+}
+
+type Server struct {
+	cfg    Config
+	mu     sync.Mutex
+	boxes  map[string]*Sandbox
+	snaps  map[string]*Snapshot
+	active time.Time
+	conns  int
+	start  time.Time
+}
+
+type Snapshot struct {
+	ID      string        `json:"id"`
+	From    string        `json:"from"`
+	Created time.Time     `json:"created"`
+	SizeKB  int64         `json:"size_kb"`
+	Req     CreateRequest `json:"-"`
+	rootfs  string
+	env     []string
+}
+
+var errNotFound = errors.New("not found")
+
+type badRequest struct{ error }
+
+func bad(f string, a ...any) error { return badRequest{fmt.Errorf(f, a...)} }
+
+func newID(n int) string {
+	b := make([]byte, n)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func (s *Server) runsc(args ...string) *exec.Cmd {
+	base := append([]string{"--root=" + s.cfg.StateDir + "/r"}, s.cfg.Flags...)
+	cmd := exec.Command(s.cfg.Runsc, append(base, args...)...)
+	cmd.Env = append(os.Environ(), "RUNSC_NO_NS=1")
+	return cmd
+}
+
+var allCaps = strings.Fields("CAP_CHOWN CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER CAP_FSETID CAP_KILL CAP_SETGID CAP_SETUID CAP_SETPCAP CAP_NET_BIND_SERVICE CAP_NET_ADMIN CAP_NET_RAW CAP_IPC_LOCK CAP_IPC_OWNER CAP_SYS_CHROOT CAP_SYS_PTRACE CAP_SYS_ADMIN CAP_SYS_NICE CAP_SYS_RESOURCE CAP_SYS_TTY_CONFIG CAP_MKNOD CAP_AUDIT_WRITE CAP_SETFCAP")
+
+func (s *Server) writeBundle(b *Sandbox) error {
+	hostname := "sandbox"
+	if b.Name != "" {
+		hostname = b.Name
+	}
+	type m = map[string]any
+	spec := m{
+		"ociVersion": "1.0.0", "hostname": hostname,
+		"root": m{"path": b.rootfs},
+		"process": m{
+			"user": m{"uid": 0, "gid": 0}, "cwd": "/", "env": b.env,
+			// The first process only reaps orphans; commands are separate execs.
+			"args": []string{s.cfg.Guest, "init"},
+			// Root is only root of the sandbox's own kernel, so it may have it all.
+			"capabilities": m{"bounding": allCaps, "effective": allCaps, "permitted": allCaps, "inheritable": allCaps},
+		},
+		"mounts": []m{
+			{"destination": "/proc", "type": "proc"},
+			{"destination": "/sys", "type": "sysfs"},
+			{"destination": "/dev", "type": "tmpfs"},
+			{"destination": "/dev/shm", "type": "tmpfs"},
+		},
+		"linux": m{"namespaces": []m{{"type": "pid"}, {"type": "network"}, {"type": "mount"}, {"type": "ipc"}, {"type": "uts"}}},
+	}
+	raw, _ := json.Marshal(spec)
+	return os.WriteFile(filepath.Join(b.dir, "config.json"), raw, 0o600)
+}
+
+func envList(over map[string]string) []string {
+	keys := make([]string, 0, len(over))
+	for k := range over {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := make([]string, 0, len(over))
+	for _, k := range keys {
+		out = append(out, k+"="+over[k])
+	}
+	return out
+}
+
+func mergeEnv(base []string, over map[string]string) []string {
+	m := map[string]string{}
+	for _, kv := range base {
+		k, v, _ := strings.Cut(kv, "=")
+		m[k] = v
+	}
+	for k, v := range over {
+		m[k] = v
+	}
+	return envList(m)
+}
+
+// hostEnv is the Job's environment without what belongs to the platform or to us.
+func hostEnv() []string {
+	var out []string
+	for _, kv := range os.Environ() {
+		k, _, _ := strings.Cut(kv, "=")
+		if strings.HasPrefix(k, "SBX_") || k == "HOSTNAME" || strings.HasPrefix(k, "KUBERNETES_") {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
+}
+
+func (s *Server) Create(ctx context.Context, req CreateRequest) (*Sandbox, error) {
+	t0 := time.Now()
+	b := &Sandbox{ID: newID(6), Name: req.Name, Image: req.Image, State: "starting", Created: t0, Token: newID(32), procs: map[string]*Proc{}, req: req}
+	var snap *Snapshot
+	switch {
+	case req.Snapshot != "":
+		s.mu.Lock()
+		snap = s.snaps[req.Snapshot]
+		s.mu.Unlock()
+		if snap == nil {
+			return nil, bad("unknown snapshot %q", req.Snapshot)
+		}
+		b.Image, b.rootfs, b.env = snap.Req.Image, snap.rootfs, mergeEnv(snap.env, req.Env)
+		if req.Workdir == "" {
+			b.req.Workdir = snap.Req.Workdir
+		}
+		if req.User == "" {
+			b.req.User = snap.Req.User
+		}
+	case req.Image == "" || req.Image == s.cfg.HostImage:
+		b.Image, b.rootfs, b.env = s.cfg.HostImage, "/", mergeEnv(hostEnv(), req.Env)
+		if b.req.Workdir == "" {
+			b.req.Workdir, _ = os.Getwd()
+		}
+	default:
+		return nil, bad("image %q: this host only runs its own image", req.Image)
+	}
+	if b.req.Workdir == "" {
+		b.req.Workdir = "/"
+	}
+	s.mu.Lock()
+	if len(s.boxes) >= s.cfg.MaxBoxes {
+		s.mu.Unlock()
+		return nil, bad("host is full (%d sandboxes)", s.cfg.MaxBoxes)
+	}
+	s.boxes[b.ID] = b
+	s.mu.Unlock()
+	fail := func(err error) (*Sandbox, error) {
+		s.runsc("delete", "-force", b.ID).Run()
+		s.mu.Lock()
+		delete(s.boxes, b.ID)
+		s.mu.Unlock()
+		os.RemoveAll(b.dir)
+		return nil, err
+	}
+	b.dir = filepath.Join(s.cfg.StateDir, "b", b.ID)
+	if err := os.MkdirAll(b.dir, 0o700); err != nil {
+		return fail(err)
+	}
+	if err := s.writeBundle(b); err != nil {
+		return fail(err)
+	}
+	args := []string{"run", "-detach", "-bundle", b.dir}
+	if snap != nil {
+		args = []string{"restore", "-detach", "-bundle", b.dir, "-image-path", filepath.Join(s.cfg.StateDir, "s", snap.ID)}
+	}
+	// The sentry inherits these descriptors: files, not pipes, or Wait would block.
+	log, err := os.Create(filepath.Join(b.dir, "runsc.log"))
+	if err != nil {
+		return fail(err)
+	}
+	defer log.Close()
+	cmd := s.runsc(append(args, b.ID)...)
+	cmd.Stdout, cmd.Stderr = log, log
+	if err := cmd.Run(); err != nil {
+		out, _ := os.ReadFile(log.Name())
+		return fail(fmt.Errorf("starting sandbox: %v: %s", err, tail(out, 600)))
+	}
+	b.mu.Lock()
+	b.State, b.StartupMS = "running", float64(time.Since(t0).Microseconds())/1000
+	b.mu.Unlock()
+	go s.watch(b)
+	return b, nil
+}
+
+func tail(b []byte, n int) string {
+	if len(b) > n {
+		b = b[len(b)-n:]
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// watch notices a sandbox kernel that goes away on its own.
+func (s *Server) watch(b *Sandbox) {
+	out, err := s.runsc("wait", b.ID).CombinedOutput()
+	b.mu.Lock()
+	if b.State == "running" {
+		b.State = "dead"
+		if b.Reason == "" {
+			b.Reason = "the sandbox kernel exited"
+			if err != nil {
+				b.Reason += ": " + tail(out, 300)
+			}
+		}
+	}
+	procs := make([]*Proc, 0, len(b.procs))
+	for _, p := range b.procs {
+		procs = append(procs, p)
+	}
+	reason := b.Reason
+	b.mu.Unlock()
+	for _, p := range procs {
+		p.finish(ExitInfo{Code: -1, Reason: "sandbox_died", Detail: reason})
+	}
+}
+
+func (s *Server) Delete(b *Sandbox) {
+	b.mu.Lock()
+	b.State, b.Reason = "deleted", "deleted"
+	b.mu.Unlock()
+	s.runsc("delete", "-force", b.ID).Run()
+	s.mu.Lock()
+	delete(s.boxes, b.ID)
+	s.mu.Unlock()
+	os.RemoveAll(b.dir)
+}
+
+func (s *Server) Snapshot(b *Sandbox) (*Snapshot, error) {
+	sn := &Snapshot{ID: newID(6), From: b.ID, Created: time.Now(), Req: b.req, rootfs: b.rootfs, env: b.env}
+	sn.Req.Image = b.Image
+	dir := filepath.Join(s.cfg.StateDir, "s", sn.ID)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	if out, err := s.runsc("checkpoint", "-leave-running", "-image-path", dir, b.ID).CombinedOutput(); err != nil {
+		os.RemoveAll(dir)
+		return nil, fmt.Errorf("snapshot: %v: %s", err, tail(out, 600))
+	}
+	filepath.Walk(dir, func(_ string, fi os.FileInfo, err error) error {
+		if err == nil {
+			sn.SizeKB += fi.Size() / 1024
+		}
+		return nil
+	})
+	s.mu.Lock()
+	s.snaps[sn.ID] = sn
+	s.mu.Unlock()
+	return sn, nil
+}
+
+func (r *ExecRequest) argv() ([]string, error) {
+	var str string
+	if json.Unmarshal(r.Cmd, &str) == nil && str != "" {
+		return []string{"/bin/sh", "-c", str}, nil
+	}
+	var argv []string
+	if json.Unmarshal(r.Cmd, &argv) == nil && len(argv) > 0 {
+		return argv, nil
+	}
+	return nil, bad("cmd must be a non-empty string or list of strings")
+}
+
+func (s *Server) Exec(b *Sandbox, r ExecRequest) (*Proc, error) {
+	argv, err := r.argv()
+	if err != nil {
+		return nil, err
+	}
+	b.mu.Lock()
+	state, reason := b.State, b.Reason
+	b.mu.Unlock()
+	if state != "running" {
+		return nil, bad("sandbox is %s: %s", state, reason)
+	}
+	p := &Proc{ID: newID(6), Cmd: argv, User: r.User, Tag: r.Tag, Started: time.Now(), changed: make(chan struct{}), done: make(chan struct{})}
+	p.pidFile = filepath.Join(b.dir, p.ID+".pid")
+	if p.log, err = os.Create(filepath.Join(b.dir, p.ID+".log")); err != nil {
+		return nil, err
+	}
+	cwd := r.Cwd
+	if cwd == "" {
+		cwd = b.req.Workdir
+	} else if !filepath.IsAbs(cwd) {
+		cwd = filepath.Join(b.req.Workdir, cwd)
+	}
+	user := r.User
+	if user == "" {
+		user = b.req.User
+	}
+	args := []string{"exec", "-cwd", cwd, "-internal-pid-file", p.pidFile}
+	for _, kv := range mergeEnv(b.env, r.Env) {
+		args = append(args, "-env", kv)
+	}
+	args = append(args, b.ID)
+	if (user != "" && user != "root" && user != "0") || r.TTY {
+		// The helper resolves names and groups with the sandbox's own files.
+		args = append(args, s.cfg.Guest, "exec", "-user", user, "-tty="+strconv.FormatBool(r.TTY), "--")
+	}
+	var stdin io.Reader
+	if r.Stdin != "" {
+		stdin = strings.NewReader(r.Stdin)
+	} else if r.OpenStdin {
+		p.stdin = nopCloser{}
+	}
+	b.mu.Lock()
+	b.procs[p.ID] = p
+	b.mu.Unlock()
+	cmd := s.runsc(append(args, argv...)...)
+	if err := p.start(cmd, stdin, func() { os.Remove(p.pidFile) }); err != nil {
+		p.finish(ExitInfo{Code: -1, Reason: "start_failed", Detail: err.Error()})
+	}
+	if r.Timeout > 0 {
+		go func() {
+			select {
+			case <-p.done:
+			case <-time.After(time.Duration(r.Timeout * float64(time.Second))):
+				p.setReason("timeout")
+				s.Kill(b, p, "KILL")
+			}
+		}()
+	}
+	return p, nil
+}
+
+type nopCloser struct{}
+
+func (nopCloser) Write(b []byte) (int, error) { return len(b), nil }
+func (nopCloser) Close() error                { return nil }
+
+// Kill signals the process and all its descendants, also those that left its
+// group or session.
+func (s *Server) Kill(b *Sandbox, p *Proc, sig string) error {
+	raw, err := os.ReadFile(p.pidFile)
+	if err != nil {
+		return nil // already over
+	}
+	if sig == "KILL" || sig == "TERM" {
+		p.setReason("killed")
+	}
+	out, err := s.runsc("exec", b.ID, s.cfg.Guest, "kill", sig, strings.TrimSpace(string(raw))).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("kill: %v: %s", err, tail(out, 200))
+	}
+	return nil
+}

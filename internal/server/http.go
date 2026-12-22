@@ -1,0 +1,353 @@
+package server
+
+import (
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const Version = "2.0.0-dev"
+
+func New(cfg Config) (*Server, error) {
+	for _, d := range []string{"r", "b", "s"} {
+		if err := os.MkdirAll(filepath.Join(cfg.StateDir, d), 0o700); err != nil {
+			return nil, err
+		}
+	}
+	s := &Server{cfg: cfg, boxes: map[string]*Sandbox{}, snaps: map[string]*Snapshot{}, active: time.Now(), start: time.Now()}
+	if cfg.Idle > 0 {
+		go s.idleLoop()
+	}
+	return s, nil
+}
+
+func (s *Server) idleLoop() {
+	for range time.Tick(time.Second) {
+		s.mu.Lock()
+		busy := s.conns > 0
+		for _, b := range s.boxes {
+			b.mu.Lock()
+			for _, p := range b.procs {
+				select {
+				case <-p.done:
+				default:
+					busy = true
+				}
+			}
+			b.mu.Unlock()
+		}
+		if busy {
+			s.active = time.Now()
+		}
+		idle := time.Since(s.active)
+		s.mu.Unlock()
+		if idle > s.cfg.Idle {
+			s.cfg.OnIdle()
+		}
+	}
+}
+
+func reply(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(v)
+}
+
+func fail(w http.ResponseWriter, err error) {
+	code := 500
+	var br badRequest
+	if errors.As(err, &br) {
+		code = 400
+	} else if errors.Is(err, errNotFound) {
+		code = 404
+	}
+	reply(w, code, map[string]string{"error": err.Error()})
+}
+
+func same(a, b string) bool {
+	return a != "" && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		reply(w, 200, map[string]any{"status": "ok", "version": Version, "uptime_ms": time.Since(s.start).Milliseconds()})
+	})
+	host := func(h func(http.ResponseWriter, *http.Request) error) http.HandlerFunc {
+		return s.track(func(w http.ResponseWriter, r *http.Request) error {
+			if !same(r.Header.Get("X-Sandbox-Token"), s.cfg.Token) {
+				reply(w, 401, map[string]string{"error": "invalid token"})
+				return nil
+			}
+			return h(w, r)
+		})
+	}
+	box := func(h func(http.ResponseWriter, *http.Request, *Sandbox) error) http.HandlerFunc {
+		return s.track(func(w http.ResponseWriter, r *http.Request) error {
+			tok := r.Header.Get("X-Sandbox-Token")
+			s.mu.Lock()
+			b := s.boxes[r.PathValue("id")]
+			s.mu.Unlock()
+			isHost := same(tok, s.cfg.Token)
+			if !isHost && (b == nil || !same(tok, b.Token)) {
+				reply(w, 401, map[string]string{"error": "invalid token"})
+				return nil
+			}
+			if b == nil {
+				return errNotFound
+			}
+			return h(w, r, b)
+		})
+	}
+	proc := func(h func(http.ResponseWriter, *http.Request, *Sandbox, *Proc) error) http.HandlerFunc {
+		return box(func(w http.ResponseWriter, r *http.Request, b *Sandbox) error {
+			b.mu.Lock()
+			p := b.procs[r.PathValue("pid")]
+			b.mu.Unlock()
+			if p == nil {
+				return errNotFound
+			}
+			return h(w, r, b, p)
+		})
+	}
+
+	mux.HandleFunc("POST /v2/sandboxes", host(func(w http.ResponseWriter, r *http.Request) error {
+		var req CreateRequest
+		if err := decode(r, &req); err != nil {
+			return err
+		}
+		b, err := s.Create(r.Context(), req)
+		if err != nil {
+			return err
+		}
+		reply(w, 201, b.view(true))
+		return nil
+	}))
+	mux.HandleFunc("GET /v2/sandboxes", host(func(w http.ResponseWriter, r *http.Request) error {
+		s.mu.Lock()
+		boxes := make([]*Sandbox, 0, len(s.boxes))
+		for _, b := range s.boxes {
+			boxes = append(boxes, b)
+		}
+		s.mu.Unlock()
+		out := []any{}
+		for _, b := range boxes {
+			out = append(out, b.view(false))
+		}
+		reply(w, 200, out)
+		return nil
+	}))
+	mux.HandleFunc("GET /v2/sandboxes/{id}", box(func(w http.ResponseWriter, r *http.Request, b *Sandbox) error {
+		reply(w, 200, b.view(false))
+		return nil
+	}))
+	mux.HandleFunc("DELETE /v2/sandboxes/{id}", box(func(w http.ResponseWriter, r *http.Request, b *Sandbox) error {
+		s.Delete(b)
+		w.WriteHeader(204)
+		return nil
+	}))
+	mux.HandleFunc("POST /v2/sandboxes/{id}/snapshot", box(func(w http.ResponseWriter, r *http.Request, b *Sandbox) error {
+		sn, err := s.Snapshot(b)
+		if err != nil {
+			return err
+		}
+		reply(w, 201, sn)
+		return nil
+	}))
+	mux.HandleFunc("POST /v2/sandboxes/{id}/exec", box(func(w http.ResponseWriter, r *http.Request, b *Sandbox) error {
+		var req ExecRequest
+		if err := decode(r, &req); err != nil {
+			return err
+		}
+		p, err := s.Exec(b, req)
+		if err != nil {
+			return err
+		}
+		w.Header().Set("X-Process-Id", p.ID)
+		if req.Background {
+			reply(w, 201, map[string]string{"id": p.ID})
+			return nil
+		}
+		streamTo(w, r, p, 0)
+		return nil
+	}))
+	mux.HandleFunc("GET /v2/sandboxes/{id}/processes", box(func(w http.ResponseWriter, r *http.Request, b *Sandbox) error {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		out := []any{}
+		for _, p := range b.procs {
+			out = append(out, p.view())
+		}
+		reply(w, 200, out)
+		return nil
+	}))
+	mux.HandleFunc("GET /v2/sandboxes/{id}/processes/{pid}", proc(func(w http.ResponseWriter, r *http.Request, b *Sandbox, p *Proc) error {
+		reply(w, 200, p.view())
+		return nil
+	}))
+	mux.HandleFunc("GET /v2/sandboxes/{id}/processes/{pid}/output", proc(func(w http.ResponseWriter, r *http.Request, b *Sandbox, p *Proc) error {
+		off, _ := strconv.ParseInt(r.URL.Query().Get("offset"), 10, 64)
+		if off < 0 {
+			return bad("offset must be positive")
+		}
+		streamTo(w, r, p, off)
+		return nil
+	}))
+	mux.HandleFunc("POST /v2/sandboxes/{id}/processes/{pid}/stdin", proc(func(w http.ResponseWriter, r *http.Request, b *Sandbox, p *Proc) error {
+		if p.stdin == nil {
+			return bad("process was not started with open_stdin")
+		}
+		_, err := io.Copy(p.stdin, r.Body)
+		if r.URL.Query().Get("close") == "true" {
+			p.stdin.Close()
+		}
+		if err != nil {
+			return bad("stdin: %v", err)
+		}
+		w.WriteHeader(204)
+		return nil
+	}))
+	mux.HandleFunc("POST /v2/sandboxes/{id}/processes/{pid}/kill", proc(func(w http.ResponseWriter, r *http.Request, b *Sandbox, p *Proc) error {
+		sig := r.URL.Query().Get("signal")
+		if sig == "" {
+			sig = "KILL"
+		}
+		if err := s.Kill(b, p, sig); err != nil {
+			return err
+		}
+		w.WriteHeader(204)
+		return nil
+	}))
+	// Files: the helper runs inside the sandbox, so its kernel applies every rule.
+	mux.HandleFunc("GET /v2/sandboxes/{id}/files/{op}", box(s.files))
+	mux.HandleFunc("PUT /v2/sandboxes/{id}/files/{op}", box(s.files))
+	mux.HandleFunc("POST /v2/sandboxes/{id}/files/{op}", box(s.files))
+	return mux
+}
+
+// files maps an operation to `guest <op> …`, streaming the body in and stdout out.
+func (s *Server) files(w http.ResponseWriter, r *http.Request, b *Sandbox) error {
+	q, op := r.URL.Query(), r.PathValue("op")
+	reads := op == "read" || op == "list" || op == "stat" || op == "tar"
+	writes := op == "write" || op == "untar" || op == "delete" || op == "mkdir"
+	if !(reads && r.Method == "GET") && !(writes && r.Method != "GET") {
+		return errNotFound
+	}
+	path := q.Get("path")
+	if path == "" {
+		return bad("path is required")
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(b.req.Workdir, path)
+	}
+	user := q.Get("user")
+	if user == "" {
+		user = b.req.User
+	}
+	args := []string{"exec", b.ID, s.cfg.Guest, "file", "-user", user, "-mode", q.Get("mode"), "-offset", def(q.Get("offset"), "0"), "-length", def(q.Get("length"), "-1"), "-truncate", def(q.Get("truncate"), "true"), op, path}
+	cmd := s.runsc(args...)
+	if writes {
+		cmd.Stdin = r.Body
+	}
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	// Decide the status on the first byte: errors come before any output.
+	buf := make([]byte, 1<<20)
+	n, rerr := io.ReadAtLeast(out, buf, 1)
+	sent := false
+	if n > 0 {
+		sent = true
+		w.Header().Set("Content-Type", map[bool]string{true: "application/octet-stream", false: "application/json"}[op == "read" || op == "tar"])
+		w.Header().Set("Trailer", "X-Error")
+		w.Write(buf[:n])
+	}
+	if rerr == nil {
+		io.CopyBuffer(struct{ io.Writer }{w}, out, buf)
+	}
+	err = cmd.Wait()
+	msg := strings.TrimSpace(stderr.String())
+	switch {
+	case err == nil && !sent:
+		w.WriteHeader(200)
+	case err != nil && sent:
+		w.Header().Set("X-Error", msg)
+	case err != nil:
+		if cmd.ProcessState.ExitCode() == 44 {
+			reply(w, 404, map[string]string{"error": msg})
+			return nil
+		}
+		return bad("%s", def(msg, err.Error()))
+	}
+	return nil
+}
+
+func def(a, b string) string {
+	if a == "" {
+		return b
+	}
+	return a
+}
+
+func (b *Sandbox) view(withToken bool) map[string]any {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	v := map[string]any{"id": b.ID, "name": b.Name, "image": b.Image, "state": b.State, "reason": b.Reason, "created": b.Created, "startup_ms": b.StartupMS}
+	if withToken {
+		v["token"] = b.Token
+	}
+	return v
+}
+
+func (p *Proc) view() map[string]any {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return map[string]any{"id": p.ID, "cmd": p.Cmd, "user": p.User, "tag": p.Tag, "started": p.Started, "running": p.Exit == nil, "exit": p.Exit, "output_size": p.size}
+}
+
+func streamTo(w http.ResponseWriter, r *http.Request, p *Proc, off int64) {
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("X-Accel-Buffering", "no")
+	w.WriteHeader(200)
+	f := http.NewResponseController(w)
+	p.stream(w, func() { f.Flush() }, off, r.Context().Done())
+}
+
+func (s *Server) track(h func(http.ResponseWriter, *http.Request) error) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		s.conns++
+		s.mu.Unlock()
+		defer func() {
+			s.mu.Lock()
+			s.conns--
+			s.active = time.Now()
+			s.mu.Unlock()
+		}()
+		if err := h(w, r); err != nil {
+			fail(w, err)
+		}
+	}
+}
+
+func decode(r *http.Request, v any) error {
+	d := json.NewDecoder(io.LimitReader(r.Body, 64<<20))
+	d.DisallowUnknownFields()
+	if err := d.Decode(v); err != nil && err != io.EOF {
+		return bad("invalid request body: %v", err)
+	}
+	return nil
+}
