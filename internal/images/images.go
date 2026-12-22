@@ -83,6 +83,9 @@ type Options struct {
 	// AllowPrivate accepts registries on private addresses, and plain http for
 	// localhost. Leave it off when references come from users.
 	AllowPrivate bool
+	// TagTTL is how long a cached image serves its tag without asking the
+	// registry whether the tag moved. Default 0: ask each time.
+	TagTTL time.Duration
 	// Log, when set, receives timings.
 	Log func(format string, args ...any)
 }
@@ -230,7 +233,7 @@ func Pull(ctx context.Context, ref, cacheDir string) (*Image, error) {
 
 // Pull is the package's Pull with the options of the store.
 //
-// A digest that is cached needs no network. A tag is always resolved; when the
+// A digest that is cached needs no network. A tag is resolved (see TagTTL); when the
 // registry cannot be reached or limits the rate, the last digest seen for it is
 // used if that image is cached.
 func (s *Store) Pull(ctx context.Context, ref string) (*Image, error) {
@@ -258,8 +261,13 @@ func (s *Store) pull(ctx context.Context, r reference) (*Image, error) {
 			if r.digest != "" {
 				return img, nil
 			}
+			if st, err := os.Stat(refFile); err == nil && time.Since(st.ModTime()) < s.opt.TagTTL {
+				return img, nil
+			}
 			top, err := rem.head(ctx, r.tag)
 			if err == nil && top == known.Top {
+				now := time.Now()
+				os.Chtimes(refFile, now, now) // checked now, see TagTTL
 				return img, nil
 			}
 			if err != nil && ctx.Err() == nil && retryable(err) {

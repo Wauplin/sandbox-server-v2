@@ -31,7 +31,7 @@ func main() {
 	guestPath := env("SBX_GUEST", "/.sbx-guest/guest")
 	idle, _ := strconv.Atoi(env("SBX_IDLE_TIMEOUT", "0"))
 	max, _ := strconv.Atoi(env("SBX_CAPACITY", "64"))
-	store, err := images.Open(filepath.Join(state, "i"), images.Options{})
+	store, err := images.Open(filepath.Join(state, "i"), images.Options{TagTTL: 5 * time.Minute})
 	if err != nil {
 		log.Fatal(err)
 	}

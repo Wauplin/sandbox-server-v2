@@ -745,3 +745,25 @@ func FuzzLayer(f *testing.F) {
 		}
 	})
 }
+
+func TestTagTTL(t *testing.T) {
+	r, dir := newRegistry(t), t.TempDir()
+	ref := r.image("x", layer(m{name: "f", body: "old"}))
+	s := open(t, dir, func(o *Options) { o.TagTTL = time.Hour })
+	digest := func() string {
+		img, err := s.Pull(context.Background(), ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img.Digest
+	}
+	old := digest()
+	r.image("x", layer(m{name: "f", body: "new"}))
+	if digest() != old {
+		t.Error("the registry was asked again before the tag expired")
+	}
+	s.opt.TagTTL = 0
+	if digest() == old {
+		t.Error("an expired tag was not resolved again")
+	}
+}
