@@ -1,0 +1,5 @@
+{
+ "proof-text": "{ONLY} tasks pass on a plain Job but not on v2: {NAMES}. Both compare or limit running times, and lose to the overhead of the extra kernel. The other failures also happen on a plain Job, for instance because a package has left the web. No task fails because of a missing right, which was the problem with v1.",
+ "costs": "<li><b>Speed.</b> Computing runs at full speed. Work with many small programs or files is slower: installing packages takes about 1.7 times as long. A typical benchmark task takes {MEDIAN} times as long.</li><li><b>One more part to maintain.</b> We depend on gVisor, with our own changes.</li><li><b>Memory.</b> About 48 MB per idle sandbox.</li><li><b>GPU separation is weaker.</b> The graphics driver is shared with the machine.</li><li><b>A sandbox lives as long as its Job.</b> If the Job is lost, so are its copies.</li>",
+ "tasks-text": "We ran the reference solution of each task twice, on a plain Job and in a sandbox, on cpu-upgrade. The median task takes {MEDIAN} times as long, and one in ten takes more than {P90} times. Through the real Harbor, {PASSED} of {TOTAL} pass."
+}

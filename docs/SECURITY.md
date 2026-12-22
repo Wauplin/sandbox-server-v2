@@ -86,4 +86,11 @@ So: **one GPU sandbox per GPU Job** for users who do not trust each other. Sever
 - What v1 had and we do not need: per-sandbox Landlock and rlimits on user code, the connect supervisor.
 - What we lose: the simplicity. gVisor is a large program that we patch; security releases must be followed.
 
+**Network policy** (tests: `experiments/net/job.sh`, 41 checks; `tests/test_network.py`)
+- Domain fronting (an allowed SNI with another Host encrypted inside) and ECH: only the CDN can refuse these. ECH keys are withheld from DNS in mode allow, but a client can bring its own.
+- `host:port` other than 80 and 443: the name is checked only if the client speaks TLS or HTTP first. Otherwise the pinned address is the only check.
+- DNS queries under an allowed wildcard carry data out, like any allowed host.
+- Mode all reaches every public service with the Job's IP, this Job's own public URL included (its token protects it). Private and link-local addresses are refused, but for the Hub's.
+- IPv4 only; no QUIC or UDP to allowed hosts; at most 1024 connections, up to 2 MB of the gateway's memory each; no bandwidth limit.
+
 **For both:** a writable volume and an allowed host are ways to move data out.

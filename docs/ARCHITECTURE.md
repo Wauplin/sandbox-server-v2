@@ -1,22 +1,49 @@
 # Architecture
 
-## Idea
-A Job gives us an ordinary container: root with Docker's default capabilities, no namespaces, no mounts, no KVM. v1 confined processes **on the Job's kernel** (uids, Landlock, seccomp), so a sandboxed process could never be root.
-v2 gives each sandbox **its own kernel in userspace** (gVisor). Root, uids, mounts, `/proc` and the network stack inside are that kernel's, and grant nothing outside it.
+A Job gives us an ordinary container: root with Docker's default capabilities, no namespaces, no mounts, no KVM. v1 confined processes **on the Job's kernel**, so a sandboxed process could never be root. v2 gives each sandbox **its own kernel in userspace** (gVisor). Root, users, mounts, `/proc` and the network stack inside belong to that kernel and grant nothing outside.
 
 ```
 HF Job container
-├─ sbxd (Go, root)  HTTP API on one port, behind the Jobs proxy
-│   ├─ gateway      userspace TCP/IP: every packet of a sandbox ends here; policy, DNS, port access
-│   ├─ images       pulls any registry image into a rootfs (pooled mode)
-│   └─ per sandbox: gofer (serves the rootfs read-only) + sentry (the userspace kernel)
-│         └─ user processes: real root inside, no direct host syscalls
+├─ sbxd (Go, root)     HTTP API on one port, behind the Jobs proxy
+│   ├─ gateway         one per sandbox: userspace TCP/IP, policy, DNS, port access
+│   ├─ images          pulls any registry image into a root file system
+│   └─ process logs    output of every command, resumable by offset
+└─ per sandbox
+    ├─ gofer           serves the root file system, read-only
+    └─ sentry          the userspace kernel
+         ├─ guest init     first process: reaps, starts services
+         └─ user processes real root inside, no direct system calls to the host
 ```
 
-- **Dedicated**: rootfs = the Job's own `/` (the user's image), read-only below a private writable overlay.
-- **Pooled**: rootfs = an image pulled once per host and shared read-only; each sandbox has its own overlay, network and kernel. Different images can share a host.
-- **sbxd stays outside** every sandbox: it cannot be killed, traced or read from inside, and it can report why a sandbox died.
+- **Dedicated**: the root file system is the Job's own `/` (the user's image), below a private writable layer. Capacity 8, so that forks have room.
+- **Pooled**: the root file system is an image pulled once per host and shared read-only. The Job's own image only needs `/bin/sh`.
 
-## Contracts between packages
-- `internal/gateway`: `New(Policy) *Gateway`, `SetPolicy(Policy)` (live), `Dial(ctx, port)` (host → sandbox port), `Close()`, plus whatever descriptor the sentry's link needs. `Policy`: `{"mode":"all"|"none"|"allow","allow":["host","*.host","cidr","host:port"]}`. Loopback inside a sandbox always works.
-- `internal/images`: `Pull(ctx, ref, cacheDir) (*Image, error)`, `Image{Rootfs string; Env []string; WorkingDir, User string; Entrypoint, Cmd []string; Digest string}`.
+## Life of a sandbox
+1. The client starts a Job with the server's build mounted from a bucket. The command copies it (83 MB, 1 s) and runs `sbxd`. The client polls `/health`.
+2. `POST /v2/sandboxes`: pull the image if needed, hard-link its files, write the OCI bundle, start the gateway, `runsc run`. The first process is `guest init`.
+3. `POST …/exec`: the server runs `runsc exec … guest exec`, which sets the user, folder and environment, then starts the command in its own session. Output goes to a log on the host, then to the client.
+4. Timeout and kill stop the process and what descends from it, found by parent, process group and session. A program that detaches completely (new session, and its parent gone) escapes this and lives until the sandbox ends.
+5. When a sandbox ends, the server learns it from `runsc wait` and from the sentry's out-of-memory log, and gives the reason in every open answer.
+6. No connection, no running command and no change for `SBX_IDLE_TIMEOUT` seconds: `sbxd` exits, and the Job ends. Services do not count as activity.
+
+## Packages
+- `internal/server`: HTTP, life cycle, processes, limits. `limits.go` reads the Job's cgroup, gives each sandbox a memory limit below it, and ends the largest sandbox if all together come near the Job's.
+- `internal/gateway`: `New(Policy, socket)`, `SetPolicy(Policy)` (live), `Dial(ctx, port)` (server → sandbox), `Close()`. Loopback inside a sandbox always works.
+- `internal/images`: `Store.Pull(ctx, ref)`. Layers are downloaded and unpacked in parallel, merged in memory, then hard-linked. No path from an archive reaches the host's file system.
+- `internal/guest`: init, exec as a user, kill tree, file operations, terminals, connect to a loopback port.
+
+## Settings of `sbxd`
+| Variable | Default | |
+|---|---|---|
+| `SBX_TOKEN` | required | host token |
+| `SBX_PORT` | 49983 | |
+| `SBX_CAPACITY` | 64 | sandboxes at once. 8 or fewer: a larger file cache per sandbox |
+| `SBX_IDLE_TIMEOUT` | 0 (never) | seconds |
+| `SBX_IMAGE`, `SBX_VOLUMES` | | name of the Job's image; its mounts to show in sandboxes |
+| `SBX_STATE`, `SBX_GVISOR`, `SBX_GUEST` | `/.sbx`, `/.sbx/bin/gvisor`, `/.sbx-guest/guest` | paths |
+| `SBX_RUNSC_FLAGS` | `--ignore-cgroups --net-raw --tx-checksum-offload` | |
+
+## Speed choices
+- systrap platform, writable layer on disk, `--dcache=50000` on hosts with few sandboxes: walking 27,000 files goes from 1.9 to 0.4 s.
+- An image tag is checked against the registry every 5 minutes at most.
+- What it costs against native: `docs/JOURNAL.md`, "What gVisor costs".

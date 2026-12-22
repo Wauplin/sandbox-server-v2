@@ -217,3 +217,9 @@ Hardened build (patches 0001-0003, `--nested`), file-backed overlay, 5 repetitio
 - `root:self` fails: "failed to open directory /proc/PID/root". The cpu-upgrade flag run was noisy (its two identical baselines differ by up to 34%): trust the other two.
 
 **Verdict.** Nothing tried is better for the stated goal (really root, tenants kept apart, network policy). Bad fits for gVisor: many small processes (`configure`, shell loops), many small syscalls (databases, unbuffered I/O), tools that scan huge trees, large parallel builds, crowded hosts. For a dedicated sandbox **without** network policy, Landlocked root is worth offering as a native-speed mode; it is not a replacement, as sudo from a user fails and the server shares a kernel and uid 0 with the code it runs.
+
+## 2026-12-23 · Product latency, and why one task is slow
+- `bench/product/bench.py`, from a laptop in Europe through the Jobs proxy (p50, cpu-basic / cpu-upgrade; the bare round trip is 109 / 114 ms): warm create 231 / 253, exec 151 / 156, snapshot 117 / 126, restore 164 / 173 ms, 20 creates at once 1.3 / 0.8 s, host ready 5.3 / 5.7 s. Files: 15-25 MB/s, limited by the link.
+- GPU queue: one t4-small took 103 s to be scheduled, an a10g-small 6 s at the same moment. `test_gpu.py` fails on its 90 s start limit then; it is not a defect.
+- `git-multibranch` oracle exits 127 because the task's own script calls `tmux`, absent from its image. It passes.
+- `schemelike-metacircular-eval` fails on time, although it prints a mismatch: the test drops the "TIMEOUT" of its third run and compares an empty text. Cause: CPython maps and unmaps a 16 KB stack chunk each time a deep recursion crosses its edge. mmap + munmap: 4.8 µs native, 48-59 µs here. The program: 28 s native, more than 130 s here.

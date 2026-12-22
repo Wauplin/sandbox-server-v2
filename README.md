@@ -1,1 +1,98 @@
 # sandbox-server-v2
+
+Sandboxes on Hugging Face Jobs where code is **really root**: `apt-get`, `su`, `chown`, `sudo` and `sshd` work, and none of it reaches the Job, the network rules or the other sandboxes. Each sandbox runs on its own userspace kernel (a patched [gVisor](https://gvisor.dev)) inside an ordinary Job.
+
+A proof of concept, self-contained: a server in Go, a Python client and a command line without dependencies, and a [Harbor](https://github.com/laude-institute/harbor) environment.
+
+## Quick start
+You need a Hugging Face login that may run Jobs (`HF_TOKEN`, or the one saved by `hf auth login`).
+
+```bash
+pip install ./client                              # Python 3.10+, no dependency
+export SBX_DIST=Wauplin/sbx2-dev/v0.1             # bucket holding the server's build; must be readable by you
+
+sbx create ubuntu:24.04 --flavor cpu-basic        # a dedicated Job; prints <job>/<sandbox>
+sbx exec <job>/<sandbox> 'apt-get update -q && apt-get install -yq sudo && id'
+sbx create debian:12-slim --on <job>              # a second sandbox on the same Job, another image
+sbx network <job>/<sandbox> pypi.org,*.pythonhosted.org   # or: all, none
+sbx cp ./data <job>/<sandbox>:/data
+sbx fork <job>/<sandbox> -n 3
+sbx kill <job>                                    # ends the Job
+```
+
+```python
+from sbx import Pool, Sandbox
+
+# Dedicated: one Job, one sandbox, any flavor.
+with Sandbox.create("python:3.12", flavor="t4-small") as box:
+    print(box.run("nvidia-smi -L").stdout)
+
+# Pooled: many sandboxes on a few Jobs, each with its own image, limits and network.
+with Pool(per_host=8, max_hosts=4, flavor="cpu-upgrade") as pool:
+    box = pool.create("ubuntu:24.04", memory_mb=2048, cpus=1, network={"mode": "allow", "allow": ["pypi.org"]})
+    box.run("useradd -m alice && chown -R alice /srv")
+    result = box.run("whoami", user="alice", timeout=10, check=False)
+    print(result.stdout, result.exit_code, result.reason)   # reason: exited, timeout, killed, out_of_memory, sandbox_died
+
+    server = box.start("python3 -u train.py", tag="train")  # background: server.wait(), .kill(), .write_stdin()
+    box.files.upload("./data", "/data")
+    box.set_network({"mode": "none"})                       # while it runs
+
+    box.service("nginx -g 'daemon off;'")                   # a service survives in snapshots
+    copies = box.fork(4)
+```
+
+### Harbor
+```bash
+PYTHONPATH=client:integrations/harbor harbor run -d terminal-bench@2.0 -a oracle -n 32 \
+    --env sbx_harbor:SbxEnvironment --ek per_host=4 --ek max_hosts=8 --ek flavor=cpu-upgrade
+```
+
+## HTTP API
+One port, behind the Jobs proxy. `X-Sandbox-Token` holds the host token, or a sandbox's own token, which only opens that sandbox.
+
+| Call | |
+|---|---|
+| `GET /health` | version and uptime, no token needed |
+| `POST /v2/sandboxes` | `{image, env, workdir, user, network, snapshot, name, memory_mb, cpus, disk_mb, max_pids, gpu}`, all optional. Without `image`: the Job's own. A long image download answers 202 `{creation}` |
+| `GET /v2/creations/{cid}` | waits for that creation; 202 again while it goes on |
+| `GET /v2/sandboxes`, `GET` or `DELETE /v2/sandboxes/{id}` | |
+| `POST …/exec` | `{cmd, env, cwd, user, timeout, stdin, open_stdin, tty, background, tag}`. `cmd`: a string for `sh -c`, or a list. The answer is a stream of frames |
+| `GET …/processes`, `GET …/processes/{pid}` | |
+| `GET …/processes/{pid}/output?offset=` | the same stream from a byte offset, to go on after a lost connection |
+| `POST …/processes/{pid}/stdin?close=`, `POST …/processes/{pid}/kill?signal=` | |
+| `POST …/services` | starts a program that stays alive in snapshots |
+| `POST …/snapshot` | returns `{id}`, for `snapshot` in a new sandbox on the same host |
+| `PUT …/network` | `{"mode": "all" \| "none" \| "allow", "allow": ["host", "*.host", "10.0.0.0/8", "host:port"]}`. Host token only |
+| `…/files/{read,list,stat,tar}` (GET), `…/files/{write,untar}` (PUT), `…/files/{mkdir,delete}` (POST) | `?path=`; `read` and `write` take `offset` |
+| `/v2/sandboxes/{id}/ports/{port}/{path}` | an HTTP server inside the sandbox |
+
+A frame is `[type u8][length u32, big endian][payload]`. Types: 0 ping (not counted in the offset), 1 stdout, 2 stderr, 3 exit as JSON `{code, reason, detail}`.
+
+## Build and publish
+Needs Go 1.27, git, curl, bzip2 and the `hf` command for the upload. About a minute.
+
+```bash
+gvisor/build.sh /tmp/gv                                    # pinned gVisor + gvisor/patches, helpers from the official release
+SBX_BUCKET=<user>/<bucket> scripts/dist.sh v0.1 /tmp/gv    # builds sbxd, uploads all to <bucket>/v0.1
+export SBX_DIST=<user>/<bucket>/v0.1
+```
+Jobs mount that folder read-only. Use a new version for each build: running clients start Jobs from it.
+
+## Tests
+```bash
+go test ./...            # gateway, images, process log
+tests/run.sh             # end to end, one real Job per file, all at once; or name files
+```
+
+## Where things are
+| | |
+|---|---|
+| `cmd/sbxd`, `internal/server` | the server |
+| `cmd/guest`, `internal/guest` | the helper inside each sandbox |
+| `internal/gateway`, `internal/images` | network rules; registry client and image cache |
+| `gvisor/` | pinned commit and patches |
+| `client/`, `integrations/harbor/` | Python client, `sbx` command, Harbor environment |
+| `bench/`, `experiments/` | benchmarks with results; one-off trials, kept as evidence |
+| `docs/` | [brief for agents](docs/AGENT_BRIEF.md), [architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md), [compatibility](docs/COMPAT.md), [journal](docs/JOURNAL.md), [ledger](docs/LEDGER.md) |
+| `site/` | the static Space, built by `uv run --with markdown site/build.py` |

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sandboxes v2: a real computer for code you don't trust</title>
+<meta name="description" content="Product vision for sandboxes on Hugging Face Jobs where code is really root.">
+<link rel="stylesheet" href="style.css"></head><body>
+<nav><div class="wrap"><b>Sandboxes v2</b><a href="index.html" aria-current="page">Vision</a><a href="technical.html">How it works</a><a href="agents.html">For agents</a></div></nav>
+<main class="wrap">
+
+<header class="hero">
+  <div>
+    <h1>Sandboxes where code is really root</h1>
+    <p class="lead">Sandboxes on Hugging Face Jobs that behave like a real Linux machine. Install packages, switch users, run servers. Whatever the code does, it stays in its box.</p>
+    <p>Each sandbox gets its own small kernel, so being root there gives no power over the Job, the network rules or the neighbours. That one change removes the problems we hit with Harbor, and makes one-sandbox Jobs and shared Jobs work the same way.</p>
+    <p class="muted small">Working proof of concept, December 2026. Everything on this page runs today, unless it is marked as a sketch.</p>
+  </div>
+  <figure>
+<pre class="term"><span class="d"># a new Ubuntu sandbox on a running host: 0.24 s</span>
+$ <b>id</b>
+uid=0(root) gid=0(root) groups=0(root)
+$ <b>apt-get install -y nginx sudo curl</b>
+nginx version: nginx/1.24.0 (Ubuntu)
+$ <b>useradd -m alice &amp;&amp; chown -R alice /srv</b>
+drwxr-xr-x 1 alice root 40 /srv
+
+<span class="d"># now allow pypi.org only, while it runs: 0.12 s</span>
+$ <b>curl -I https://pypi.org</b>
+HTTP/2 200
+$ <b>curl -I https://example.com</b>
+curl: (6) Could not resolve host: example.com
+
+<span class="d"># copy the running machine three times: 0.85 s</span>
+<span class="d"># nginx answers in every copy</span></pre>
+    <figcaption>Shortened from a real session on a cpu-upgrade Job, driven from a laptop in Europe.</figcaption>
+  </figure>
+</header>
+
+<section id="problems">
+  <div class="head"><h2>What goes away</h2><p>The first version protects its server by taking root away from the code. Benchmarks and agents expect to have it. These are the problems reported by the people who run Harbor on our sandboxes.</p></div>
+  <div class="scroll"><table>
+    <thead><tr><th style="width:34%">Today</th><th>With v2</th></tr></thead><tbody>
+    <tr><th>Images that run <code>apt-get</code> break, terminal-bench ones included</th><td>Code is root by default, as the image's author expected. Images run unmodified.</td></tr>
+    <tr><th>Harbor needs <code>chown</code> and other users, and gets errors</th><td><code>useradd</code>, <code>su</code>, <code>sudo</code>, <code>chown</code> and <code>sshd</code> work. Each command can run as any user.</td></tr>
+    <tr><th>Giving root back would let code stop the server or skip the network rules</th><td>The server and the network rules are outside of the sandbox. Its root cannot see them, stop them or change them.</td></tr>
+    <tr><th>A sandbox dies in the middle of a run with “400: Your endpoint is in error”</th><td>Out-of-memory, timeout, killed and crashed are told apart, with the numbers. If the whole Job is lost, the error carries what the platform says about it. We can explain that loss, not prevent it.</td></tr>
+    <tr><th>Dedicated and pooled sandboxes can do different things</th><td>One system. A dedicated sandbox is simply alone on its Job.</td></tr>
+  </tbody></table></div>
+</section>
+
+<section id="idea">
+  <div class="head"><h2>The idea in one picture</h2><p>We stopped trying to restrict programs on the Job's kernel. Programs in v2 never talk to it.</p></div>
+  <div class="two">
+    <figure>
+      <div class="job"><div class="t">v1: a shared kernel</div>
+        <div class="boxes"><div class="srv">Sandbox server</div><div class="box v1"><div class="t">Program A</div>rights removed</div><div class="box v1"><div class="t">Program B</div>rights removed</div></div>
+        <div class="plat">Linux kernel of the Job, used by all of them</div></div>
+      <figcaption>Safe only because the program is not root. Give it root, and it can reach the server beside it.</figcaption>
+    </figure>
+    <figure>
+      <div class="job"><div class="t">v2: a kernel each</div>
+        <div class="srv">Sandbox server and network gateway</div>
+        <div class="boxes"><div class="box"><div class="t">Program A, root</div><div class="kernel">its own kernel</div></div><div class="box"><div class="t">Program B, root</div><div class="kernel">its own kernel</div></div></div>
+        <div class="plat">Linux kernel of the Job</div></div>
+      <figcaption>Root of the small kernel is not root of the Job. The kernel is <a href="https://gvisor.dev">gVisor</a>, which Google built to run untrusted containers. We adapted it to start inside an ordinary Job, with no change to the platform.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="modes">
+  <div class="head"><h2>Two ways to run, one set of features</h2></div>
+  <div class="scroll"><table>
+    <thead><tr><th></th><th>Dedicated</th><th>Pooled</th></tr></thead><tbody>
+    <tr><th>What it is</th><td>One Job, one sandbox</td><td>Many sandboxes on a few Jobs</td></tr>
+    <tr><th>Best for</th><td>GPUs, long work, simplicity, strongest separation</td><td>Evaluations, agents, many short tasks</td></tr>
+    <tr><th>Ready in</th><td>5 to 18 s, nearly all of it waiting for the Job. GPU Jobs can queue for longer</td><td><span data-n="create">0.25</span> s when the image is on the host. Otherwise the download: 1 s for Debian, 3.6 s for a typical benchmark image, about 30 s for PyTorch</td></tr>
+    <tr><th>Image</th><td colspan="2">Any public image, a different one per sandbox. In a pool too, which v1 could not do</td></tr>
+    <tr><th>Features</th><td colspan="2">The same: root, users, network rules, copies, files, web ports, limits</td></tr>
+  </tbody></table></div>
+</section>
+
+<section id="features">
+  <div class="head"><h2>What you can do with one</h2></div>
+  <dl class="list">
+    <div><dt>Run anything, as anyone</dt><dd>Commands with live output, input, a terminal, a timeout that stops child processes too. A lost connection continues where it stopped.</dd></div>
+    <div><dt>Change the network while it runs</dt><dd>Everything, nothing, or a list of sites. Changing it also cuts connections that are already open.</dd></div>
+    <div><dt>Copy a running machine</dt><dd>Prepare an environment once, then start many attempts from that exact state: files, memory and running services.</dd></div>
+    <div><dt>Move files</dt><dd>Files and folders both ways, large files in parallel pieces. 15 to 25 MB/s from a laptop.</dd></div>
+    <div><dt>Open a web port</dt><dd>Reach a server that runs in the sandbox through the Job's address, with the sandbox's own token.</dd></div>
+    <div><dt>Use a GPU</dt><dd>PyTorch computes at full speed on T4 and A10G. For now without copies, and with one sandbox per GPU for untrusted code.</dd></div>
+    <div><dt>Set limits that hold</dt><dd>Memory, processors, disk and process count per sandbox. A greedy sandbox ends alone, the others go on.</dd></div>
+    <div><dt>Know why it stopped</dt><dd>“python was killed using 520 MB; the sandbox may use 512 MB”, instead of a lost connection.</dd></div>
+  </dl>
+</section>
+
+<section id="proof">
+  <div class="head"><h2>Does it hold up on real work?</h2><p>We ran the whole of terminal-bench 2 with its reference solutions, through the real Harbor, on v2.</p></div>
+  <dl class="nums" id="proof-nums"></dl>
+  <p style="margin-top:1.6rem" id="proof-text"></p>
+</section>
+
+<section id="sketches">
+  <div class="head"><h2>What it could look like</h2><p>Sketches of a product on the Hub. The features behind them work today through the API; these screens do not exist.</p></div>
+  <div class="stack" style="gap:3rem">
+    <div class="two">
+      <figure>
+        <div class="sketch" id="net"><div class="bar"><b>Network of eval-042</b><span class="seg"><button data-m="all">Everything</button><button data-m="allow" aria-pressed="true">Only these sites</button><button data-m="none">Nothing</button></span></div>
+          <div id="net-rows"></div></div>
+        <figcaption>Network rules, changed while the task runs. Try the three settings.</figcaption>
+      </figure>
+      <figure>
+        <div class="sketch"><div class="bar"><b>swe-run-17</b><span class="st no">Out of memory</span></div>
+          <div class="row"><span class="grow">Stopped after 14 min</span><span class="muted">cpu-upgrade, pooled</span></div>
+          <div class="row"><span class="grow"><b>python</b> was killed using 8.1 GB. This sandbox may use 8 GB.</span></div>
+          <div class="row"><span class="grow muted">The 7 other sandboxes of this Job were not affected.</span></div>
+          <div class="row"><button class="btn" type="button">Run again with 16 GB</button><button class="btn" type="button">Open the log</button></div></div>
+        <figcaption>A failure says what happened and what to do next.</figcaption>
+      </figure>
+    </div>
+    <figure>
+      <div class="sketch"><div class="bar"><b>Sandboxes</b><span class="muted">2 Jobs, 11 sandboxes</span><button class="btn" type="button">New sandbox</button></div>
+        <div class="row"><span class="grow"><b>Pool “terminal-bench”</b></span><span class="muted">cpu-upgrade, 10 of 16 places used</span></div>
+        <div class="row"><span class="grow">chess-best-move</span><span class="muted">3 min, network off</span><span class="st">Running</span></div>
+        <div class="row"><span class="grow">git-multibranch</span><span class="muted">1 min, all network</span><span class="st">Running</span></div>
+        <div class="row"><span class="grow">path-tracing</span><span class="muted">6 s, pypi.org only</span><span class="st wait">Downloading image</span></div>
+        <div class="row"><span class="grow muted">and 7 more</span></div>
+        <div class="row"><span class="grow"><b>train-classifier</b></span><span class="muted">a10g-small, dedicated</span><span class="st">Running</span></div></div>
+      <figcaption>Pooled and dedicated sandboxes side by side, in one list.</figcaption>
+    </figure>
+    <figure>
+      <div class="sketch"><div class="bar"><b>repo-ready</b><span class="muted">prepared once: clone, install, start the database</span><button class="btn" type="button">Start 8 attempts</button></div>
+        <div class="scroll"><svg viewBox="0 0 900 250" style="min-width:640px;display:block;width:100%" role="img" aria-label="One prepared sandbox copied into four attempts, one of which succeeds and is copied again"><g fill="none" stroke="var(--box-line)" stroke-width="1.6"><path d="M210 125C280 125 270 40 340 40M210 125C280 125 270 97 340 97M210 125C280 125 270 154 340 154M210 125C280 125 270 211 340 211M520 97C590 97 580 68 650 68M520 97C590 97 580 126 650 126"/></g><g fill="var(--box)" stroke="var(--box-line)" stroke-width="1.5"><rect x="30" y="98" width="180" height="54" rx="8"/><rect x="340" y="20" width="180" height="40" rx="8"/><rect x="340" y="77" width="180" height="40" rx="8"/><rect x="340" y="134" width="180" height="40" rx="8"/><rect x="340" y="191" width="180" height="40" rx="8"/><rect x="650" y="48" width="200" height="40" rx="8"/><rect x="650" y="106" width="200" height="40" rx="8"/></g><g fill="var(--ink)" font-size="15" font-family="Hanken"><text x="48" y="130" font-weight="660">repo-ready</text><text x="356" y="45">Attempt 1: tests fail</text><text x="356" y="102">Attempt 2: tests pass</text><text x="356" y="159">Attempt 3: running</text><text x="356" y="216">Attempt 4: timed out</text><text x="666" y="73">2a: make it faster</text><text x="666" y="131">2b: make it shorter</text></g></svg></div></div>
+      <figcaption>Copies as a way to explore: branch from a prepared state, then branch again from the attempt that worked.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="limits">
+  <div class="two">
+    <div class="stack"><h2>What it gives us</h2><ul class="plain">
+      <li><b>Compatibility.</b> People bring their images and scripts as they are.</li>
+      <li><b>One product to explain.</b> No table of what works in which mode.</li>
+      <li><b>Lower cost per task.</b> Many small tasks share a Job, each with its own image, limits and network.</li>
+      <li><b>Stronger separation.</b> Leaving a sandbox takes a bug in its kernel, then a second one in Linux. In v1, one was enough.</li>
+      <li><b>No platform work.</b> It runs on Jobs as they are.</li></ul></div>
+    <div class="stack"><h2>What it costs</h2><ul class="plain" id="costs"></ul></div>
+  </div>
+</section>
+
+<section id="next">
+  <div class="head"><h2>From here to a product</h2><p>The proof of concept answers “can it work?”. These questions are still open.</p></div>
+  <ul class="plain">
+    <li><b>Do we want to own a patched gVisor?</b> Six small patches today, and security releases to follow. The best outcome is to have them accepted upstream.</li>
+    <li><b>Who reviews the security?</b> We attacked it ourselves. It needs people who do that for a living before strangers share a Job.</li>
+    <li><b>Where do startup seconds go?</b> Our part of a new Job's start is about 1 second. Faster dedicated sandboxes need faster Job scheduling, or a few warm Jobs kept ready.</li>
+    <li><b>Which clients first?</b> There is a small Python client, a command line and a Harbor plug-in here. Nothing is wired into <code>hf</code> or <code>huggingface_hub</code>, on purpose.</li>
+  </ul>
+  <p style="margin-top:1.6rem"><a href="technical.html">Read how it works, what we measured and what we dropped</a></p>
+</section>
+</main>
+<footer><div class="wrap">Sandboxes v2, an exploration. Code: Wauplin/sandbox-server-v2 (private).</div></footer>
+<script>
+const sites = [["pypi.org", 1], ["huggingface.co", 1], ["example.com", 0], ["169.254.169.254, the cloud's metadata", -1]];
+const rows = document.getElementById("net-rows"), buttons = document.querySelectorAll("#net button");
+function rules(mode) {
+  rows.replaceChildren(...sites.map(([name, listed]) => { const ok = listed >= 0 && (mode === "all" || (mode === "allow" && listed)); const r = document.createElement("div"); r.className = "row";
+    const a = document.createElement("span"), b = document.createElement("span"); a.className = "grow"; a.textContent = name; b.className = ok ? "st" : "st no"; b.textContent = ok ? "Reachable" : listed < 0 ? "Always refused" : "Refused"; r.append(a, b); return r; }));
+  buttons.forEach(b => b.setAttribute("aria-pressed", b.dataset.m === mode));
+}
+buttons.forEach(b => b.onclick = () => rules(b.dataset.m)); rules("allow");
+</script>
+<script src="data.js"></script><script src="numbers.js"></script>
+</body></html>

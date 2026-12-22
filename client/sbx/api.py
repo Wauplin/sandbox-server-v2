@@ -210,7 +210,7 @@ class Process:
         return self.sandbox._http.call("GET", self._path)
 
     def kill(self, signal: str = "KILL") -> None:
-        """Signal the process and every descendant, also those that detached."""
+        """Signal the process and its descendants, found by parent, process group and session."""
         self.sandbox._http.call("POST", f"{self._path}/kill", params={"signal": signal}, retry=True)
 
     def write_stdin(self, data: str | bytes, close: bool = False) -> None:

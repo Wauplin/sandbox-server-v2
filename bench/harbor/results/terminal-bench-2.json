@@ -1,0 +1,785 @@
+[
+ {
+  "task": "adaptive-rejection-sampler",
+  "reward": 1.0,
+  "setup_s": 8.2,
+  "agent_s": 66.0,
+  "verifier_s": 69.8,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "bn-fit-modify",
+  "reward": 1.0,
+  "setup_s": 11.7,
+  "agent_s": 96.6,
+  "verifier_s": 62.8,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "break-filter-js-from-html",
+  "reward": 1.0,
+  "setup_s": 13.8,
+  "agent_s": 8.2,
+  "verifier_s": 69.0,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "build-cython-ext",
+  "reward": 0.0,
+  "setup_s": 12.0,
+  "agent_s": 197.4,
+  "verifier_s": 12.9,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "build-pmars",
+  "reward": 0.0,
+  "setup_s": 7.6,
+  "agent_s": 10.2,
+  "verifier_s": 75.6,
+  "error": "NonZeroAgentExitCodeError",
+  "message": "Oracle solution exited with code 100"
+ },
+ {
+  "task": "build-pov-ray",
+  "reward": 1.0,
+  "setup_s": 9.0,
+  "agent_s": 36.1,
+  "verifier_s": 65.2,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "caffe-cifar-10",
+  "reward": 1.0,
+  "setup_s": 9.8,
+  "agent_s": 643.8,
+  "verifier_s": 80.5,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "cancel-async-tasks",
+  "reward": 1.0,
+  "setup_s": 8.3,
+  "agent_s": 2.5,
+  "verifier_s": 51.7,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "chess-best-move",
+  "reward": 1.0,
+  "setup_s": 9.6,
+  "agent_s": 22.3,
+  "verifier_s": 54.0,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "circuit-fibsqrt",
+  "reward": 1.0,
+  "setup_s": 9.4,
+  "agent_s": 8.3,
+  "verifier_s": 115.7,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "cobol-modernization",
+  "reward": 1.0,
+  "setup_s": 9.6,
+  "agent_s": 8.5,
+  "verifier_s": 55.2,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "code-from-image",
+  "reward": 1.0,
+  "setup_s": 8.5,
+  "agent_s": 2.7,
+  "verifier_s": 49.5,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "configure-git-webserver",
+  "reward": 1.0,
+  "setup_s": 10.5,
+  "agent_s": 90.9,
+  "verifier_s": 55.0,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "constraints-scheduling",
+  "reward": 1.0,
+  "setup_s": 10.4,
+  "agent_s": 13.1,
+  "verifier_s": 48.0,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "count-dataset-tokens",
+  "reward": 1.0,
+  "setup_s": 9.9,
+  "agent_s": 93.3,
+  "verifier_s": 48.0,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "crack-7z-hash",
+  "reward": 1.0,
+  "setup_s": 9.0,
+  "agent_s": 170.3,
+  "verifier_s": 16.5,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "custom-memory-heap-crash",
+  "reward": 1.0,
+  "setup_s": 21.3,
+  "agent_s": 42.3,
+  "verifier_s": 69.8,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "db-wal-recovery",
+  "reward": 1.0,
+  "setup_s": 9.8,
+  "agent_s": 15.4,
+  "verifier_s": 68.3,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "distribution-search",
+  "reward": 1.0,
+  "setup_s": 7.2,
+  "agent_s": 10.8,
+  "verifier_s": 41.2,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "dna-assembly",
+  "reward": 1.0,
+  "setup_s": 17.4,
+  "agent_s": 45.4,
+  "verifier_s": 55.6,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "dna-insert",
+  "reward": 1.0,
+  "setup_s": 11.5,
+  "agent_s": 43.5,
+  "verifier_s": 41.9,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "extract-elf",
+  "reward": 1.0,
+  "setup_s": 14.5,
+  "agent_s": 40.2,
+  "verifier_s": 38.4,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "extract-moves-from-video",
+  "reward": 1.0,
+  "setup_s": 10.6,
+  "agent_s": 40.2,
+  "verifier_s": 73.5,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "feal-differential-cryptanalysis",
+  "reward": 1.0,
+  "setup_s": 21.2,
+  "agent_s": 35.7,
+  "verifier_s": 89.0,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "feal-linear-cryptanalysis",
+  "reward": 1.0,
+  "setup_s": 18.9,
+  "agent_s": 35.1,
+  "verifier_s": 55.6,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "filter-js-from-html",
+  "reward": 1.0,
+  "setup_s": 16.9,
+  "agent_s": 35.6,
+  "verifier_s": 432.4,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "financial-document-processor",
+  "reward": 1.0,
+  "setup_s": 26.8,
+  "agent_s": 135.2,
+  "verifier_s": 26.2,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "fix-code-vulnerability",
+  "reward": 1.0,
+  "setup_s": 27.3,
+  "agent_s": 16.9,
+  "verifier_s": 72.8,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "fix-git",
+  "reward": 1.0,
+  "setup_s": 31.3,
+  "agent_s": 32.2,
+  "verifier_s": 50.0,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "fix-ocaml-gc",
+  "reward": 1.0,
+  "setup_s": 9.9,
+  "agent_s": 31.8,
+  "verifier_s": 569.3,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "gcode-to-text",
+  "reward": 1.0,
+  "setup_s": 9.3,
+  "agent_s": 196.4,
+  "verifier_s": 52.6,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "git-leak-recovery",
+  "reward": 1.0,
+  "setup_s": 7.8,
+  "agent_s": 45.4,
+  "verifier_s": 16.1,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "git-multibranch",
+  "reward": 1.0,
+  "setup_s": 41.7,
+  "agent_s": 30.4,
+  "verifier_s": 39.1,
+  "error": "NonZeroAgentExitCodeError",
+  "message": "Oracle solution exited with code 127"
+ },
+ {
+  "task": "gpt2-codegolf",
+  "reward": 1.0,
+  "setup_s": 18.4,
+  "agent_s": 2.4,
+  "verifier_s": 25.4,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "headless-terminal",
+  "reward": 1.0,
+  "setup_s": 1.7,
+  "agent_s": 1.2,
+  "verifier_s": 34.8,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "hf-model-inference",
+  "reward": 1.0,
+  "setup_s": 45.3,
+  "agent_s": 63.2,
+  "verifier_s": 44.9,
+  "error": "NonZeroAgentExitCodeError",
+  "message": "Oracle solution exited with code 1"
+ },
+ {
+  "task": "install-windows-3.11",
+  "reward": 1.0,
+  "setup_s": 5.6,
+  "agent_s": 339.0,
+  "verifier_s": 98.1,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "kv-store-grpc",
+  "reward": 1.0,
+  "setup_s": 1.0,
+  "agent_s": 15.8,
+  "verifier_s": 28.2,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "large-scale-text-editing",
+  "reward": 1.0,
+  "setup_s": 5.6,
+  "agent_s": 2.4,
+  "verifier_s": 159.3,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "largest-eigenval",
+  "reward": 1.0,
+  "setup_s": 5.8,
+  "agent_s": 9.9,
+  "verifier_s": 33.4,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "llm-inference-batching-scheduler",
+  "reward": 1.0,
+  "setup_s": 1.0,
+  "agent_s": 8.8,
+  "verifier_s": 33.7,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "log-summary-date-ranges",
+  "reward": 1.0,
+  "setup_s": 1.5,
+  "agent_s": 86.3,
+  "verifier_s": 26.2,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "mailman",
+  "reward": 1.0,
+  "setup_s": 6.3,
+  "agent_s": 42.8,
+  "verifier_s": 90.0,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "make-doom-for-mips",
+  "reward": 0.0,
+  "setup_s": 5.9,
+  "agent_s": 20.4,
+  "verifier_s": 88.2,
+  "error": "NonZeroAgentExitCodeError",
+  "message": "Oracle solution exited with code 2"
+ },
+ {
+  "task": "make-mips-interpreter",
+  "reward": 1.0,
+  "setup_s": 7.5,
+  "agent_s": 15.2,
+  "verifier_s": 45.1,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "mcmc-sampling-stan",
+  "reward": 0.0,
+  "setup_s": 6.0,
+  "agent_s": 906.6,
+  "verifier_s": 17.2,
+  "error": "NonZeroAgentExitCodeError",
+  "message": "Oracle solution exited with code 1"
+ },
+ {
+  "task": "merge-diff-arc-agi-task",
+  "reward": 1.0,
+  "setup_s": 2.8,
+  "agent_s": 47.3,
+  "verifier_s": 44.6,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "model-extraction-relu-logits",
+  "reward": 1.0,
+  "setup_s": 10.8,
+  "agent_s": 34.2,
+  "verifier_s": 56.3,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "modernize-scientific-stack",
+  "reward": 1.0,
+  "setup_s": 29.9,
+  "agent_s": 18.1,
+  "verifier_s": 43.1,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "mteb-leaderboard",
+  "reward": 1.0,
+  "setup_s": 71.0,
+  "agent_s": 243.0,
+  "verifier_s": 27.6,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "mteb-retrieve",
+  "reward": 1.0,
+  "setup_s": 57.7,
+  "agent_s": 50.5,
+  "verifier_s": 72.8,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "multi-source-data-merger",
+  "reward": 1.0,
+  "setup_s": 9.3,
+  "agent_s": 25.5,
+  "verifier_s": 38.9,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "nginx-request-logging",
+  "reward": 1.0,
+  "setup_s": 16.1,
+  "agent_s": 40.2,
+  "verifier_s": 34.7,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "openssl-selfsigned-cert",
+  "reward": 1.0,
+  "setup_s": 29.3,
+  "agent_s": 22.2,
+  "verifier_s": 22.4,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "overfull-hbox",
+  "reward": 1.0,
+  "setup_s": 20.3,
+  "agent_s": 125.1,
+  "verifier_s": 97.3,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "password-recovery",
+  "reward": 1.0,
+  "setup_s": 11.5,
+  "agent_s": 7.2,
+  "verifier_s": 51.6,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "path-tracing-reverse",
+  "reward": 1.0,
+  "setup_s": 5.1,
+  "agent_s": 6.1,
+  "verifier_s": 44.5,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "path-tracing",
+  "reward": 1.0,
+  "setup_s": 10.2,
+  "agent_s": 7.7,
+  "verifier_s": 52.9,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "polyglot-c-py",
+  "reward": 1.0,
+  "setup_s": 4.8,
+  "agent_s": 5.9,
+  "verifier_s": 67.2,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "polyglot-rust-c",
+  "reward": 1.0,
+  "setup_s": 5.3,
+  "agent_s": 5.8,
+  "verifier_s": 123.5,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "portfolio-optimization",
+  "reward": 1.0,
+  "setup_s": 5.0,
+  "agent_s": 140.7,
+  "verifier_s": 151.6,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "protein-assembly",
+  "reward": 0.0,
+  "setup_s": 41.9,
+  "agent_s": 137.1,
+  "verifier_s": 43.1,
+  "error": "NonZeroAgentExitCodeError",
+  "message": "Oracle solution exited with code 1"
+ },
+ {
+  "task": "prove-plus-comm",
+  "reward": 1.0,
+  "setup_s": 5.1,
+  "agent_s": 52.3,
+  "verifier_s": 28.2,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "pypi-server",
+  "reward": 1.0,
+  "setup_s": 2.2,
+  "agent_s": 73.6,
+  "verifier_s": 38.2,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "pytorch-model-cli",
+  "reward": 1.0,
+  "setup_s": 1.6,
+  "agent_s": 143.0,
+  "verifier_s": 100.6,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "pytorch-model-recovery",
+  "reward": 1.0,
+  "setup_s": 58.4,
+  "agent_s": 34.0,
+  "verifier_s": 91.0,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "qemu-alpine-ssh",
+  "reward": 0.0,
+  "setup_s": 7.7,
+  "agent_s": 197.9,
+  "verifier_s": 9.6,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "qemu-startup",
+  "reward": 0.0,
+  "setup_s": 4.4,
+  "agent_s": 152.5,
+  "verifier_s": 26.1,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "raman-fitting",
+  "reward": 1.0,
+  "setup_s": 2.8,
+  "agent_s": 50.4,
+  "verifier_s": 39.2,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "regex-chess",
+  "reward": 1.0,
+  "setup_s": 6.7,
+  "agent_s": 17.9,
+  "verifier_s": 482.1,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "regex-log",
+  "reward": 1.0,
+  "setup_s": 11.3,
+  "agent_s": 16.4,
+  "verifier_s": 62.3,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "reshard-c4-data",
+  "reward": 1.0,
+  "setup_s": 14.1,
+  "agent_s": 23.5,
+  "verifier_s": 242.6,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "rstan-to-pystan",
+  "reward": 0.0,
+  "setup_s": 14.3,
+  "agent_s": 29.4,
+  "verifier_s": 42.8,
+  "error": "NonZeroAgentExitCodeError",
+  "message": "Oracle solution exited with code 1"
+ },
+ {
+  "task": "sam-cell-seg",
+  "reward": 1.0,
+  "setup_s": 18.9,
+  "agent_s": 157.1,
+  "verifier_s": 69.2,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "sanitize-git-repo",
+  "reward": 1.0,
+  "setup_s": 5.1,
+  "agent_s": 34.3,
+  "verifier_s": 34.1,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "schemelike-metacircular-eval",
+  "reward": 0.0,
+  "setup_s": 20.1,
+  "agent_s": 18.4,
+  "verifier_s": 548.7,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "sparql-university",
+  "reward": 1.0,
+  "setup_s": 4.7,
+  "agent_s": 33.0,
+  "verifier_s": 38.2,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "sqlite-db-truncate",
+  "reward": 1.0,
+  "setup_s": 13.4,
+  "agent_s": 24.4,
+  "verifier_s": 41.8,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "sqlite-with-gcov",
+  "reward": 1.0,
+  "setup_s": 20.4,
+  "agent_s": 72.9,
+  "verifier_s": 26.9,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "torch-pipeline-parallelism",
+  "reward": 1.0,
+  "setup_s": 12.6,
+  "agent_s": 20.1,
+  "verifier_s": 138.3,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "torch-tensor-parallelism",
+  "reward": 1.0,
+  "setup_s": 9.5,
+  "agent_s": 15.2,
+  "verifier_s": 106.7,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "train-fasttext",
+  "reward": 1.0,
+  "setup_s": 11.6,
+  "agent_s": 137.3,
+  "verifier_s": 21.7,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "tune-mjcf",
+  "reward": 1.0,
+  "setup_s": 8.4,
+  "agent_s": 10.9,
+  "verifier_s": 34.0,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "video-processing",
+  "reward": 1.0,
+  "setup_s": 3.8,
+  "agent_s": 4.3,
+  "verifier_s": 34.4,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "vulnerable-secret",
+  "reward": 1.0,
+  "setup_s": 3.2,
+  "agent_s": 14.7,
+  "verifier_s": 28.3,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "winning-avg-corewars",
+  "reward": 1.0,
+  "setup_s": 4.5,
+  "agent_s": 21.8,
+  "verifier_s": 25.3,
+  "error": null,
+  "message": ""
+ },
+ {
+  "task": "write-compressor",
+  "reward": 1.0,
+  "setup_s": 4.1,
+  "agent_s": 48.6,
+  "verifier_s": 21.8,
+  "error": null,
+  "message": ""
+ }
+]
