@@ -1,0 +1,1353 @@
+diff --git a/pkg/sentry/platform/systrap/stub_unsafe.go b/pkg/sentry/platform/systrap/stub_unsafe.go
+index 271a982..2ce4ffa 100644
+--- a/pkg/sentry/platform/systrap/stub_unsafe.go
++++ b/pkg/sentry/platform/systrap/stub_unsafe.go
+@@ -275,7 +275,8 @@ func stubInit() {
+ 
+ 	// Try a few times to avoid cases when new mappings are created.
+ 	for i := 0; i < 32; i++ {
+-		if i == 0 { // fast path
++		_, procErr := os.Stat("/proc/self/maps")
++		if i == 0 || procErr != nil { // fast path, or no procfs (--nested).
+ 			// Randomize stubStart address.
+ 			randomOffset := uintptr(rand.Uint64()) * hostarch.PageSize
+ 			maxRandomOffset := maxRandomOffsetOfStubAddress - mapLen
+diff --git a/runsc/cmd/gofer.go b/runsc/cmd/gofer.go
+index fb90f3a..10daf42 100644
+--- a/runsc/cmd/gofer.go
++++ b/runsc/cmd/gofer.go
+@@ -116,6 +116,12 @@ type Gofer struct {
+ 	profileFDs       profile.FDArgs
+ 	syncFDs          goferSyncFDs
+ 	stopProfiling    func()
++
++	// These are the opened roots of the connections with --nested.
++	// nestedMounts is indexed like spec.Mounts.
++	nestedRoot   *fsgofer.NestedMount
++	nestedDev    *fsgofer.NestedMount
++	nestedMounts map[int]*fsgofer.NestedMount
+ }
+ 
+ // Name implements subcommands.Command.
+@@ -150,6 +156,7 @@ func (g *Gofer) SetFlags(f *flag.FlagSet) {
+ 	// IDs to run gofer as.
+ 	f.IntVar(&g.uid, "uid", 0, "User ID")
+ 	f.IntVar(&g.gid, "gid", 0, "Group ID")
++	f.Int("nested-uids-fd", -1, "file that reserves the uid of a --nested gofer; only has to stay open")
+ 
+ 	// Add synchronization FD flags.
+ 	g.syncFDs.setFlags(f)
+@@ -232,6 +239,9 @@ func (g *Gofer) Execute(_ context.Context, f *flag.FlagSet, args ...any) subcomm
+ 		util.Fatalf("preparing gofer extensions: %v", err)
+ 	}
+ 	capsToApply := goferCaps
++	if conf.Nested {
++		capsToApply = nestedGoferCaps(specutils.NestedWritablePaths(spec, conf, g.pairedMountConfs(spec)))
++	}
+ 	if conf.GetHostUDS().AllowOpen() {
+ 		capsToApply = specutils.MergeCapabilities(capsToApply, goferUdsOpenCaps)
+ 	}
+@@ -270,7 +280,7 @@ func (g *Gofer) Execute(_ context.Context, f *flag.FlagSet, args ...any) subcomm
+ 
+ 	// Find what path is going to be served by this gofer.
+ 	root := spec.Root.Path
+-	if !conf.TestOnlyAllowRunAsCurrentUserWithoutChroot {
++	if !conf.Nested && !conf.TestOnlyAllowRunAsCurrentUserWithoutChroot {
+ 		root = "/root"
+ 	}
+ 
+@@ -286,6 +296,12 @@ func (g *Gofer) Execute(_ context.Context, f *flag.FlagSet, args ...any) subcomm
+ 	if err := specutils.ApplyResolvedMounts(spec, g.mountConfs, resolved); err != nil {
+ 		util.Fatalf("Failure to apply resolved mounts: %v", err)
+ 	}
++	if conf.Nested {
++		// Open everything that is served while it is still reachable.
++		if err := g.openNestedMounts(spec, conf); err != nil {
++			util.Fatalf("opening nested mounts: %v", err)
++		}
++	}
+ 	go func() {
+ 		if err := sandboxsetup.WriteMounts(g.mountsFD, resolved); err != nil {
+ 			panic(fmt.Sprintf("Failed to write mounts: %v", err))
+@@ -300,7 +316,7 @@ func (g *Gofer) Execute(_ context.Context, f *flag.FlagSet, args ...any) subcomm
+ 
+ 	// Open `/proc/self/fd` (needs procfs).
+ 	procFDPath := sandboxsetup.ProcFDBindMount
+-	if conf.TestOnlyAllowRunAsCurrentUserWithoutChroot {
++	if conf.Nested || conf.TestOnlyAllowRunAsCurrentUserWithoutChroot {
+ 		procFDPath = "/proc/self/fd"
+ 	}
+ 	if err := fsgofer.OpenProcSelfFD(procFDPath); err != nil {
+@@ -320,13 +336,15 @@ func (g *Gofer) Execute(_ context.Context, f *flag.FlagSet, args ...any) subcomm
+ 	}
+ 
+ 	// Unmount procfs.
+-	if g.setUpRoot && !conf.TestOnlyAllowRunAsCurrentUserWithoutChroot && g.syncFDs.procMountFD < 0 {
++	if conf.Nested {
++		// Nothing to unmount: the chroot below may contain a procfs.
++	} else if g.setUpRoot && !conf.TestOnlyAllowRunAsCurrentUserWithoutChroot && g.syncFDs.procMountFD < 0 {
+ 		sandboxsetup.UmountProcInProcess()
+ 	} else {
+ 		g.syncFDs.unmountProcfs()
+ 	}
+ 
+-	if g.applyCaps {
++	if g.applyCaps && !conf.Nested {
+ 		if err := resolvedCaps.Apply(nil); err != nil {
+ 			util.Fatalf("applying caps to all threads: %v", err)
+ 		}
+@@ -349,7 +367,11 @@ func (g *Gofer) Execute(_ context.Context, f *flag.FlagSet, args ...any) subcomm
+ 		}
+ 	}
+ 
+-	if err := unix.Chroot(root); err != nil {
++	if conf.Nested {
++		if err := sandboxsetup.EnterNested(root, g.uid, resolvedCaps); err != nil {
++			util.Fatalf("confining the gofer: %v", err)
++		}
++	} else if err := unix.Chroot(root); err != nil {
+ 		util.Fatalf("failed to chroot to %q: %v", root, err)
+ 	}
+ 	if err := unix.Chdir("/"); err != nil {
+@@ -425,6 +447,8 @@ type connectionConfig struct {
+ 	// container mount whose destination happens to be "/dev" is not a dev
+ 	// gofer connection.
+ 	devGofer bool
++	// nested is set with --nested.
++	nested *fsgofer.NestedMount
+ }
+ 
+ // hostFSAccess returns the access to the host filesystem that the gofer needs
+@@ -514,6 +538,7 @@ func (g *Gofer) connectionConfigs(spec *specs.Spec, root string) []connectionCon
+ 			mountPath:        "/", // fsgofer process is always chroot()ed. So serve root.
+ 			readonly:         (spec.Root != nil && spec.Root.Readonly) || rootfsConf.ShouldUseOverlayfs(),
+ 			suppressDirectFS: rootfsConf.SuppressDirectFS,
++			nested:           g.nestedRoot,
+ 		})
+ 		log.Infof("Serving %q mapped to %q on FD %d (ro: %t)", "/", root, ioFDs[0], cfgs[0].readonly)
+ 		ioFDs = ioFDs[1:]
+@@ -546,6 +571,7 @@ func (g *Gofer) connectionConfigs(spec *specs.Spec, root string) []connectionCon
+ 			nonDir:           mountConf.NonDir,
+ 			suppressDirectFS: mountConf.SuppressDirectFS,
+ 			mount:            m,
++			nested:           g.nestedMounts[i],
+ 		})
+ 		log.Infof("Serving %q mapped on FD %d (ro: %t)", m.Destination, ioFD, readonly)
+ 	}
+@@ -559,6 +585,7 @@ func (g *Gofer) connectionConfigs(spec *specs.Spec, root string) []connectionCon
+ 			ioFD:      g.devIoFD,
+ 			mountPath: "/dev",
+ 			devGofer:  true,
++			nested:    g.nestedDev,
+ 		})
+ 		log.Infof("Serving /dev mapped on FD %d (ro: false)", g.devIoFD)
+ 	}
+@@ -620,6 +647,11 @@ func (g *Gofer) serve(spec *specs.Spec, conf *config.Config, cfgs []connectionCo
+ 			} else if rejectDirOrSymlinkRoot(cfg, conf.DirectFS, hostFS, udsCreateNarrowed) {
+ 				connConf = &narrowFsgoferConf
+ 			}
++			if cfg.nested != nil {
++				nestedConf := *connConf
++				nestedConf.Nested = cfg.nested
++				connConf = &nestedConf
++			}
+ 			connImpl = fsgofer.NewConnectionImpl(connConf)
+ 			connOpts = fsgofer.ConnectionOpts(cfg.readonly)
+ 		}
+diff --git a/runsc/cmd/gofer_nested.go b/runsc/cmd/gofer_nested.go
+new file mode 100644
+index 0000000..618a37b
+--- /dev/null
++++ b/runsc/cmd/gofer_nested.go
+@@ -0,0 +1,84 @@
++// Copyright 2026 The gVisor Authors.
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++package cmd
++
++import (
++	"fmt"
++
++	specs "github.com/opencontainers/runtime-spec/specs-go"
++	"gvisor.dev/gvisor/runsc/cmd/util"
++	"gvisor.dev/gvisor/runsc/config"
++	fsgofer "gvisor.dev/gvisor/runsc/gofer/fs"
++	"gvisor.dev/gvisor/runsc/specutils"
++)
++
++// nestedGoferCaps returns the capabilities of the gofer with --nested.
++//
++// The gofer has its own uid and serves files of any owner. CAP_DAC_OVERRIDE is
++// the only capability of an ordinary container that allows to read them:
++// CAP_DAC_READ_SEARCH is not available. Landlock takes back the writes that it
++// also allows. The gofer needs more only if it serves a writable mount.
++func nestedGoferCaps(writable []string) *specs.LinuxCapabilities {
++	c := []string{"CAP_DAC_OVERRIDE"}
++	if len(writable) > 0 {
++		c = append(c, "CAP_CHOWN", "CAP_FOWNER", "CAP_FSETID")
++	}
++	return &specs.LinuxCapabilities{Bounding: c, Effective: c, Permitted: c}
++}
++
++func (g *Gofer) pairedMountConfs(spec *specs.Spec) []*specutils.GoferMountConf {
++	confs, err := specutils.MountConfs(spec.Mounts, g.mountConfs)
++	if err != nil {
++		util.Fatalf("pairing mounts with gofer mount configs: %v", err)
++	}
++	return confs
++}
++
++// openNestedMounts opens the root of each connection, and works out what stays
++// hidden from the sandbox.
++//
++// Precondition: mounts are resolved, and /proc is reachable.
++func (g *Gofer) openNestedMounts(spec *specs.Spec, conf *config.Config) error {
++	view, err := fsgofer.NewNestedView(config.SplitPaths(conf.NestedHide), config.SplitPaths(conf.NestedShow))
++	if err != nil {
++		return err
++	}
++	if g.nestedRoot, err = view.Open(spec.Root.Path, "/"); err != nil {
++		return err
++	}
++	g.nestedMounts = make(map[int]*fsgofer.NestedMount)
++	for i, mc := range g.pairedMountConfs(spec) {
++		if mc == nil || !mc.ShouldUseLisafs() {
++			continue
++		}
++		m := &spec.Mounts[i]
++		if !mc.ShouldUseOverlayfs() && !specutils.IsReadonlyMount(m.Options) {
++			// Names are only checked on lookup: do not let the sandbox rename
++			// or remove what is hidden.
++			if p, ok := view.HiddenBelow(m.Source); ok {
++				return fmt.Errorf("writable mount source %q contains the hidden path %q", m.Source, p)
++			}
++		}
++		if g.nestedMounts[i], err = view.Open(m.Source, m.Destination); err != nil {
++			return err
++		}
++	}
++	if g.devIoFD >= 0 {
++		if g.nestedDev, err = view.OpenDev(); err != nil {
++			return err
++		}
++	}
++	return nil
++}
+diff --git a/runsc/cmd/sandboxsetup/gofer_mount.go b/runsc/cmd/sandboxsetup/gofer_mount.go
+index 60c8a0f..5097e28 100644
+--- a/runsc/cmd/sandboxsetup/gofer_mount.go
++++ b/runsc/cmd/sandboxsetup/gofer_mount.go
+@@ -125,9 +125,9 @@ func WriteMounts(mountsFD int, mounts []specutils.ResolvedMount) error {
+ //
+ // mountConfs is in the order that [specutils.MountConfs] takes it.
+ func SetupRootFS(spec *specs.Spec, conf *config.Config, mountConfs []specutils.GoferMountConf, devIoFD int, mountOpener MountOpener, syncChroot func(gpuHook bool) error, containerID string, bundleDir string) error {
+-	if os.Getenv("RUNSC_NO_NS") != "" {
+-		// Nested mode: no mount(2). The gofer serves spec.Root.Path as it is
+-		// and chroots into it.
++	if conf.Nested {
++		// No mount(2). The gofer serves spec.Root.Path as it is and chroots
++		// into it.
+ 		if syncChroot != nil {
+ 			return syncChroot(false)
+ 		}
+@@ -676,7 +676,16 @@ func ResolveMounts(conf *config.Config, mounts []specs.Mount, root string, mount
+ 			panic(fmt.Sprintf("%q could not be made relative to %q: %v", dst, root, err))
+ 		}
+ 
+-		opts, err := AdjustMountOptions(conf, filepath.Join(root, relDst), m.Options)
++		target := filepath.Join(root, relDst)
++		if conf.Nested {
++			// Nothing is mounted at the destination: the gofer serves the
++			// source, and the Sentry creates the mount point in its overlay.
++			target = m.Source
++			if fi, err = os.Stat(target); err != nil {
++				return nil, err
++			}
++		}
++		opts, err := AdjustMountOptions(conf, target, m.Options)
+ 		if err != nil {
+ 			return nil, err
+ 		}
+diff --git a/runsc/cmd/sandboxsetup/nested_unsafe.go b/runsc/cmd/sandboxsetup/nested_unsafe.go
+new file mode 100644
+index 0000000..7f44b23
+--- /dev/null
++++ b/runsc/cmd/sandboxsetup/nested_unsafe.go
+@@ -0,0 +1,100 @@
++// Copyright 2026 The gVisor Authors.
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++package sandboxsetup
++
++import (
++	"fmt"
++	"syscall"
++	"unsafe"
++
++	"golang.org/x/sys/unix"
++	"gvisor.dev/gvisor/pkg/log"
++)
++
++// EnterNested confines every thread of the calling process without any
++// namespace: it changes its root directory to root (the working directory if
++// empty), switches to the uid and gid id, and keeps only the capabilities in
++// caps.
++//
++// Preconditions: the process runs as root, and caps was resolved while /proc
++// was reachable.
++func EnterNested(root string, id int, caps *ResolvedThreadCaps) error {
++	if id <= 0 {
++		return fmt.Errorf("invalid uid %d", id)
++	}
++	if root == "" {
++		root = "."
++	}
++	var pdeathsig int32
++	if err := unix.Prctl(unix.PR_GET_PDEATHSIG, uintptr(unsafe.Pointer(&pdeathsig)), 0, 0, 0); err != nil {
++		return fmt.Errorf("reading the parent death signal: %w", err)
++	}
++	if err := unix.Chroot(root); err != nil {
++		return fmt.Errorf("chroot to %q: %w", root, err)
++	}
++	if err := unix.Chdir("/"); err != nil {
++		return fmt.Errorf("chdir to the new root: %w", err)
++	}
++
++	// The functions of package syscall act on all threads.
++	if err := allThreadsPrctl(unix.PR_SET_KEEPCAPS, 1, 0); err != nil {
++		return fmt.Errorf("setting keepcaps: %w", err)
++	}
++	if err := syscall.Setgroups(nil); err != nil {
++		return fmt.Errorf("dropping supplementary groups: %w", err)
++	}
++	if err := syscall.Setresgid(id, id, id); err != nil {
++		return fmt.Errorf("setting gid %d: %w", id, err)
++	}
++	if err := syscall.Setresuid(id, id, id); err != nil {
++		return fmt.Errorf("setting uid %d: %w", id, err)
++	}
++	// The change of uid cleared the effective set. CAP_SETPCAP is needed to
++	// trim the bounding set.
++	setpcap := uint32(1 << unix.CAP_SETPCAP)
++	capsetHdr = capHeader{version: linuxCapVer3}
++	capsetData = [2]capData{}
++	capsetData[0].effective = setpcap
++	capsetData[0].permitted = setpcap | uint32(caps.permitted)
++	capsetData[1].permitted = uint32(caps.permitted >> 32)
++	if _, _, errno := syscall.AllThreadsSyscall6(unix.SYS_CAPSET, uintptr(unsafe.Pointer(&capsetHdr)), uintptr(unsafe.Pointer(&capsetData[0])), 0, 0, 0, 0); errno != 0 {
++		return fmt.Errorf("restoring CAP_SETPCAP: %w", errno)
++	}
++	if err := caps.Apply(nil); err != nil {
++		return err
++	}
++	if err := allThreadsPrctl(unix.PR_SET_KEEPCAPS, 0, 0); err != nil {
++		return fmt.Errorf("clearing keepcaps: %w", err)
++	}
++	if err := allThreadsPrctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0); err != nil {
++		return fmt.Errorf("setting no_new_privs: %w", err)
++	}
++	if err := unix.Setrlimit(unix.RLIMIT_CORE, &unix.Rlimit{}); err != nil {
++		return fmt.Errorf("disabling core dumps: %w", err)
++	}
++	// The change of uid cleared both of these. The Sentry attaches to its stub
++	// processes with ptrace, which needs them to be dumpable. Only processes
++	// of the same uid, i.e. stubs, could take advantage of it.
++	if err := unix.Prctl(unix.PR_SET_DUMPABLE, 1, 0, 0, 0); err != nil {
++		return fmt.Errorf("setting dumpable: %w", err)
++	}
++	if pdeathsig != 0 {
++		if err := unix.Prctl(unix.PR_SET_PDEATHSIG, uintptr(pdeathsig), 0, 0, 0); err != nil {
++			return fmt.Errorf("setting the parent death signal: %w", err)
++		}
++	}
++	log.Infof("Nested: running as uid=gid=%d in root directory %q", id, root)
++	return nil
++}
+diff --git a/runsc/cmd/sentry/sentrycmd/boot.go b/runsc/cmd/sentry/sentrycmd/boot.go
+index ae13642..5f83d42 100644
+--- a/runsc/cmd/sentry/sentrycmd/boot.go
++++ b/runsc/cmd/sentry/sentrycmd/boot.go
+@@ -283,6 +283,7 @@ func (b *Boot) SetFlags(f *flag.FlagSet) {
+ 	f.StringVar(&b.hostTHP.ShmemEnabled, "host-thp-shmem-enabled", "", "value of /sys/kernel/mm/transparent_hugepage/shmem_enabled on the host")
+ 	f.StringVar(&b.hostTHP.Defrag, "host-thp-defrag", "", "value of /sys/kernel/mm/transparent_hugepage/defrag on the host")
+ 	f.IntVar(&b.uid, "uid", 0, "user ID")
++	f.Int("nested-uids-fd", -1, "file that reserves the uid of a --nested sandbox; only has to stay open")
+ 	f.IntVar(&b.gid, "gid", 0, "user ID")
+ 	f.BoolVar(&b.noRootContainer, "no-root-container", false, "if true, boot the sandbox without a root container; containers are added later as subcontainers")
+ 
+@@ -523,6 +524,20 @@ func (b *Boot) Execute(_ context.Context, f *flag.FlagSet, args ...any) subcomma
+ 		}
+ 	}
+ 
++	if conf.Nested {
++		// Fails if this process holds a directory of the host, which would
++		// allow to leave the chroot.
++		validateOpenFDs(b.passFDs.GetArray(), -1)
++		caps, err := sandboxsetup.ResolveThreadCaps(&specs.LinuxCapabilities{}, timer)
++		if err != nil {
++			util.Fatalf("resolving capabilities: %v", err)
++		}
++		if err := sandboxsetup.EnterNested("", b.uid, caps); err != nil {
++			util.Fatalf("confining the sandbox: %v", err)
++		}
++		timer.Reached("nested confinement applied")
++	}
++
+ 	specutils.LogSpecDebug(spec, conf.OCISeccomp)
+ 
+ 	if b.applyCaps {
+diff --git a/runsc/config/config.go b/runsc/config/config.go
+index c3a41d8..5a0487a 100644
+--- a/runsc/config/config.go
++++ b/runsc/config/config.go
+@@ -24,6 +24,7 @@ import (
+ 	"reflect"
+ 	"regexp"
+ 	"runtime"
++	"slices"
+ 	"strconv"
+ 	"strings"
+ 	"time"
+@@ -560,6 +561,20 @@ type Config struct {
+ 	// Access to SharedRootDir grants the ability to identify sandboxes, but
+ 	// not to control them.
+ 	SharedRootDir string `flag:"shared-root"`
++
++	// Nested runs sandboxes inside a container that refuses new namespaces and
++	// mounts. The Sentry and the gofer rely on their own host uids, dropped
++	// capabilities, chroot, Landlock and seccomp instead.
++	Nested bool `flag:"nested"`
++
++	// NestedHide is a comma-separated list of host paths that do not exist for
++	// sandboxes, although the rootfs contains them. Requires Nested.
++	NestedHide string `flag:"nested-hide"`
++
++	// NestedShow is a comma-separated list of host paths. Host mounts below the
++	// rootfs are hidden, unless they are at or below one of these paths.
++	// Requires Nested.
++	NestedShow string `flag:"nested-show"`
+ }
+ 
+ // UseNetworkProxy reports whether --netgofer or --network-proxy-path attaches
+@@ -642,6 +657,9 @@ func (c *Config) Validate() error {
+ 		// A single path cannot apply to every platform that auto may choose.
+ 		return fmt.Errorf("--platform=%s accepts only --platform_device_path={platform}={path}[,{platform}={path}...], got %q", PlatformAuto, c.PlatformDevicePath)
+ 	}
++	if err := c.validateNested(); err != nil {
++		return err
++	}
+ 	if c.Overlay && c.Overlay2.Enabled() {
+ 		// Deprecated flag was used together with flag that replaced it.
+ 		return fmt.Errorf("overlay flag has been replaced with overlay2 flag")
+@@ -735,6 +753,44 @@ func (c *Config) Validate() error {
+ 	return nil
+ }
+ 
++// validateNested checks the flags that --nested excludes, and sets those that
++// it implies.
++func (c *Config) validateNested() error {
++	if !c.Nested {
++		if c.NestedHide != "" || c.NestedShow != "" {
++			return fmt.Errorf("--nested-hide and --nested-show require --nested")
++		}
++		return nil
++	}
++	switch {
++	case c.Rootless || c.TestOnlyAllowRunAsCurrentUserWithoutChroot:
++		return fmt.Errorf("--nested is incompatible with --rootless and --TESTONLY-unsafe-nonroot")
++	case c.Network == NetworkHost:
++		return fmt.Errorf("--nested is incompatible with --network=host")
++	case c.GetHostUDS() != HostUDSNone || c.HostFifo != HostFifoNone:
++		return fmt.Errorf("--nested is incompatible with --host-uds and --host-fifo")
++	}
++	if overlay2 := c.GetOverlay2(); overlay2.RootOverlayMedium() == NoOverlay {
++		return fmt.Errorf("--nested requires an overlay for the rootfs (--overlay2)")
++	}
++	for _, list := range []string{c.NestedHide, c.NestedShow} {
++		for _, p := range SplitPaths(list) {
++			if !filepath.IsAbs(p) || filepath.Clean(p) != p || p == "/" {
++				return fmt.Errorf("--nested-hide and --nested-show take clean absolute paths other than /, got %q", p)
++			}
++		}
++	}
++	// Directfs gives the Sentry directory FDs of the host and capabilities.
++	c.DirectFS = false
++	c.IgnoreCgroups = true
++	return nil
++}
++
++// SplitPaths splits a comma-separated list of paths.
++func SplitPaths(list string) []string {
++	return slices.DeleteFunc(strings.Split(list, ","), func(p string) bool { return p == "" })
++}
++
+ // Log logs important aspects of the configuration to the given log function.
+ func (c *Config) Log() {
+ 	log.Infof("Platform: %v", c.Platform)
+diff --git a/runsc/config/flags.go b/runsc/config/flags.go
+index 1710a14..bfa73b9 100644
+--- a/runsc/config/flags.go
++++ b/runsc/config/flags.go
+@@ -123,6 +123,9 @@ func RegisterFlags(flagSet *flag.FlagSet) {
+ 	flagSet.String("trace", "", "collects a Go runtime execution trace to this file path for the duration of the container execution.")
+ 	flagSet.Int("gctrace", 0, "sets GODEBUG=gctrace=<N> for the sandbox: 0 (default) disables gctrace, 1 writes a summary line to stderr (see --panic-log) on each GC cycle, and >1 also dumps runtime scan stats.")
+ 	flagSet.Bool("rootless", false, "it allows the sandbox to be started with a user that is not root. Sandbox and Gofer processes may run with same privileges as current user.")
++	flagSet.Bool("nested", false, "run inside a container that refuses new namespaces and mounts. The Sentry and the gofer each run with their own unprivileged host uid, dropped capabilities, chroot, Landlock and seccomp.")
++	flagSet.String("nested-hide", "", "comma-separated list of host paths to hide from sandboxes when the rootfs contains them. Requires --nested.")
++	flagSet.String("nested-show", "", "comma-separated list of host paths at or below which the mounts of the host stay visible in the rootfs (all are hidden by default). Requires --nested.")
+ 	flagSet.Var(leakModePtr(refs.NoLeakChecking), "ref-leak-mode", "sets reference leak check mode: disabled (default), log-names, log-traces.")
+ 	flagSet.Bool("cpu-num-from-quota", true, "set cpu number to cpu quota (least integer greater or equal to quota value, but not less than 2)")
+ 	flagSet.Bool(flagOCISeccomp, true, "Enables loading OCI seccomp filters inside the sandbox.")
+diff --git a/runsc/container/container.go b/runsc/container/container.go
+index 6962e11..b04d873 100644
+--- a/runsc/container/container.go
++++ b/runsc/container/container.go
+@@ -160,6 +160,9 @@ type Container struct {
+ 	// process will have it as a child process.
+ 	goferIsChild bool `nojson:"true"`
+ 
++	// nestedUIDs is set while creating a --nested sandbox.
++	nestedUIDs *specutils.NestedUIDs `nojson:"true"`
++
+ 	// goferRPCDone is closed once the gofer has reached the point where it
+ 	// no longer needs to make RPCs to its parent process.
+ 	// Set to nil if the RPC channel was never needed to begin with.
+@@ -410,6 +413,11 @@ func (c *Container) createRoot(conf *config.Config, args Args, sandboxID string)
+ 	if args.Spec.Linux == nil {
+ 		args.Spec.Linux = &specs.Linux{}
+ 	}
++	if conf.Nested {
++		if _, ok := specutils.GetNS(specs.UserNamespace, args.Spec); ok || args.Spec.Hooks != nil {
++			return nil, fmt.Errorf("--nested does not support user namespaces and hooks")
++		}
++	}
+ 	// The sandbox cgroup's device rules depend on the modules this loads.
+ 	if err := nvProxyPreGoferHostSetup(args.Spec, conf); err != nil {
+ 		return nil, err
+@@ -486,6 +494,12 @@ func (c *Container) createRoot(conf *config.Config, args Args, sandboxID string)
+ 			devIOFile       *os.File
+ 			mountsFile      *os.File
+ 		)
++		if conf.Nested {
++			if c.nestedUIDs, err = specutils.ReserveNestedUIDs(conf); err != nil {
++				return err
++			}
++			defer c.nestedUIDs.Lock.Close()
++		}
+ 		if !args.NoRootContainer {
+ 			ioFiles, goferFilestores, devIOFile, mountsFile, err = c.createGoferProcess(conf, specFile, mountHints, args.Attached, cloneIntoCgroupFD, containerCgroup, cpuLimits)
+ 			if err != nil {
+@@ -511,6 +525,7 @@ func (c *Container) createRoot(conf *config.Config, args Args, sandboxID string)
+ 			Attached:            args.Attached,
+ 			GoferFilestoreFiles: goferFilestores,
+ 			GoferMountConfs:     c.GoferMountConfs,
++			NestedUIDs:          c.nestedUIDs,
+ 			MountHints:          mountHints,
+ 			PassFiles:           args.PassFiles,
+ 			ExecFile:            args.ExecFile,
+@@ -1943,7 +1958,12 @@ func (c *Container) createGoferProcess(conf *config.Config, specFile *os.File, m
+ 
+ 	// Start with the general config flags.
+ 	cmd := exec.Command(specutils.ExePath, conf.ToFlags()...)
+-	cmd.Env = goferEnv(conf, os.Environ(), goferGOMAXPROCS(cg, cpuLimits))
++	environ := os.Environ()
++	if conf.Nested {
++		// Do not leak secrets of the caller's environment to the gofer.
++		environ = nil
++	}
++	cmd.Env = goferEnv(conf, environ, goferGOMAXPROCS(cg, cpuLimits))
+ 	cmd.SysProcAttr = &unix.SysProcAttr{
+ 		// Detach from session. Otherwise, signals sent to the foreground process
+ 		// will also be forwarded by this process, resulting in duplicate signals.
+@@ -2098,6 +2118,14 @@ func (c *Container) createGoferProcess(conf *config.Config, specFile *os.File, m
+ 		nss = append(nss, *goferNetNS)
+ 	}
+ 
++	if conf.Nested {
++		if c.nestedUIDs == nil {
++			return nil, nil, nil, nil, fmt.Errorf("--nested supports a single container per sandbox")
++		}
++		cmd.Args = append(cmd.Args, fmt.Sprintf("--uid=%d", c.nestedUIDs.Gofer))
++		donations.Donate("nested-uids-fd", c.nestedUIDs.Lock)
++	}
++
+ 	rootlessEUID := unix.Geteuid() != 0
+ 	var usernsSync *os.File
+ 	setUserMappings := false
+@@ -2170,7 +2198,12 @@ func (c *Container) createGoferProcess(conf *config.Config, specFile *os.File, m
+ 	donation.LogDonations(cmd)
+ 
+ 	log.Debugf("Starting gofer: %s %v", cmd.Path, cmd.Args)
+-	if err := specutils.StartInNS(cmd, nss); err != nil {
++	if conf.Nested {
++		pinGoferNetNS = false
++		if err := specutils.StartNested(cmd, specutils.NestedWritablePaths(c.Spec, conf, mountConfs)); err != nil {
++			return nil, nil, nil, nil, fmt.Errorf("gofer: %v", err)
++		}
++	} else if err := specutils.StartInNS(cmd, nss); err != nil {
+ 		return nil, nil, nil, nil, fmt.Errorf("gofer: %v", err)
+ 	}
+ 	log.Infof("Gofer started, PID: %d", cmd.Process.Pid)
+diff --git a/runsc/gofer/fs/lisafs.go b/runsc/gofer/fs/lisafs.go
+index 4868fb9..dfd0a6f 100644
+--- a/runsc/gofer/fs/lisafs.go
++++ b/runsc/gofer/fs/lisafs.go
+@@ -101,6 +101,9 @@ type Config struct {
+ 	// this connection's mount root is neither a directory nor a symlink, to
+ 	// guard against the path changing type before Mount opens it.
+ 	RejectDirOrSymlinkRoot bool
++
++	// Nested is set with --nested. It is specific to the connection.
++	Nested *NestedMount
+ }
+ 
+ var procSelfFD *rwfd.FD
+@@ -157,6 +160,9 @@ var _ lisafs.ConnectionImpl = (*connectionImpl)(nil)
+ func (i *connectionImpl) Mount(c *lisafs.Connection, mountNode *lisafs.Node) (*lisafs.ControlFD, lisafs.Statx, int, error) {
+ 	mountPath := mountNode.FilePath()
+ 	rootHostFD, err := tryOpen(func(flags int) (int, error) {
++		if nested := i.config.Nested; nested != nil {
++			return unix.Dup(nested.rootFD)
++		}
+ 		return unix.Open(mountPath, flags, 0)
+ 	})
+ 	if err != nil {
+@@ -199,6 +205,7 @@ func (i *connectionImpl) Mount(c *lisafs.Connection, mountNode *lisafs.Node) (*l
+ 		writableHostFD: atomicbitops.FromInt32(-1),
+ 		isMountPoint:   true,
+ 	}
++	rootFD.key = fileKeyOf(&stat)
+ 	mountNode.IncRef() // Ref is transferred to ControlFD.
+ 	rootFD.ControlFD.Init(c, mountNode, linux.FileMode(stat.Mode), rootFD)
+ 	return rootFD.FD(), stat, clientHostFD, nil
+@@ -267,6 +274,10 @@ type controlFDLisa struct {
+ 	// isMountpoint indicates whether this FD represents the mount point for its
+ 	// owning connection. isMountPoint is immutable.
+ 	isMountPoint bool
++
++	// key identifies the host file. It is immutable, and only set for
++	// connections with config.Nested.
++	key fileKey
+ }
+ 
+ var _ lisafs.ControlFDImpl = (*controlFDLisa)(nil)
+@@ -338,6 +349,9 @@ func (fd *controlFDLisa) getParentFD() (int, string, error) {
+ 		log.Warningf("getParentFD() call on the root")
+ 		return -1, "", unix.EINVAL
+ 	}
++	if nested := fd.Conn().Impl().(*connectionImpl).config.Nested; nested != nil {
++		return nested.openParent(filePath)
++	}
+ 	// As a defense-in-depth measure, do not follow symlinks in the parent's path
+ 	// to prevent attackers from redirecting the parent to a different location.
+ 	// Unlike openat(2), openat2(2) fails with EINVAL when O_PATH is combined
+@@ -505,12 +519,16 @@ func (fd *controlFDLisa) walkHostFD(name string) (int, error) {
+ // +checklocksexclude:fd.ControlFD.conn.fdsMu
+ // +checklocksexclude:fd.ControlFD.node.childrenMu
+ func (fd *controlFDLisa) Walk(name string) (*lisafs.ControlFD, lisafs.Statx, error) {
++	nested := fd.Conn().Impl().(*connectionImpl).config.Nested
++	if nested.hidesName(fd.key, name) {
++		return nil, lisafs.Statx{}, unix.ENOENT
++	}
+ 	childHostFD, err := fd.walkHostFD(name)
+ 	if err != nil {
+ 		return nil, lisafs.Statx{}, err
+ 	}
+ 
+-	stat, err := fstatTo(childHostFD)
++	stat, err := nested.fstat(childHostFD)
+ 	if err != nil {
+ 		_ = unix.Close(childHostFD)
+ 		return nil, lisafs.Statx{}, err
+@@ -522,7 +540,11 @@ func (fd *controlFDLisa) Walk(name string) (*lisafs.ControlFD, lisafs.Statx, err
+ 		return nil, lisafs.Statx{}, err
+ 	}
+ 
+-	return newControlFDLisa(childHostFD, fd, name, linux.FileMode(stat.Mode)).FD(), stat, nil
++	child := newControlFDLisa(childHostFD, fd, name, linux.FileMode(stat.Mode))
++	if nested != nil {
++		child.key = fileKeyOf(&stat)
++	}
++	return child.FD(), stat, nil
+ }
+ 
+ // WalkStat implements lisafs.ControlFDImpl.WalkStat.
+@@ -553,7 +575,12 @@ func (fd *controlFDLisa) WalkStat(path lisafs.StringArray, recordStat func(lisaf
+ 	if fd.IsSymlink() {
+ 		return nil
+ 	}
++	nested := fd.Conn().Impl().(*connectionImpl).config.Nested
++	curKey := fd.key
+ 	for _, name := range path {
++		if nested.hidesName(curKey, name) {
++			break
++		}
+ 		curFD, err := unix.Openat(curDirFD, name, unix.O_PATH|openFlags, 0)
+ 		if err == unix.ENOENT {
+ 			// No more path components exist on the filesystem. Return the partial
+@@ -566,10 +593,14 @@ func (fd *controlFDLisa) WalkStat(path lisafs.StringArray, recordStat func(lisaf
+ 		closeCurDirFD()
+ 		curDirFD = curFD
+ 
+-		stat, err := fstatTo(curFD)
++		stat, err := nested.fstat(curFD)
++		if err == unix.ENOENT {
++			break
++		}
+ 		if err != nil {
+ 			return err
+ 		}
++		curKey = fileKeyOf(&stat)
+ 		if err := checkSupportedFileType(uint32(stat.Mode)); err != nil {
+ 			log.Warningf("WalkStat: checkSupportedFileType() failed for file %q with mode %#o while walking path %+v: %v", name, stat.Mode, path, err)
+ 			return err
+@@ -1419,6 +1450,8 @@ func (fd *openFDLisa) Getdent64(count uint32, seek0 bool, recordDirent func(lisa
+ 		}
+ 	}
+ 
++	nested := fd.ControlFD().FD().Conn().Impl().(*connectionImpl).config.Nested
++	dirKey := fd.ControlFD().(*controlFDLisa).key
+ 	virtualInos := fd.ControlFD().FD().Conn().Impl().(*connectionImpl).config.InodeNumbers == config.InodeNumbersVirtual
+ 	var direntsBuf [8192]byte
+ 	var bytesRead int
+@@ -1443,6 +1476,9 @@ func (fd *openFDLisa) Getdent64(count uint32, seek0 bool, recordDirent func(lisa
+ 		}
+ 
+ 		fsutil.ParseDirents(direntsBuf[:n], func(ino uint64, off int64, ftype uint8, name string, reclen uint16) {
++			if nested.hidesName(dirKey, name) {
++				return
++			}
+ 			dirent := lisafs.Dirent64{
+ 				Ino:  primitive.Uint64(ino),
+ 				Off:  primitive.Uint64(off),
+@@ -1555,9 +1591,16 @@ func fchown(hostFD int, uid lisafs.UID, gid lisafs.GID) error {
+ }
+ 
+ func fstatTo(hostFD int) (lisafs.Statx, error) {
++	stat, _, err := fstatMountTo(hostFD)
++	return stat, err
++}
++
++// fstatMountTo is like fstatTo, and also returns the ID of the mount that
++// hostFD was opened in (0 if the host kernel does not report it).
++func fstatMountTo(hostFD int) (lisafs.Statx, uint64, error) {
+ 	var stat unix.Statx_t
+-	if err := unix.Statx(hostFD, "", unix.AT_EMPTY_PATH, unix.STATX_BASIC_STATS|unix.STATX_BTIME, &stat); err != nil {
+-		return lisafs.Statx{}, err
++	if err := unix.Statx(hostFD, "", unix.AT_EMPTY_PATH, unix.STATX_BASIC_STATS|unix.STATX_BTIME|unix.STATX_MNT_ID, &stat); err != nil {
++		return lisafs.Statx{}, 0, err
+ 	}
+ 	return lisafs.Statx{
+ 		Mask:      stat.Mask,
+@@ -1589,7 +1632,7 @@ func fstatTo(hostFD int) (lisafs.Statx, error) {
+ 			Sec:  stat.Ctime.Sec,
+ 			Nsec: stat.Ctime.Nsec,
+ 		},
+-	}, nil
++	}, stat.Mnt_id, nil
+ }
+ 
+ func checkSupportedFileType(mode uint32) error {
+diff --git a/runsc/gofer/fs/nested.go b/runsc/gofer/fs/nested.go
+new file mode 100644
+index 0000000..a6989b2
+--- /dev/null
++++ b/runsc/gofer/fs/nested.go
+@@ -0,0 +1,269 @@
++// Copyright 2026 The gVisor Authors.
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++package fs
++
++import (
++	"fmt"
++	"os"
++	"path"
++	"path/filepath"
++	"strconv"
++	"strings"
++
++	"golang.org/x/sys/unix"
++	"gvisor.dev/gvisor/pkg/lisafs"
++)
++
++// fileKey identifies a host file.
++type fileKey struct {
++	devMajor, devMinor uint32
++	ino                uint64
++}
++
++func fileKeyOf(stat *lisafs.Statx) fileKey {
++	return fileKey{devMajor: stat.DevMajor, devMinor: stat.DevMinor, ino: stat.Ino}
++}
++
++func fileKeyOfPath(p string) (fileKey, uint64, error) {
++	var stat unix.Statx_t
++	if err := unix.Statx(unix.AT_FDCWD, p, unix.AT_SYMLINK_NOFOLLOW|unix.AT_NO_AUTOMOUNT, unix.STATX_INO|unix.STATX_MNT_ID, &stat); err != nil {
++		return fileKey{}, 0, &os.PathError{Op: "statx", Path: p, Err: err}
++	}
++	if stat.Mask&unix.STATX_MNT_ID == 0 {
++		return fileKey{}, 0, fmt.Errorf("the host kernel does not report mount IDs (Linux 5.8)")
++	}
++	return fileKey{devMajor: stat.Dev_major, devMinor: stat.Dev_minor, ino: stat.Ino}, stat.Mnt_id, nil
++}
++
++// NestedView is what a --nested gofer, which cannot build its own mount tree,
++// hides from the sandbox in the mount tree of the host:
++//
++//   - The mounts of the host, unless they are requested. This is enforced with
++//     the mount ID of each file that is looked up, so that it also holds for
++//     mounts that appear later.
++//   - The hidden paths, by file and by name.
++//
++// It is immutable once the gofer serves.
++type NestedView struct {
++	// paths are the resolved hidden paths and the mount points that are not
++	// shown.
++	paths []string
++	// names has the hidden names of each directory.
++	names map[fileKey]map[string]struct{}
++	// files has the hidden files.
++	files map[fileKey]struct{}
++	// mounts has the IDs of the mounts that are shown.
++	mounts map[uint64]struct{}
++}
++
++// NewNestedView returns a view that hides the paths in hide, and all mounts but
++// those at or below the paths in show.
++func NewNestedView(hide, show []string) (*NestedView, error) {
++	v := &NestedView{
++		names:  make(map[fileKey]map[string]struct{}),
++		files:  make(map[fileKey]struct{}),
++		mounts: make(map[uint64]struct{}),
++	}
++	for _, p := range hide {
++		// A path that appears later would not be hidden by file.
++		real, err := filepath.EvalSymlinks(p)
++		if err != nil {
++			return nil, fmt.Errorf("cannot hide path: %w", err)
++		}
++		for _, p := range []string{p, real} {
++			key, _, err := fileKeyOfPath(p)
++			if err != nil {
++				return nil, fmt.Errorf("cannot hide path: %w", err)
++			}
++			v.files[key] = struct{}{}
++			if err := v.hideName(p); err != nil {
++				return nil, err
++			}
++		}
++	}
++
++	resolvedShow := make([]string, 0, len(show))
++	for _, p := range show {
++		real, err := filepath.EvalSymlinks(p)
++		if err != nil {
++			return nil, fmt.Errorf("cannot show path: %w", err)
++		}
++		resolvedShow = append(resolvedShow, real)
++	}
++	info, err := os.ReadFile("/proc/self/mountinfo")
++	if err != nil {
++		return nil, err
++	}
++	for _, line := range strings.Split(strings.TrimSpace(string(info)), "\n") {
++		// See proc_pid_mountinfo(5): mount ID, parent ID, major:minor, root,
++		// mount point.
++		fields := strings.Fields(line)
++		if len(fields) < 5 {
++			return nil, fmt.Errorf("malformed mountinfo line %q", line)
++		}
++		id, err := strconv.ParseUint(fields[0], 10, 64)
++		if err != nil {
++			return nil, fmt.Errorf("malformed mountinfo line %q: %w", line, err)
++		}
++		mountPoint := unescapeMountinfo(fields[4])
++		if mountPoint == "/" {
++			continue
++		}
++		shown := false
++		for _, p := range resolvedShow {
++			shown = shown || isAtOrBelow(mountPoint, p)
++		}
++		if shown {
++			v.mounts[id] = struct{}{}
++			continue
++		}
++		if err := v.hideName(mountPoint); err != nil && !os.IsNotExist(err) && !os.IsPermission(err) {
++			return nil, err
++		}
++	}
++	return v, nil
++}
++
++func unescapeMountinfo(s string) string {
++	return strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`).Replace(s)
++}
++
++func isAtOrBelow(p, dir string) bool {
++	return p == dir || dir == "/" || strings.HasPrefix(p, dir+"/")
++}
++
++func (v *NestedView) hideName(p string) error {
++	parent, _, err := fileKeyOfPath(path.Dir(p))
++	if err != nil {
++		return err
++	}
++	if v.names[parent] == nil {
++		v.names[parent] = make(map[string]struct{})
++	}
++	v.names[parent][path.Base(p)] = struct{}{}
++	v.paths = append(v.paths, p)
++	return nil
++}
++
++// HiddenBelow returns a hidden path strictly below the host directory dir.
++func (v *NestedView) HiddenBelow(dir string) (string, bool) {
++	if real, err := filepath.EvalSymlinks(dir); err == nil {
++		dir = real
++	}
++	for _, p := range v.paths {
++		if p != dir && isAtOrBelow(p, dir) {
++			return p, true
++		}
++	}
++	return "", false
++}
++
++// NestedMount is the root of a connection.
++type NestedMount struct {
++	view *NestedView
++	// rootFD is the file that is served, and mountID the mount that it is in.
++	rootFD  int
++	mountID uint64
++	// mountPath is the path of the connection for lisafs.
++	mountPath string
++}
++
++// Open opens the host path source, which is served as mountPath.
++func (v *NestedView) Open(source, mountPath string) (*NestedMount, error) {
++	real, err := filepath.EvalSymlinks(source)
++	if err != nil {
++		return nil, err
++	}
++	key, mountID, err := fileKeyOfPath(real)
++	if err != nil {
++		return nil, err
++	}
++	if _, ok := v.files[key]; ok {
++		return nil, fmt.Errorf("mount source %q is hidden", source)
++	}
++	rootFD, err := tryOpen(func(flags int) (int, error) {
++		return unix.Open(real, flags, 0)
++	})
++	if err != nil {
++		return nil, &os.PathError{Op: "open", Path: real, Err: err}
++	}
++	return &NestedMount{view: v, rootFD: rootFD, mountID: mountID, mountPath: path.Clean(mountPath)}, nil
++}
++
++// OpenDev opens /dev for the device proxies. The devices of a container are
++// often mounts of their own.
++func (v *NestedView) OpenDev() (*NestedMount, error) {
++	m, err := v.Open("/dev", "/dev")
++	if err != nil {
++		return nil, err
++	}
++	m.view = nil
++	return m, nil
++}
++
++// hidesName returns true if the file called name in the directory dir must not
++// be served. m may be nil.
++func (m *NestedMount) hidesName(dir fileKey, name string) bool {
++	if m == nil || m.view == nil {
++		return false
++	}
++	_, ok := m.view.names[dir][name]
++	return ok
++}
++
++// fstat is like fstatTo, but fails with ENOENT for a file that is hidden. m may
++// be nil.
++func (m *NestedMount) fstat(hostFD int) (lisafs.Statx, error) {
++	stat, mountID, err := fstatMountTo(hostFD)
++	if err != nil || m == nil || m.view == nil {
++		return stat, err
++	}
++	if mountID != m.mountID {
++		if _, ok := m.view.mounts[mountID]; !ok {
++			return lisafs.Statx{}, unix.ENOENT
++		}
++	}
++	if _, ok := m.view.files[fileKeyOf(&stat)]; ok {
++		return lisafs.Statx{}, unix.ENOENT
++	}
++	return stat, nil
++}
++
++// openParent opens the parent directory of the file that lisafs knows as
++// filePath, without following symlinks and without leaving the mount.
++func (m *NestedMount) openParent(filePath string) (int, string, error) {
++	rel, ok := strings.CutPrefix(filePath, strings.TrimSuffix(m.mountPath, "/")+"/")
++	if !ok || rel == "" {
++		return -1, "", unix.EINVAL
++	}
++	fd := m.rootFD
++	dir, err := unix.Dup(fd)
++	if err != nil {
++		return -1, "", err
++	}
++	parent, base := path.Split(rel)
++	for _, name := range strings.Split(parent, "/") {
++		if name == "" {
++			continue
++		}
++		next, err := unix.Openat(dir, name, unix.O_PATH|unix.O_DIRECTORY|openFlags, 0)
++		_ = unix.Close(dir)
++		if err != nil {
++			return -1, "", err
++		}
++		dir = next
++	}
++	return dir, base, nil
++}
+diff --git a/runsc/sandbox/sandbox.go b/runsc/sandbox/sandbox.go
+index 54755d3..ef3b758 100644
+--- a/runsc/sandbox/sandbox.go
++++ b/runsc/sandbox/sandbox.go
+@@ -374,6 +374,9 @@ type Args struct {
+ 	// configured, in the order that [specutils.MountConfs] takes them.
+ 	GoferMountConfs specutils.GoferMountConfFlags
+ 
++	// NestedUIDs has the host uid of the sandbox process with --nested.
++	NestedUIDs *specutils.NestedUIDs
++
+ 	// MountHints provides extra information about containers mounts that apply
+ 	// to the entire pod.
+ 	MountHints *sentryapi.PodMountHints
+@@ -1570,7 +1573,19 @@ func (s *Sandbox) createSandboxProcess(conf *config.Config, args *Args) error {
+ 	} else {
+ 		// If we have CAP_SETUID and CAP_SETGID, then we can also run
+ 		// as user nobody.
+-		if conf.TestOnlyAllowRunAsCurrentUserWithoutChroot {
++		if conf.Nested {
++			// The process gives up root by itself once it does not need /proc
++			// anymore, see sandboxsetup.EnterNested. Its working directory is
++			// its future root directory.
++			root, err := specutils.UnlinkedEmptyDir(conf.RootDir)
++			if err != nil {
++				return fmt.Errorf("creating an empty root directory for the sandbox: %w", err)
++			}
++			defer root.Close()
++			cmd.Dir = fmt.Sprintf("/proc/self/fd/%d", root.Fd())
++			cmd.Args = append(cmd.Args, fmt.Sprintf("--uid=%d", args.NestedUIDs.Sandbox))
++			donations.Donate("nested-uids-fd", args.NestedUIDs.Lock)
++		} else if conf.TestOnlyAllowRunAsCurrentUserWithoutChroot {
+ 			log.Warningf("Running sandbox in test mode as current user (uid=%d gid=%d). This is only safe in tests!", os.Getuid(), os.Getgid())
+ 			log.Warningf("Running sandbox in test mode without chroot. This is only safe in tests!")
+ 		} else if rootlessEUID || specutils.HasCapabilities(capability.CAP_SETUID, capability.CAP_SETGID) {
+@@ -1796,7 +1811,11 @@ func (s *Sandbox) createSandboxProcess(conf *config.Config, args *Args) error {
+ 	log.Debugf("SysProcAttr: %+v", cmd.SysProcAttr)
+ 	// Pass the current time so the sandbox process knows when it was spawned.
+ 	cmd.Env = starttime.SpawnEnviron(cmd.Env)
+-	if err := specutils.StartInNS(cmd, nss); err != nil {
++	start := func() error { return specutils.StartInNS(cmd, nss) }
++	if conf.Nested {
++		start = func() error { return specutils.StartNested(cmd, nil /* writable */) }
++	}
++	if err := start(); err != nil {
+ 		err := fmt.Errorf("starting sandbox: %v", err)
+ 		// If the sandbox failed to start, it may be because the binary
+ 		// permissions were incorrect. Check the bits and return a more helpful
+@@ -3304,6 +3323,10 @@ func (s *Sandbox) configureStdios(conf *config.Config, stdios []*os.File) error
+ // chownStdios changes the owner of stdios to give the sandbox process access to
+ // them. This may be skipped depending on the configuration.
+ func (s *Sandbox) chownStdios(conf *config.Config, stdios []*os.File) error {
++	if conf.Nested {
++		// The Sentry only uses the open FDs, which needs no ownership.
++		return nil
++	}
+ 	if conf.Rootless || conf.TestOnlyAllowRunAsCurrentUserWithoutChroot {
+ 		// Cannot change ownership without CAP_CHOWN.
+ 		return nil
+diff --git a/runsc/specutils/namespace.go b/runsc/specutils/namespace.go
+index b067f03..47145ee 100644
+--- a/runsc/specutils/namespace.go
++++ b/runsc/specutils/namespace.go
+@@ -173,10 +173,6 @@ func startInNS(cmd *exec.Cmd, nss []specs.LinuxNamespace) ([]func() error, error
+ 	}
+ 
+ 	var deferFuncs []func() error
+-	if os.Getenv("RUNSC_NO_NS") != "" {
+-		// Nested mode: the outer container forbids new namespaces.
+-		return deferFuncs, cmd.Start()
+-	}
+ 	for _, ns := range nss {
+ 		if ns.Path == "" {
+ 			// No path.  Just set a flag to create a new namespace.
+diff --git a/runsc/specutils/nested.go b/runsc/specutils/nested.go
+new file mode 100644
+index 0000000..2afa6f1
+--- /dev/null
++++ b/runsc/specutils/nested.go
+@@ -0,0 +1,226 @@
++// Copyright 2026 The gVisor Authors.
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++package specutils
++
++import (
++	"fmt"
++	"math/rand/v2"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"runtime"
++	"unsafe"
++
++	specs "github.com/opencontainers/runtime-spec/specs-go"
++	"golang.org/x/sys/unix"
++	"gvisor.dev/gvisor/pkg/log"
++	"gvisor.dev/gvisor/runsc/config"
++)
++
++// Landlock ABI constants that golang.org/x/sys/unix may not define.
++const (
++	landlockCreateRulesetVersion = 1 << 0
++	landlockRulePathBeneath      = 1
++
++	// WRITE_FILE and TRUNCATE, for files.
++	landlockWriteFile = 1<<1 | 1<<14
++	// REMOVE_DIR..MAKE_SYM, REFER: only valid on directories.
++	landlockWriteDir = (1<<13 - 1<<5) | 1<<13
++
++	landlockNetTCP      = 1<<0 | 1<<1 // BIND_TCP, CONNECT_TCP.
++	landlockScopeAll    = 1<<0 | 1<<1 // ABSTRACT_UNIX_SOCKET, SIGNAL.
++	landlockWantVersion = 6
++)
++
++type landlockRuleset struct {
++	accessFS  uint64
++	accessNet uint64
++	scoped    uint64
++}
++
++// landlockPathBeneath mirrors the packed struct landlock_path_beneath_attr.
++type landlockPathBeneath [12]byte
++
++// restrictThread sets no_new_privs and enters a Landlock domain on the calling
++// thread. In the domain, a process can only change host files at or below
++// writable, cannot use TCP, and cannot signal, ptrace or reach the abstract
++// sockets of a process outside of the domain.
++//
++// Preconditions: the calling OS thread is locked and must never be unlocked.
++func restrictThread(writable []string) error {
++	if err := unix.Prctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0); err != nil {
++		return fmt.Errorf("setting no_new_privs: %w", err)
++	}
++	abi, _, errno := unix.RawSyscall(unix.SYS_LANDLOCK_CREATE_RULESET, 0, 0, landlockCreateRulesetVersion)
++	if errno != 0 {
++		log.Warningf("SECURITY: Landlock is not available (%v); relying on uids, capabilities, chroot and seccomp", errno)
++		return nil
++	}
++	if abi < landlockWantVersion {
++		log.Warningf("SECURITY: Landlock ABI is %d, want >= %d: some restrictions are missing", abi, landlockWantVersion)
++	}
++	attr := landlockRuleset{accessFS: landlockWriteFile | landlockWriteDir}
++	size := unsafe.Sizeof(attr.accessFS)
++	if abi < 3 {
++		attr.accessFS &^= 1 << 14
++	}
++	if abi < 2 {
++		attr.accessFS &^= 1 << 13
++	}
++	if abi >= 4 {
++		attr.accessNet = landlockNetTCP
++		size += unsafe.Sizeof(attr.accessNet)
++	}
++	if abi >= 6 {
++		attr.scoped = landlockScopeAll
++		size += unsafe.Sizeof(attr.scoped)
++	}
++	rs, _, errno := unix.RawSyscall(unix.SYS_LANDLOCK_CREATE_RULESET, uintptr(unsafe.Pointer(&attr)), size, 0)
++	if errno != 0 {
++		return fmt.Errorf("creating Landlock ruleset: %w", errno)
++	}
++	defer unix.Close(int(rs))
++	// os/exec opens /dev/null for the standard streams of the child.
++	for _, p := range append([]string{os.DevNull}, writable...) {
++		if err := landlockAllowWrites(int(rs), p, attr.accessFS); err != nil {
++			return fmt.Errorf("allowing writes to %q: %w", p, err)
++		}
++	}
++	if _, _, errno := unix.RawSyscall(unix.SYS_LANDLOCK_RESTRICT_SELF, rs, 0, 0); errno != 0 {
++		return fmt.Errorf("entering Landlock domain: %w", errno)
++	}
++	return nil
++}
++
++func landlockAllowWrites(rs int, path string, access uint64) error {
++	fd, err := unix.Open(path, unix.O_PATH|unix.O_CLOEXEC, 0)
++	if err != nil {
++		return err
++	}
++	defer unix.Close(fd)
++	var st unix.Stat_t
++	if err := unix.Fstat(fd, &st); err != nil {
++		return err
++	}
++	if st.Mode&unix.S_IFMT != unix.S_IFDIR {
++		access &= landlockWriteFile
++	}
++	var rule landlockPathBeneath
++	*(*uint64)(unsafe.Pointer(&rule[0])) = access
++	*(*int32)(unsafe.Pointer(&rule[8])) = int32(fd)
++	if _, _, errno := unix.RawSyscall6(unix.SYS_LANDLOCK_ADD_RULE, uintptr(rs), landlockRulePathBeneath, uintptr(unsafe.Pointer(&rule)), 0, 0, 0); errno != 0 {
++		return errno
++	}
++	return nil
++}
++
++// NestedWritablePaths returns the host paths that the gofer of a --nested
++// container may change: the sources of its writable mounts, and the devices
++// that it opens for the device proxies. mountConfs is in the order of
++// spec.Mounts.
++func NestedWritablePaths(spec *specs.Spec, conf *config.Config, mountConfs []*GoferMountConf) []string {
++	var paths []string
++	for i, m := range spec.Mounts {
++		if mc := mountConfs[i]; mc == nil || !mc.ShouldUseLisafs() || mc.ShouldUseOverlayfs() || IsReadonlyMount(m.Options) {
++			continue
++		}
++		paths = append(paths, m.Source)
++	}
++	if spec.Linux != nil && NVProxyEnabled(spec, conf) {
++		for _, d := range spec.Linux.Devices {
++			paths = append(paths, d.Path)
++		}
++	}
++	return paths
++}
++
++// StartNested starts cmd in the current namespaces (--nested), confined as
++// described in restrictThread.
++func StartNested(cmd *exec.Cmd, writable []string) error {
++	errChan := make(chan error)
++	go func() {
++		// Never unlocked: the thread is confined for good.
++		runtime.LockOSThread()
++		err := restrictThread(writable)
++		if err == nil {
++			err = cmd.Start()
++		}
++		errChan <- err
++		if err == nil && cmd.SysProcAttr != nil && cmd.SysProcAttr.Pdeathsig != 0 {
++			// The death of this thread would kill the child.
++			select {}
++		}
++	}()
++	return <-errChan
++}
++
++// Host uids for --nested. A container has often no more than 65536 uids, and
++// 65534 is nobody.
++const (
++	nestedUIDMin = 20000
++	nestedUIDMax = 65000
++)
++
++// NestedUIDs are the host uids (and gids) of the two processes of a --nested
++// sandbox.
++type NestedUIDs struct {
++	Gofer   int
++	Sandbox int
++
++	// Lock reserves the uids in the shared root directory of runsc for as long
++	// as one of the processes that inherited it lives: nothing to clean up.
++	Lock *os.File
++}
++
++// ReserveNestedUIDs reserves two uids that no other sandbox uses. The caller
++// must close Lock.
++func ReserveNestedUIDs(conf *config.Config) (*NestedUIDs, error) {
++	f, err := os.OpenFile(filepath.Join(conf.SharedRoot(), "nested-uids.lock"), unix.O_RDWR|unix.O_CREAT|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0600)
++	if err != nil {
++		return nil, err
++	}
++	const n = nestedUIDMax - nestedUIDMin
++	uids := make([]int, 0, 2)
++	// Start anywhere, so that a uid is not reused at once.
++	first := rand.IntN(n)
++	for i := 0; i < n && len(uids) < 2; i++ {
++		uid := nestedUIDMin + (first+i)%n
++		lock := unix.Flock_t{Type: unix.F_WRLCK, Whence: unix.SEEK_SET, Start: int64(uid), Len: 1}
++		switch err := unix.FcntlFlock(f.Fd(), unix.F_OFD_SETLK, &lock); err {
++		case nil:
++			uids = append(uids, uid)
++		case unix.EAGAIN, unix.EACCES:
++		default:
++			f.Close()
++			return nil, fmt.Errorf("reserving host uid %d: %w", uid, err)
++		}
++	}
++	if len(uids) < 2 {
++		f.Close()
++		return nil, fmt.Errorf("no host uid left for the sandbox")
++	}
++	return &NestedUIDs{Gofer: uids[0], Sandbox: uids[1], Lock: f}, nil
++}
++
++// UnlinkedEmptyDir returns a file for an empty directory that has no name
++// anymore: nothing can ever be created in it.
++func UnlinkedEmptyDir(parent string) (*os.File, error) {
++	dir, err := os.MkdirTemp(parent, "empty-")
++	if err != nil {
++		return nil, err
++	}
++	defer os.Remove(dir)
++	return os.OpenFile(dir, unix.O_PATH|unix.O_DIRECTORY|unix.O_NOFOLLOW, 0)
++}
