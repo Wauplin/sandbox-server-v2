@@ -23,3 +23,10 @@ Same on cpu-basic, cpu-upgrade, cpu-performance, t4-small: kernel 6.12, uid 0, C
 | checkpoint / restore of a small sandbox | 20 / 33-67 ms | 26 / 49-54 ms |
 A checkpoint restores several times under new names: this is a fork (328 KB on disk). RSS sums to ~48 MB per idle sandbox (shared pages counted more than once).
 Seen: the sandbox reads the whole host rootfs, including `/opt/gv`, `/dev2` and `/run/r` (runtime state and mounted volumes). The daemon must mask its own paths.
+
+## 2026-12-22 · First end-to-end run (daemon + Python client through the Jobs proxy, laptop in Europe, cpu-basic, single runs)
+- Job submitted → server answers: 4.9-5.9 s. Create a sandbox: ~210 ms round trip, 45-57 ms of it on the host. `exec true`: ~150-160 ms round trip.
+- 64 MB file: 3.6 s up, 3.2 s down. `apt-get update && install sudo`: 5.8 s. Fork ×3: 527 ms, files, users and installed packages kept.
+- Timeout kills a `setsid` descendant (v1 does not). TTY and open stdin work.
+- Two forced disconnects during a 4 s command: all output received once, in 3 requests.
+- Dropped: a separate "dedicated mode" server path. A dedicated sandbox is a host with one sandbox on the Job's own `/`.
