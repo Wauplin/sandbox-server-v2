@@ -1,0 +1,34 @@
+diff --git a/runsc/cmd/sandboxsetup/gofer_mount.go b/runsc/cmd/sandboxsetup/gofer_mount.go
+index c8434a7..60c8a0f 100644
+--- a/runsc/cmd/sandboxsetup/gofer_mount.go
++++ b/runsc/cmd/sandboxsetup/gofer_mount.go
+@@ -125,6 +125,14 @@ func WriteMounts(mountsFD int, mounts []specutils.ResolvedMount) error {
+ //
+ // mountConfs is in the order that [specutils.MountConfs] takes it.
+ func SetupRootFS(spec *specs.Spec, conf *config.Config, mountConfs []specutils.GoferMountConf, devIoFD int, mountOpener MountOpener, syncChroot func(gpuHook bool) error, containerID string, bundleDir string) error {
++	if os.Getenv("RUNSC_NO_NS") != "" {
++		// Nested mode: no mount(2). The gofer serves spec.Root.Path as it is
++		// and chroots into it.
++		if syncChroot != nil {
++			return syncChroot(false)
++		}
++		return nil
++	}
+ 	rootfsConf := mountConfs[0]
+ 	hasCreateContainerHooks := spec.Hooks != nil && len(spec.Hooks.CreateContainer) > 0
+ 	runCreateHooks := rootfsConf.ShouldUseLisafs() && hasCreateContainerHooks
+diff --git a/runsc/specutils/namespace.go b/runsc/specutils/namespace.go
+index 47145ee..b067f03 100644
+--- a/runsc/specutils/namespace.go
++++ b/runsc/specutils/namespace.go
+@@ -173,6 +173,10 @@ func startInNS(cmd *exec.Cmd, nss []specs.LinuxNamespace) ([]func() error, error
+ 	}
+ 
+ 	var deferFuncs []func() error
++	if os.Getenv("RUNSC_NO_NS") != "" {
++		// Nested mode: the outer container forbids new namespaces.
++		return deferFuncs, cmd.Start()
++	}
+ 	for _, ns := range nss {
+ 		if ns.Path == "" {
+ 			// No path.  Just set a flag to create a new namespace.
