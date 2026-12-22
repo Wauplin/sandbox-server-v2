@@ -13,3 +13,13 @@ Same on cpu-basic, cpu-upgrade, cpu-performance, t4-small: kernel 6.12, uid 0, C
 - Patch 0001 (no namespaces, no gofer mounts): **works** on cpu-basic with ubuntu:24.04, systrap and ptrace platforms.
   `useradd`, `su bob`, `chown bob`, `apt-get install`, `sudo -u bob` pass. Boot + user creation + exit: 171 ms (systrap), 259 ms (ptrace).
 - Caveat: uses `--TESTONLY-unsafe-nonroot`; host-side hardening (own uid, chroot, no capabilities) still to do.
+
+## 2026-12-22 · Lifecycle numbers (`experiments/probes/runsc-lifecycle.sh`, inside the Job, single run)
+| | cpu-basic | cpu-upgrade |
+|---|---|---|
+| `runsc run` | 31 ms | 47 ms |
+| `runsc exec true` | 7-10 ms | 12-13 ms |
+| 20 sandboxes started in parallel | 581 ms | 206 ms |
+| checkpoint / restore of a small sandbox | 20 / 33-67 ms | 26 / 49-54 ms |
+A checkpoint restores several times under new names: this is a fork (328 KB on disk). RSS sums to ~48 MB per idle sandbox (shared pages counted more than once).
+Seen: the sandbox reads the whole host rootfs, including `/opt/gv`, `/dev2` and `/run/r` (runtime state and mounted volumes). The daemon must mask its own paths.
