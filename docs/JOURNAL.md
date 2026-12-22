@@ -164,3 +164,56 @@ Computing costs nothing; reading many files does (`import torch`).
   - creating a sandbox was one request, and a large image takes longer than 60 s to pull. Now polled.
   - gVisor mounts a tmpfs on an empty `/tmp`, so `link("/tmp/a", "/app/a")` fails with EXDEV. Patch 0005.
 - First tally of `bench/tasks` results was wrong (the string "0" counted as a pass); use the `pass` field.
+
+## 2026-12-22 · Is something better than gVisor? (`experiments/alternatives/`, logs beside it)
+Each was run on real Jobs (python:3.12) through the same 16 checks (`checks.sh`: useradd, su, chown, apt-get install, `sudo -u`, sudo from a normal user, sshd login, mount, unshare, ptrace…). Speeds: medians against native on cpu-basic, 3 repetitions (QEMU: 1). On cpu-upgrade UML is worse: pip 7-9x, compile 5-15x.
+| | works? | start | pip install | C compile -j2 | network control | isolation |
+|---|---|---|---|---|---|---|
+| gVisor systrap | all 16 with `--allow-suid` | 31 ms | 1.7x | 1.7x | yes, own stack | strong: a kernel in Go made for this |
+| gVisor ptrace | not checked here | | 3.5x | 1.9x | same | same |
+| container root + Landlock + seccomp (`landroot.c`) | all but setuid (sudo **from** a user), mount, unshare | 5 ms | 1.0x | 1.0x | **no** (allow-all here) | protects the server, not a tenant boundary |
+| User-Mode Linux 7.3, ptrace | all but unshare | 0.5-0.6 s | 5.3x | 9.0x | yes (`vec0` on a socketpair) | separate kernel; guest root against the host process not tested |
+| UML, seccomp + SMP | same | 0.4-0.6 s | 4.3x | 3.6x | same | weak: its own help says "insecure and should only be used with a trusted userspace" |
+| QEMU TCG microvm, Linux 7.3 | all but unshare | 1.9-2.0 s | 17x | 17x | yes (virtio-net) | separate kernel; QEMU does not call TCG a security boundary |
+| proot, as root or as nobody | no: chown not kept, users not isolated, sudo and sshd fail | 7 ms | 2.4x | make fails | no | none, by design |
+| syd 3.48 (seccomp-notify kernel) | does not start: ENOSYS with ptrace off, EPERM on its namespaces with the container profile | | | | | |
+- QEMU hung at boot in 3 of 8 starts through `alt.sh` (twice on cpu-basic, once on cpu-upgrade); cause not found. It never hung in 8 starts with a verbose console.
+- `unshare -U` fails in UML and QEMU because the checks run in a chroot there: a limit of our setup, not of these kernels.
+
+**What container root can do to the server** (`root-attacks.py`, 24 attacks, server as uid 0 or 990)
+- Plain root: kills or freezes it, reads its token from `/proc/PID/environ`, attaches with ptrace, replaces its binary, sets its `oom_score_adj` to 1000, sets its open-file limit to 0 with `prlimit`. A separate uid alone stops only part of this (kill still works: CAP_KILL).
+- Landlock (ABI 6: file rules, signal and abstract-socket scope) stops kill, ptrace, `/proc`, token and binary writes. It does **not** stop `prlimit`, `sched_*` and renice; a small seccomp filter does.
+- Left: chmod and chown of its files (Landlock has no right for them, so keep no needed file on disk), the open network, and shared memory, disk and pids. Not tried: fork bomb, filling memory, `connect()` policy through seccomp notification.
+- Price: `no_new_privs`, without which an unprivileged Landlock or seccomp is refused. So `sudo` from a normal user stays broken; root → user (`su`, `sudo -u`, sshd) works.
+- First version of the filter blocked `setpriority` completely: `su` failed with "cannot open session" (pam_limits). `(PRIO_PROCESS, 0)` must pass.
+
+## 2026-12-22 · What gVisor costs (`bench/isolation/`: `run.sh`, `suite.py`, `micro.c`; JSON in `results/final.*`)
+Hardened build (patches 0001-0003, `--nested`), file-backed overlay, 5 repetitions, median against native in the same Job. Spread is mostly under ±10%; ±30-60% for large writes, git status on cpu-upgrade aside.
+| | cpu-basic | cpu-upgrade | cpu-performance |
+|---|---|---|---|
+| Python loop, sha256, all cores busy | 1.0x | 0.8-1.0x | 1.0-1.1x |
+| large sequential read / write | 1.2-1.3x / 1.0x | 0.9-1.2x / 1.1x | 1.0-1.2x / 1.1x |
+| `import pandas` | 1.2x | 1.3x | 1.5x |
+| Python start | 1.4x | 1.6x | 1.7x |
+| pip install (pandas, numpy, requests) | 1.8x | 1.7x | 1.9x |
+| git clone / git status | 1.7x / 3.7x | 1.7x / 3.4x | 1.8x / 3.5x |
+| C compile `-j2` / `-j<cores>` | 1.7x / 1.7x | 1.7x / 2.0x | 1.6x / 1.9x |
+| 5000 small files: create / stat / read | 0.9x / 3.8x / 2.8x | 0.5x / 1.8x / 1.6x | 0.5x / 1.7x / 1.7x |
+| fork / exec | 7.2x / 4.1x | 5.4x / 3.8x | 7.4x / 3.6x |
+| pipe round trip | 2.2x | 1.9x | 2.1x |
+| getppid (2.6 µs, 3.6 µs, 4.0 µs) | 22x | 8x | 10x |
+| stat of all `/usr/lib`, defaults → `--dcache=100000` | 11.3x → 2.5x | 10.9x → 1.7x | 11.9x → 1.6x |
+- Creating and deleting small files is faster than native: the sentry keeps the metadata in memory.
+- systrap against ptrace on cpu-basic: getppid 21x vs 179x, pip 1.6x vs 3.5x, compile 1.6x vs 1.9x. ptrace is only a fallback.
+- Hardening costs nothing measurable here, except the metadata walk (4.9x → 11.3x, no directfs).
+- Many at once (`results/density*`, wall time of N copies of start + clone + pip + compile): 8 on 8 vCPU 2.4-2.8x native, 24 on 8 vCPU 2.9x, 4 and 12 on 2 vCPU 2.2-2.3x, 8 on 32 vCPU 1.9-2.0x. So a full host does less than half the native work. One run of 8 with a memory overlay took 48 s instead of 21-24 s; not reproduced, not explained.
+
+**Flags** (`results/flags.*`, `overlay-memory.sh`, `dcache.sh`)
+- `--dcache`: **the one big win.** The default cache is smaller than a normal image, so every pass over it asks the gofer again. Second pass over `/usr` (27k files): stat 1.9 s → 0.42 s, open + read 4.1 s → 1.5 s. It must exceed the number of files used: 10000 gains nothing on this image. Price for 27k files: +85 MB of process memory and +180 MB of kernel memory charged to the Job, 57,850 descriptors in the gofer.
+  With 327k files: stat 27-31 s at 50000, 3.1-3.8 s at 400000, for 1 GB of process memory and 663,860 of the 1,048,576 descriptors a process may hold. So size it to the image, never above ~400k. Proposed: 50000 for a dedicated sandbox, the default for crowded pools.
+- `--overlay2=root:dir=<disk>` instead of `root:memory`: same speed, but 3 GB written in a sandbox is 3072 MB of shmem with `memory` (counts as used, can get the Job killed) and 0 MB with `dir` (page cache, which the kernel can drop). Deleting the file returns it in both.
+- Keep the defaults: `--systrap-disable-fast-path` is 5-8x slower on syscalls and 2x on pip, and does not help a crowded host either (0.94-1.8x the time). `--systrap-disable-syscall-patching` makes fork 12-32% faster but stat and unlink 1.2-1.6x slower. `--overlay2=none` is 2-5x slower than the file overlay on small files.
+- No effect beyond noise: `GOGC=400` and `off`, `--app-huge-pages=false` (the host has shmem huge pages off), directfs with a warm cache, building the sentry with GOAMD64=v3 or with a profile (PGO).
+- `root:self` fails: "failed to open directory /proc/PID/root". The cpu-upgrade flag run was noisy (its two identical baselines differ by up to 34%): trust the other two.
+
+**Verdict.** Nothing tried is better for the stated goal (really root, tenants kept apart, network policy). Bad fits for gVisor: many small processes (`configure`, shell loops), many small syscalls (databases, unbuffered I/O), tools that scan huge trees, large parallel builds, crowded hosts. For a dedicated sandbox **without** network policy, Landlocked root is worth offering as a native-speed mode; it is not a replacement, as sudo from a user fails and the server shares a kernel and uid 0 with the code it runs.

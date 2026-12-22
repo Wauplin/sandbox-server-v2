@@ -1,0 +1,8 @@
+=== dcache 50000
+files (326999, 31295) stat ms: 27316 29052 30776 read ms: 89371 91162 93503
+      2 gvisor_sentry 1652 28  fds=49527
+      1 exe 87720 77072  fds=101068
+      1 gvisor_sentry 196696 168232  fds=49527
+cgroup anon=240MB cgroup shmem=0MB cgroup slab=1004MB 
+still alive x 
+=== dcache 400000
