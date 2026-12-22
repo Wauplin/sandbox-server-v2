@@ -515,8 +515,7 @@ func TestUDP(t *testing.T) {
 }
 
 func TestResolvConf(t *testing.T) {
-	g := &Gateway{search: []string{"a.local", "local"}}
-	if got := g.ResolvConf(); got != "nameserver 192.0.2.1\nsearch a.local local\n" {
+	if got := resolvConf([]string{"a.local", "local"}); got != "nameserver 192.0.2.1\nsearch a.local local\n" {
 		t.Errorf("%q", got)
 	}
 }

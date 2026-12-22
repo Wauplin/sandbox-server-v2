@@ -137,13 +137,18 @@ func (g *Gateway) listen(socketPath string) (err error) {
 	return nil
 }
 
-// ResolvConf is the /etc/resolv.conf of the sandbox. The search domains make the
-// bare aliases of a network group work. (The gateway also answers in place of
-// the Job's own resolvers, so the Job's file works too.)
-func (g *Gateway) ResolvConf() string {
+// ResolvConf is the /etc/resolv.conf for the sandboxes. The Job's search
+// domains make the bare aliases of a network group work. (The gateway also
+// answers in place of the Job's own resolvers, so the Job's file works too.)
+var ResolvConf = func() string {
+	_, search := hostDNS("/etc/resolv.conf")
+	return resolvConf(search)
+}()
+
+func resolvConf(search []string) string {
 	s := "nameserver " + Gate.String() + "\n"
-	if len(g.search) > 0 {
-		s += "search " + strings.Join(g.search, " ") + "\n"
+	if len(search) > 0 {
+		s += "search " + strings.Join(search, " ") + "\n"
 	}
 	return s
 }

@@ -38,7 +38,7 @@ func main() {
 		}
 		fmt.Fprintln(w, "policy", p, err)
 	})
-	http.HandleFunc("GET /resolv.conf", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, g.ResolvConf()) })
+	http.HandleFunc("GET /resolv.conf", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, gateway.ResolvConf) })
 	http.HandleFunc("GET /dial/{port}/{path...}", func(w http.ResponseWriter, r *http.Request) {
 		port, _ := strconv.Atoi(r.PathValue("port"))
 		c := http.Client{Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {

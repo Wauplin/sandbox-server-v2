@@ -76,7 +76,7 @@ Old tags that no node was likely to hold (`job-start-cold.sh`, one sample, the t
 **Seen on Jobs.**
 - `huggingface.co` resolves to **private** addresses (10.0.24x.x) in a Job: closing the private ranges blindly breaks the Hub. It is the one built-in exception, and only when the client proves the name.
 - The API server, metadata and other private addresses tried time out from a Job. We refuse them anyway.
-- Network group aliases (`master`) only resolve through the search domains, so the sandbox's resolv.conf needs them (`ResolvConf()`). A first version without them broke groups.
+- Network group aliases (`master`) only resolve through the search domains, so the sandbox's resolv.conf needs them (`gateway.ResolvConf`). A first version without them broke groups.
 - gVisor kills on restore every process that descends from `runsc exec`; only children of the first process survive. The daemon must start background processes from its in-sandbox helper.
 
 **Host rules: pinning and names, both.** The gateway resolves names itself and pins address → name (1 h at least). A connection needs a pinned address, then the SNI (TLS) or the Host of *each* request (HTTP, parsed and rewritten) must be allowed too. Pinning alone lets a whole CDN through (`www.python.org` behind the address of `pypi.org`: refused, ✔); names alone let the client pick the address.
