@@ -54,6 +54,41 @@ class Pool:
 
     def create(self, image: str | None = None, **options) -> Sandbox:
         """Create a sandbox on the least loaded host; blocks while the pool is full."""
+        for attempt in range(3):
+            slot, launch = self._take()
+            try:
+                if launch:
+                    self._launch(slot)
+                host = slot.result()
+            except BaseException:
+                self._release(slot)
+                raise
+            try:
+                box = host.create(image, **options)
+                break
+            except BaseException as exc:
+                self._release(slot)
+                # A host that is gone (idle, lost, at its time limit) must not get the next sandbox either.
+                if not isinstance(exc, SandboxError) or not host.ended():
+                    raise
+                self._drop(slot)
+                if attempt == 2:
+                    raise
+        kill, done = box.kill, threading.Event()
+
+        def release() -> None:
+            try:
+                kill()
+            finally:
+                if not done.is_set():
+                    done.set()
+                    self._release(slot)
+
+        box.kill = release  # type: ignore[method-assign]
+        return box
+
+    def _take(self) -> tuple[Future, bool]:
+        """A place on a host, and whether the caller must start that host."""
         with self._lock:
             while True:
                 if self._closed:
@@ -67,26 +102,7 @@ class Pool:
                     break
                 self._lock.wait()
             self._used[id(slot)] += 1
-        try:
-            if launch:
-                self._launch(slot)
-            host = slot.result()
-            box = host.create(image, **options)
-        except BaseException:
-            self._release(slot)
-            raise
-        kill, done = box.kill, threading.Event()
-
-        def release() -> None:
-            try:
-                kill()
-            finally:
-                if not done.is_set():
-                    done.set()
-                    self._release(slot)
-
-        box.kill = release  # type: ignore[method-assign]
-        return box
+            return slot, launch
 
     def _release(self, slot: Future) -> None:
         with self._lock:

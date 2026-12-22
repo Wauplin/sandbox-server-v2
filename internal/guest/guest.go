@@ -37,6 +37,8 @@ func Main(args []string) {
 		err = spawn()
 	case "connect":
 		err = connect(args[1])
+	case "setup":
+		err = setup()
 	case "exec":
 		err = execAs(args[1:])
 	case "kill":
@@ -49,6 +51,25 @@ func Main(args []string) {
 	if err != nil {
 		die(err)
 	}
+}
+
+// setup writes the files that the platform mounts in a Job and a sandbox does not
+// see. They are ordinary files of the sandbox: it may edit them, forks keep them.
+func setup() error {
+	files := map[string]string{}
+	if err := json.NewDecoder(os.Stdin).Decode(&files); err != nil {
+		return err
+	}
+	for path, content := range files {
+		os.Remove(path) // maybe a link
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func die(err error) {
@@ -236,7 +257,7 @@ func file(args []string) error {
 	f := flag.NewFlagSet("file", flag.ExitOnError)
 	user, mode := f.String("user", "", ""), f.String("mode", "", "")
 	off, length := f.Int64("offset", 0, ""), f.Int64("length", -1, "")
-	trunc := f.Bool("truncate", true, "")
+	trunc, follow := f.Bool("truncate", true, ""), f.Bool("follow", false, "")
 	f.Parse(args)
 	op, path := f.Arg(0), f.Arg(1)
 	if err := become(*user); err != nil {
@@ -290,7 +311,11 @@ func file(args []string) error {
 		}
 		return h.Close()
 	case "stat":
-		fi, err := os.Lstat(path)
+		stat := os.Lstat
+		if *follow {
+			stat = os.Stat
+		}
+		fi, err := stat(path)
 		if err != nil {
 			return err
 		}

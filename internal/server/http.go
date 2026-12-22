@@ -87,16 +87,16 @@ func (s *Server) Handler() http.Handler {
 		reply(w, 200, map[string]any{"status": "ok", "version": Version, "uptime_ms": time.Since(s.start).Milliseconds()})
 	})
 	host := func(h func(http.ResponseWriter, *http.Request) error) http.HandlerFunc {
-		return s.track(func(w http.ResponseWriter, r *http.Request) error {
+		return func(w http.ResponseWriter, r *http.Request) {
 			if !same(r.Header.Get("X-Sandbox-Token"), s.cfg.Token) {
 				reply(w, 401, map[string]string{"error": "invalid token"})
-				return nil
+				return
 			}
-			return h(w, r)
-		})
+			s.track(w, func() error { return h(w, r) })
+		}
 	}
 	box := func(h func(http.ResponseWriter, *http.Request, *Sandbox) error) http.HandlerFunc {
-		return s.track(func(w http.ResponseWriter, r *http.Request) error {
+		return func(w http.ResponseWriter, r *http.Request) {
 			tok := r.Header.Get("X-Sandbox-Token")
 			s.mu.Lock()
 			b := s.boxes[r.PathValue("id")]
@@ -104,13 +104,15 @@ func (s *Server) Handler() http.Handler {
 			isHost := same(tok, s.cfg.Token)
 			if !isHost && (b == nil || !same(tok, b.Token)) {
 				reply(w, 401, map[string]string{"error": "invalid token"})
-				return nil
+				return
 			}
-			if b == nil {
-				return errNotFound
-			}
-			return h(w, r, b)
-		})
+			s.track(w, func() error {
+				if b == nil {
+					return errNotFound
+				}
+				return h(w, r, b)
+			})
+		}
 	}
 	proc := func(h func(http.ResponseWriter, *http.Request, *Sandbox, *Proc) error) http.HandlerFunc {
 		return box(func(w http.ResponseWriter, r *http.Request, b *Sandbox) error {
@@ -167,12 +169,26 @@ func (s *Server) Handler() http.Handler {
 		w.WriteHeader(204)
 		return nil
 	}))
-	mux.HandleFunc("POST /v2/sandboxes/{id}/snapshot", box(func(w http.ResponseWriter, r *http.Request, b *Sandbox) error {
+	mux.HandleFunc("POST /v2/sandboxes/{id}/snapshot", host(func(w http.ResponseWriter, r *http.Request) error {
+		// Host token only: snapshots take disk space that no sandbox limit covers.
+		s.mu.Lock()
+		b := s.boxes[r.PathValue("id")]
+		s.mu.Unlock()
+		if b == nil {
+			return errNotFound
+		}
 		sn, err := s.Snapshot(b)
 		if err != nil {
 			return err
 		}
 		reply(w, 201, sn)
+		return nil
+	}))
+	mux.HandleFunc("DELETE /v2/snapshots/{id}", host(func(w http.ResponseWriter, r *http.Request) error {
+		if !s.DeleteSnapshot(r.PathValue("id")) {
+			return errNotFound
+		}
+		w.WriteHeader(204)
 		return nil
 	}))
 	mux.HandleFunc("PUT /v2/sandboxes/{id}/network", host(func(w http.ResponseWriter, r *http.Request) error {
@@ -201,7 +217,9 @@ func (s *Server) Handler() http.Handler {
 		(&httputil.ReverseProxy{
 			Rewrite: func(p *httputil.ProxyRequest) {
 				p.Out.URL.Scheme, p.Out.URL.Host = "http", "localhost:"+strconv.Itoa(port)
-				p.Out.URL.Path, p.Out.URL.RawPath = "/"+r.PathValue("path"), ""
+				_, raw, _ := strings.Cut(strings.TrimPrefix(r.URL.EscapedPath(), "/v2/sandboxes/"), "/ports/")
+				_, raw, _ = strings.Cut(raw, "/")
+				p.Out.URL.Path, p.Out.URL.RawPath = "/"+r.PathValue("path"), "/"+raw
 				p.Out.Host = p.Out.URL.Host
 				p.Out.Header.Del("X-Sandbox-Token") // never shown to the sandbox
 				p.Out.Header.Del("Authorization")
@@ -315,12 +333,12 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request, b *Sandbox) error
 	if user == "" {
 		user = b.req.User
 	}
-	args := []string{"exec", b.ID, s.cfg.Guest, "file", "-user", user, "-mode", q.Get("mode"), "-offset", def(q.Get("offset"), "0"), "-length", def(q.Get("length"), "-1"), "-truncate=" + def(q.Get("truncate"), "true"), op, path}
-	cmd := s.runsc(args...)
+	args := []string{"exec", b.ID, s.cfg.Guest, "file", "-user", user, "-mode", q.Get("mode"), "-offset", def(q.Get("offset"), "0"), "-length", def(q.Get("length"), "-1"), "-truncate=" + def(q.Get("truncate"), "true"), "-follow=" + def(q.Get("follow"), "false"), op, path}
+	cmd := s.runscCtx(r.Context(), args...) // ends with the request
 	if writes {
 		cmd.Stdin = r.Body
 	}
-	var stderr strings.Builder
+	var stderr lastBytes
 	cmd.Stderr = &stderr
 	out, err := cmd.StdoutPipe()
 	if err != nil {
@@ -336,19 +354,19 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request, b *Sandbox) error
 	if n > 0 {
 		sent = true
 		w.Header().Set("Content-Type", map[bool]string{true: "application/octet-stream", false: "application/json"}[op == "read" || op == "tar"])
-		w.Header().Set("Trailer", "X-Error")
 		w.Write(buf[:n])
 	}
 	if rerr == nil {
 		io.CopyBuffer(struct{ io.Writer }{w}, out, buf)
 	}
 	err = cmd.Wait()
-	msg := strings.TrimSpace(stderr.String())
+	msg := tail(stderr.b, 2000)
 	switch {
 	case err == nil && !sent:
 		w.WriteHeader(200)
 	case err != nil && sent:
-		w.Header().Set("X-Error", msg)
+		// The status has left already: a broken connection is the only way to say it.
+		panic(http.ErrAbortHandler)
 	case err != nil:
 		if cmd.ProcessState.ExitCode() == 44 {
 			reply(w, 404, map[string]string{"error": msg})
@@ -379,7 +397,7 @@ func (b *Sandbox) view(withToken bool) map[string]any {
 func (p *Proc) view() map[string]any {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return map[string]any{"id": p.ID, "cmd": p.Cmd, "user": p.User, "tag": p.Tag, "started": p.Started, "running": p.Exit == nil, "exit": p.Exit, "output_size": p.size}
+	return map[string]any{"id": p.ID, "cmd": p.Cmd, "user": p.User, "tag": p.Tag, "started": p.Started, "running": p.Exit == nil, "exit": p.Exit, "output_size": p.size + int64(len(p.last))}
 }
 
 func streamTo(w http.ResponseWriter, r *http.Request, p *Proc, off int64) {
@@ -390,20 +408,19 @@ func streamTo(w http.ResponseWriter, r *http.Request, p *Proc, off int64) {
 	p.stream(w, func() { f.Flush() }, off, r.Context().Done())
 }
 
-func (s *Server) track(h func(http.ResponseWriter, *http.Request) error) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+// track counts an authenticated request as activity, for the idle timeout.
+func (s *Server) track(w http.ResponseWriter, h func() error) {
+	s.mu.Lock()
+	s.conns++
+	s.mu.Unlock()
+	defer func() {
 		s.mu.Lock()
-		s.conns++
+		s.conns--
+		s.active = time.Now()
 		s.mu.Unlock()
-		defer func() {
-			s.mu.Lock()
-			s.conns--
-			s.active = time.Now()
-			s.mu.Unlock()
-		}()
-		if err := h(w, r); err != nil {
-			fail(w, err)
-		}
+	}()
+	if err := h(); err != nil {
+		fail(w, err)
 	}
 }
 

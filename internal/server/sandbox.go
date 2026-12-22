@@ -14,10 +14,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -55,6 +57,7 @@ type CreateRequest struct {
 	DiskMB   int               `json:"disk_mb,omitempty"`
 	MaxPids  int               `json:"max_pids,omitempty"`
 	GPU      *bool             `json:"gpu,omitempty"` // default: when the Job has one
+	Key      string            `json:"key,omitempty"` // names the creation: a repeated request is the same one
 }
 
 type ExecRequest struct {
@@ -68,6 +71,7 @@ type ExecRequest struct {
 	TTY        bool              `json:"tty,omitempty"`
 	Background bool              `json:"background,omitempty"`
 	Tag        string            `json:"tag,omitempty"`
+	ID         string            `json:"id,omitempty"` // of the process: a repeated request is the same one
 }
 
 type Sandbox struct {
@@ -89,6 +93,7 @@ type Sandbox struct {
 	dir       string
 	net       *gateway.Gateway
 	gpu       bool
+	logBudget atomic.Int64 // bytes of output that may still be kept
 }
 
 type Server struct {
@@ -114,9 +119,19 @@ type Snapshot struct {
 	rootfs  string
 	image   *images.Image // held
 	env     []string
+	inUse   sync.RWMutex // read-held while a sandbox is restored from it
 }
 
 var errNotFound = errors.New("not found")
+
+// maxLogMB of command output is kept per sandbox.
+const maxLogMB = 2048
+
+// maxSnapshotsMB: past it a host takes no new snapshot. The Job's `df` shows the
+// disk of the whole node, so free space cannot be the rule.
+const maxSnapshotsMB = 10 << 10
+
+var keyRE = regexp.MustCompile("^[0-9a-f]{16,64}$")
 
 type badRequest struct{ error }
 
@@ -129,40 +144,72 @@ func newID(n int) string {
 }
 
 func (s *Server) runsc(args ...string) *exec.Cmd {
+	return s.runscCtx(context.Background(), args...)
+}
+
+func (s *Server) runscCtx(ctx context.Context, args ...string) *exec.Cmd {
 	base := append([]string{"--root=" + s.cfg.StateDir + "/r"}, s.cfg.Flags...)
-	return exec.Command(s.cfg.Runsc, append(base, args...)...)
+	cmd := exec.CommandContext(ctx, s.cfg.Runsc, append(base, args...)...)
+	cmd.WaitDelay = time.Second
+	return cmd
+}
+
+// lastBytes keeps the end of what a sandbox prints. The helper is a file of the
+// sandbox, so its output may be hostile, and endless.
+type lastBytes struct{ b []byte }
+
+func (l *lastBytes) Write(p []byte) (int, error) {
+	l.b = append(l.b, p...)
+	if len(l.b) > 128<<10 {
+		l.b = append([]byte(nil), l.b[len(l.b)-64<<10:]...)
+	}
+	return len(p), nil
+}
+
+// helper runs a short command of the helper in a sandbox, as root.
+func (s *Server) helper(b *Sandbox, stdin []byte, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := s.runscCtx(ctx, append([]string{"exec", b.ID, s.cfg.Guest}, args...)...)
+	var out, errs lastBytes
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = bytes.NewReader(stdin), &out, &errs
+	if err := cmd.Run(); err != nil {
+		return "", fmt.Errorf("%s: %v: %s", args[0], err, tail(errs.b, 300))
+	}
+	return tail(out.b, 1000), nil
 }
 
 var allCaps = strings.Fields("CAP_CHOWN CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER CAP_FSETID CAP_KILL CAP_SETGID CAP_SETUID CAP_SETPCAP CAP_NET_BIND_SERVICE CAP_NET_ADMIN CAP_NET_RAW CAP_IPC_LOCK CAP_IPC_OWNER CAP_SYS_CHROOT CAP_SYS_PTRACE CAP_SYS_ADMIN CAP_SYS_NICE CAP_SYS_RESOURCE CAP_SYS_TTY_CONFIG CAP_MKNOD CAP_AUDIT_WRITE CAP_SETFCAP")
 
-func (s *Server) writeBundle(b *Sandbox) error {
-	hostname := "sandbox"
+func (b *Sandbox) hostname() string {
 	if b.Name != "" {
-		hostname = b.Name
+		return b.Name
 	}
+	return "sandbox"
+}
+
+// setup: the platform mounts its own versions of these files in the Job, which
+// the sandbox does not see.
+func (s *Server) setup(b *Sandbox) error {
+	files, _ := json.Marshal(map[string]string{
+		"/etc/resolv.conf": gateway.ResolvConf,
+		"/etc/hosts":       "127.0.0.1 localhost\n::1 localhost ip6-localhost ip6-loopback\n192.0.2.2 " + b.hostname() + "\n",
+		"/etc/hostname":    b.hostname() + "\n",
+	})
+	_, err := s.helper(b, files, "setup")
+	return err
+}
+
+func (s *Server) writeBundle(b *Sandbox) error {
 	type m = map[string]any
-	// The platform mounts its own versions of these in the Job, which the
-	// sandbox does not see.
-	files := map[string]string{
-		"resolv.conf": gateway.ResolvConf,
-		"hosts":       "127.0.0.1 localhost\n::1 localhost ip6-localhost ip6-loopback\n192.0.2.2 " + hostname + "\n",
-		"hostname":    hostname + "\n",
-	}
 	mounts := []m{
 		{"destination": "/proc", "type": "proc"},
 		{"destination": "/sys", "type": "sysfs"},
 		{"destination": "/dev", "type": "tmpfs"},
 		{"destination": "/dev/shm", "type": "tmpfs"},
 	}
-	for name, content := range files {
-		src := filepath.Join(b.dir, name)
-		if err := os.WriteFile(src, []byte(content), 0o644); err != nil {
-			return err
-		}
-		mounts = append(mounts, m{"destination": "/etc/" + name, "type": "bind", "source": src, "options": []string{"rw"}})
-	}
 	spec := m{
-		"ociVersion": "1.0.0", "hostname": hostname,
+		"ociVersion": "1.0.0", "hostname": b.hostname(),
 		"root": m{"path": b.rootfs},
 		"process": m{
 			"user": m{"uid": 0, "gid": 0}, "cwd": "/", "env": b.env,
@@ -296,11 +343,18 @@ type creation struct {
 func (s *Server) Begin(req CreateRequest) (string, *creation, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if c := s.creations[req.Key]; c != nil { // the client asks again after a lost answer
+		return req.Key, c, nil
+	}
 	if len(s.boxes)+s.pending >= s.cfg.MaxBoxes {
 		return "", nil, bad("host is full (%d sandboxes)", s.cfg.MaxBoxes)
 	}
 	s.pending++
-	id, c := newID(6), &creation{done: make(chan struct{})}
+	id := req.Key
+	if !keyRE.MatchString(id) {
+		id = newID(16)
+	}
+	c := &creation{done: make(chan struct{})}
 	s.creations[id] = c
 	go func() {
 		c.box, c.err = s.create(context.Background(), req)
@@ -343,6 +397,14 @@ func (s *Server) create(ctx context.Context, req CreateRequest) (_ *Sandbox, err
 		}
 		if req.User == "" {
 			b.req.User = snap.Req.User
+		}
+		for _, l := range [][2]*int{{&b.req.MemoryMB, &snap.Req.MemoryMB}, {&b.req.DiskMB, &snap.Req.DiskMB}, {&b.req.MaxPids, &snap.Req.MaxPids}} {
+			if *l[0] == 0 {
+				*l[0] = *l[1]
+			}
+		}
+		if req.CPUs == 0 {
+			b.req.CPUs = snap.Req.CPUs
 		}
 	case req.Image == "" || req.Image == s.cfg.HostImage:
 		b.Image, b.rootfs, b.env = s.cfg.HostImage, "/", mergeEnv(hostEnv(), req.Env)
@@ -427,6 +489,8 @@ func (s *Server) create(ctx context.Context, req CreateRequest) (_ *Sandbox, err
 	}
 	args := []string{"run", "-detach", "-bundle", b.dir}
 	if snap != nil {
+		snap.inUse.RLock()
+		defer snap.inUse.RUnlock()
 		args = []string{"restore", "-detach", "-bundle", b.dir, "-image-path", filepath.Join(s.cfg.StateDir, "s", snap.ID)}
 	}
 	// The sentry inherits these descriptors: files, not pipes, or Wait would block.
@@ -453,6 +517,12 @@ func (s *Server) create(ctx context.Context, req CreateRequest) (_ *Sandbox, err
 		out, _ := os.ReadFile(log.Name())
 		return fail(fmt.Errorf("starting sandbox: %v: %s", err, tail(out, 600)))
 	}
+	if snap == nil {
+		if err := s.setup(b); err != nil {
+			return fail(fmt.Errorf("starting sandbox: %v", err))
+		}
+	}
+	b.logBudget.Store(int64(min(b.req.DiskMB, maxLogMB)) << 20)
 	b.mu.Lock()
 	b.State, b.StartupMS = "running", float64(time.Since(t0).Microseconds())/1000
 	b.mu.Unlock()
@@ -508,13 +578,66 @@ func (s *Server) Delete(b *Sandbox) {
 	delete(s.boxes, b.ID)
 	s.mu.Unlock()
 	os.RemoveAll(b.dir)
+	time.AfterFunc(time.Minute, func() { // readers may still be at the end of a log
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		for id, p := range b.procs {
+			p.log.Close()
+			delete(b.procs, id)
+		}
+	})
 	os.Remove(filepath.Join(s.cfg.StateDir, "oom", b.ID+".json"))
+}
+
+// prune forgets the oldest finished commands, to bound descriptors and disk. It needs b.mu.
+func (b *Sandbox) prune() {
+	var old []*Proc
+	for _, p := range b.procs {
+		p.mu.Lock()
+		if p.Exit != nil && time.Since(p.ended) > 5*time.Minute {
+			old = append(old, p)
+		}
+		p.mu.Unlock()
+	}
+	sort.Slice(old, func(i, j int) bool { return old[i].ended.Before(old[j].ended) })
+	for _, p := range old {
+		if len(b.procs) < 256 && b.logBudget.Load() > int64(maxLogMB)<<19 {
+			return
+		}
+		p.log.Close()
+		b.logBudget.Add(p.size)
+		delete(b.procs, p.ID)
+	}
+}
+
+func (s *Server) DeleteSnapshot(id string) bool {
+	s.mu.Lock()
+	sn := s.snaps[id]
+	delete(s.snaps, id)
+	s.mu.Unlock()
+	if sn == nil {
+		return false
+	}
+	sn.inUse.Lock() // sandboxes being restored from it
+	defer sn.inUse.Unlock()
+	os.RemoveAll(filepath.Join(s.cfg.StateDir, "s", id))
+	sn.image.Release()
+	return true
 }
 
 func (s *Server) Snapshot(b *Sandbox) (_ *Snapshot, err error) {
 	if b.gpu {
 		// A checkpoint while CUDA is in use fails and ends the sandbox.
 		return nil, bad("a sandbox with a GPU cannot be snapshotted: create it with gpu=false")
+	}
+	s.mu.Lock()
+	kept := int64(0)
+	for _, sn := range s.snaps {
+		kept += sn.SizeKB
+	}
+	s.mu.Unlock()
+	if kept > maxSnapshotsMB<<10 {
+		return nil, bad("the snapshots of this host use %d MB: delete some", kept>>10)
 	}
 	sn := &Snapshot{ID: newID(6), From: b.ID, Created: time.Now(), Req: b.req, rootfs: b.rootfs, env: b.env}
 	sn.Req.Image = b.Image
@@ -558,6 +681,12 @@ func (r *ExecRequest) argv() ([]string, error) {
 	return nil, bad("cmd must be a non-empty string or list of strings")
 }
 
+func (b *Sandbox) deadReason() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.Reason
+}
+
 func (s *Server) Exec(b *Sandbox, r ExecRequest) (*Proc, error) {
 	argv, err := r.argv()
 	if err != nil {
@@ -569,9 +698,25 @@ func (s *Server) Exec(b *Sandbox, r ExecRequest) (*Proc, error) {
 	if state != "running" {
 		return nil, bad("sandbox is %s: %s", state, reason)
 	}
-	p := &Proc{ID: newID(6), Cmd: argv, User: r.User, Tag: r.Tag, Started: time.Now(), changed: make(chan struct{}), done: make(chan struct{})}
+	id := r.ID
+	if id == "" {
+		id = newID(6)
+	} else if !keyRE.MatchString(id) {
+		return nil, bad("id must be 16 to 64 hexadecimal digits")
+	}
+	p := &Proc{ID: id, budget: &b.logBudget, Cmd: argv, User: r.User, Tag: r.Tag, Started: time.Now(), changed: make(chan struct{}), done: make(chan struct{})}
 	p.pidFile = filepath.Join(b.dir, p.ID+".pid")
-	if p.log, err = os.Create(filepath.Join(b.dir, p.ID+".log")); err != nil {
+	b.mu.Lock()
+	if same := b.procs[p.ID]; same != nil { // the client asks again after a lost answer
+		b.mu.Unlock()
+		return same, nil
+	}
+	b.prune()
+	if p.log, err = os.Create(filepath.Join(b.dir, p.ID+".log")); err == nil {
+		b.procs[p.ID] = p
+	}
+	b.mu.Unlock()
+	if err != nil {
 		return nil, err
 	}
 	cwd := r.Cwd
@@ -597,16 +742,16 @@ func (s *Server) Exec(b *Sandbox, r ExecRequest) (*Proc, error) {
 	if r.Stdin != "" {
 		stdin = strings.NewReader(r.Stdin)
 	}
-	b.mu.Lock()
-	b.procs[p.ID] = p
-	b.mu.Unlock()
 	cmd := s.runsc(append(args, argv...)...)
 	ooms := len(s.oomEvents(b))
 	if err := p.start(cmd, stdin, r.OpenStdin && stdin == nil, func(info *ExitInfo) {
 		os.Remove(p.pidFile)
-		b.mu.Lock()
-		dead := b.Reason
-		b.mu.Unlock()
+		dead := b.deadReason()
+		// The end of the sandbox reaches us a moment after that of its commands.
+		for i := 0; i < 10 && dead == "" && (info.Code < 0 || info.Code >= 128); i++ {
+			time.Sleep(20 * time.Millisecond)
+			dead = b.deadReason()
+		}
 		if dead != "" { // its kernel was ended, and took the command with it
 			*info = ExitInfo{Code: -1, Reason: "sandbox_died", Detail: dead}
 			return
@@ -625,7 +770,15 @@ func (s *Server) Exec(b *Sandbox, r ExecRequest) (*Proc, error) {
 			case <-p.done:
 			case <-time.After(time.Duration(r.Timeout * float64(time.Second))):
 				p.setReason("timeout")
-				s.Kill(b, p, "KILL")
+				for i := 0; i < 20; i++ { // it may not have started yet
+					s.Kill(b, p, "KILL")
+					select {
+					case <-p.done:
+						return
+					case <-time.After(200 * time.Millisecond):
+					}
+				}
+				p.finish(ExitInfo{Code: -1})
 			}
 		}()
 	}
@@ -647,15 +800,11 @@ func (s *Server) StartService(b *Sandbox, r ExecRequest) (map[string]any, error)
 		svc.User = b.req.User
 	}
 	in, _ := json.Marshal(svc)
-	cmd := s.runsc("exec", b.ID, s.cfg.Guest, "spawn")
-	cmd.Stdin = bytes.NewReader(in)
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
+	out, err := s.helper(b, in, "spawn")
 	if err != nil {
-		return nil, bad("starting service: %s", tail([]byte(stderr.String()), 300))
+		return nil, bad("starting service: %v", err)
 	}
-	pid, _ := strconv.Atoi(string(out))
+	pid, _ := strconv.Atoi(out)
 	return map[string]any{"pid": pid, "log": svc.Log}, nil
 }
 
@@ -678,12 +827,17 @@ func (s *Server) dialPort(ctx context.Context, b *Sandbox, port int) (net.Conn, 
 		return nil, err
 	}
 	hello := make([]byte, 1)
-	if _, err := io.ReadFull(out, hello); err != nil {
+	stop := context.AfterFunc(ctx, func() { cmd.Process.Kill() })
+	slow := time.AfterFunc(10*time.Second, func() { cmd.Process.Kill() })
+	_, err = io.ReadFull(out, hello)
+	slow.Stop()
+	if stop(); err != nil {
+		cmd.Process.Kill()
 		cmd.Wait()
 		return nil, fmt.Errorf("nothing listens on port %d", port)
 	}
 	ours, theirs := net.Pipe()
-	go func() { io.Copy(in, theirs); in.Close() }()
+	go func() { io.Copy(in, theirs); cmd.Process.Kill() }() // `ours` was closed
 	go func() { io.Copy(theirs, out); theirs.Close(); cmd.Process.Kill(); cmd.Wait() }()
 	return ours, nil
 }
@@ -698,9 +852,18 @@ func (s *Server) Kill(b *Sandbox, p *Proc, sig string) error {
 	if sig == "KILL" || sig == "TERM" {
 		p.setReason("killed")
 	}
-	out, err := s.runsc("exec", b.ID, s.cfg.Guest, "kill", sig, strings.TrimSpace(string(raw))).CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("kill: %v: %s", err, tail(out, 200))
+	pid := strings.TrimSpace(string(raw))
+	if pid == "" {
+		return nil
+	}
+	if _, err = s.helper(b, nil, "kill", sig, pid); sig != "KILL" {
+		return err
+	}
+	// The sandbox may have replaced the helper: its kernel has the last word.
+	select {
+	case <-p.done:
+	case <-time.After(300 * time.Millisecond):
+		return s.runsc("kill", "-pid", pid, b.ID, "KILL").Run()
 	}
 	return nil
 }

@@ -1,0 +1,17 @@
+6b2b078db24e6835cb6078a9
+held source and fork share /etc/hosts on the Job: 
+ source: ['192.0.2.2 sandbox', '1.1.1.1 fromsource', '2.2.2.2 later', '']
+ fork: ['192.0.2.2 sandbox', '3.3.3.3 fromfork', '']
+     create from a snapshot whose source is gone: ['::1 localhost ip6-localhost ip6-loopback', '192.0.2.2 sandbox', 'alive', '']
+     (fork_hosts 2.3 s)
+BUG  a sandbox token fills the Job's disk with snapshots that nothing removes: 1641 MB for 4 snapshots with disk_mb=100; {'b': 0, 'o': 0, 'oom': 0, 'r': 1, 's': 5}
+     (snapshots_by_box_token 6.2 s)
+     neighbour exec 0.2 -> [0.21, 0.17, 0.12, 0.12, 0.12, 0.12, 0.15, 0.12, 0.12, 0.12, 0.13, 0.12] {'goroutines': 11, 'fds': 35, 'deleted_fds': 7, 'deleted_mb': 0, 'rss_mb': 17, 'job_mb': 21, 'disk_free_mb': 304872, 'conns': 1, 'boxes': 2, 'procs': {'.': 6, 'runsc wait': 1, 'runsc-gofer gofer': 1, 'runsc-sandbox boot': 1, 'sbxd': 1, 'zombie': 1602}, 'dirs': {'b': 2, 'o': 0, 'oom': 2, 'r': 7, 's': 5}} job pids 1650
+     kill 1.1 s {'goroutines': 11, 'fds': 35, 'deleted_fds': 8, 'deleted_mb': 0, 'rss_mb': 17, 'job_mb': 21, 'disk_free_mb': 305178, 'conns': 1, 'boxes': 1, 'procs': {'.': 6, 'runsc wait': 1, 'runsc-gofer gofer': 1, 'runsc-sandbox boot': 1, 'sbxd': 1, 'zombie': 1602}, 'dirs': {'b': 1, 'o': 0, 'oom': 1, 'r': 4, 's': 5}}
+held neighbour survives: running
+     (fork_bomb 16.0 s)
+held endless response headers of a sandbox's server: status {502}, daemon 17 -> 92 MB
+     (hostile_port 4.1 s)
+BUG  a silent helper holds requests for ever: {'goroutines': 37, 'fds': 78, 'deleted_fds': 9, 'deleted_mb': 0, 'rss_mb': 21, 'job_mb': 56, 'disk_free_mb': 313030, 'conns': 9, 'boxes': 2, 'procs': {'.': 31, 'runsc exec guest-file': 8, 'runsc wait': 2, 'runsc-gofer gofer': 2, 'runsc-sandbox boot': 2, 'sbxd': 1, 'zombie': 1611}, 'dirs': {'b': 2, 'o': 0, 'oom': 2, 'r': 7, 's': 5}}
+     after kill 1
+     (silent_helper 9.2 s)

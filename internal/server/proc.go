@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -36,7 +37,11 @@ type Proc struct {
 
 	mu      sync.Mutex
 	log     *os.File
-	size    int64
+	size    int64  // of the log
+	last    []byte // the exit frame. In memory: it must not depend on free disk space
+	budget  *atomic.Int64
+	full    bool
+	ended   time.Time
 	changed chan struct{}
 	reason  string
 	stdin   io.WriteCloser
@@ -47,21 +52,35 @@ type Proc struct {
 func (p *Proc) append(kind byte, data []byte) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.Exit != nil { // output of processes that outlive their command is dropped
+	if p.Exit != nil || p.full { // output of processes that outlive their command is dropped
 		return
+	}
+	if p.budget != nil && p.budget.Add(-int64(len(data)+5)) < 0 {
+		p.full = true
+		p.budget.Add(int64(len(data) + 5))
+		kind, data = frameStderr, []byte("\n[sbx: this sandbox reached its limit of kept output, the rest is dropped]\n")
 	}
 	p.write(kind, data)
 }
 
-func (p *Proc) write(kind byte, data []byte) {
+func frame(kind byte, data []byte) []byte {
 	buf := make([]byte, 5+len(data))
 	buf[0] = kind
 	binary.BigEndian.PutUint32(buf[1:], uint32(len(data)))
 	copy(buf[5:], data)
+	return buf
+}
+
+func (p *Proc) write(kind byte, data []byte) {
+	buf := frame(kind, data)
 	n, _ := p.log.WriteAt(buf, p.size)
 	if n == len(buf) {
 		p.size += int64(n)
 	}
+	p.wake()
+}
+
+func (p *Proc) wake() {
 	close(p.changed)
 	p.changed = make(chan struct{})
 }
@@ -76,8 +95,9 @@ func (p *Proc) finish(info ExitInfo) {
 		info.Reason = p.reason
 	}
 	b, _ := json.Marshal(info)
-	p.write(frameExit, b)
-	p.Exit = &info
+	p.last = frame(frameExit, b)
+	p.Exit, p.ended = &info, time.Now()
+	p.wake()
 	close(p.done)
 }
 
@@ -94,7 +114,7 @@ func (p *Proc) stream(w io.Writer, flush func(), off int64, gone <-chan struct{}
 	buf := make([]byte, 256<<10)
 	for {
 		p.mu.Lock()
-		size, ch, ended := p.size, p.changed, p.Exit != nil
+		size, ch, ended, last := p.size, p.changed, p.Exit != nil, p.last
 		p.mu.Unlock()
 		for off < size {
 			n, err := p.log.ReadAt(buf[:min(int64(len(buf)), size-off)], off)
@@ -106,10 +126,12 @@ func (p *Proc) stream(w io.Writer, flush func(), off int64, gone <-chan struct{}
 			}
 			off += int64(n)
 		}
-		flush()
 		if ended {
+			w.Write(last[min(int64(len(last)), max(0, off-size)):])
+			flush()
 			return
 		}
+		flush()
 		select {
 		case <-ch:
 		case <-gone:
@@ -169,6 +191,7 @@ func (p *Proc) start(cmd *exec.Cmd, stdin io.Reader, openStdin bool, onExit func
 		defer r.Close()
 		cmd.Stdin, p.stdin = r, w
 	}
+	cmd.WaitDelay = time.Second // a child may hold stdin without reading it
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := cmd.Start(); err != nil {
 		return err

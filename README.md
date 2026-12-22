@@ -54,15 +54,15 @@ One port, behind the Jobs proxy. `X-Sandbox-Token` holds the host token, or a sa
 | Call | |
 |---|---|
 | `GET /health` | version and uptime, no token needed |
-| `POST /v2/sandboxes` | `{image, env, workdir, user, network, snapshot, name, memory_mb, cpus, disk_mb, max_pids, gpu}`, all optional. Without `image`: the Job's own. A long image download answers 202 `{creation}` |
+| `POST /v2/sandboxes` | `{image, env, workdir, user, network, snapshot, name, memory_mb, cpus, disk_mb, max_pids, gpu, key}`, all optional. `key` (16 to 64 hex digits) names the creation, so that a repeated request is the same one. Without `image`: the Job's own. A long image download answers 202 `{creation}` |
 | `GET /v2/creations/{cid}` | waits for that creation; 202 again while it goes on |
 | `GET /v2/sandboxes`, `GET` or `DELETE /v2/sandboxes/{id}` | |
-| `POST …/exec` | `{cmd, env, cwd, user, timeout, stdin, open_stdin, tty, background, tag}`. `cmd`: a string for `sh -c`, or a list. The answer is a stream of frames |
+| `POST …/exec` | `{cmd, env, cwd, user, timeout, stdin, open_stdin, tty, background, tag, id}`. `id` works like `key`. `cmd`: a string for `sh -c`, or a list. The answer is a stream of frames |
 | `GET …/processes`, `GET …/processes/{pid}` | |
 | `GET …/processes/{pid}/output?offset=` | the same stream from a byte offset, to go on after a lost connection |
 | `POST …/processes/{pid}/stdin?close=`, `POST …/processes/{pid}/kill?signal=` | |
 | `POST …/services` | starts a program that stays alive in snapshots |
-| `POST …/snapshot` | returns `{id}`, for `snapshot` in a new sandbox on the same host |
+| `POST …/snapshot`, `DELETE /v2/snapshots/{id}` | returns `{id}`, for `snapshot` in a new sandbox on the same host. Host token only |
 | `PUT …/network` | `{"mode": "all" \| "none" \| "allow", "allow": ["host", "*.host", "10.0.0.0/8", "host:port"]}`. Host token only |
 | `…/files/{read,list,stat,tar}` (GET), `…/files/{write,untar}` (PUT), `…/files/{mkdir,delete}` (POST) | `?path=`; `read` and `write` take `offset` |
 | `/v2/sandboxes/{id}/ports/{port}/{path}` | an HTTP server inside the sandbox |

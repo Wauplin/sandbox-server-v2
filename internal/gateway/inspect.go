@@ -39,7 +39,7 @@ func inspectClient(client net.Conn, up net.Conn, port uint16, allowed func(strin
 	case port == 80 || looksHTTP(br):
 		return inspectHTTP(client, br, limited, up, allowed)
 	}
-	return splice(up, br)
+	return splice(up, br, true)
 }
 
 func inspectTLS(client net.Conn, br *bufio.Reader, up net.Conn, port uint16, allowed func(string) bool) error {
@@ -58,7 +58,7 @@ func inspectTLS(client net.Conn, br *bufio.Reader, up net.Conn, port uint16, all
 		if _, err := up.Write(hello.Bytes()); err != nil {
 			return err
 		}
-		return splice(up, br)
+		return splice(up, br, true)
 	}
 	if name == "" || !allowed(name) {
 		client.Write([]byte{0x15, 3, 1, 0, 2, 2, 49}) // alert: fatal, access_denied
@@ -68,7 +68,7 @@ func inspectTLS(client net.Conn, br *bufio.Reader, up net.Conn, port uint16, all
 	if _, err := up.Write(hello.Bytes()); err != nil {
 		return err
 	}
-	return splice(up, br)
+	return splice(up, br, true)
 }
 
 // helloConn reads from r and swallows what the TLS server answers.

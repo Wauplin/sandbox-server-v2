@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -40,7 +41,7 @@ func jobMemory() int64 { return readInt(cgroup+"memory.max", "") }
 
 // unreclaimable is what the platform kills the Job for, without the page cache.
 func unreclaimable() int64 {
-	return readInt(cgroup+"memory.stat", "anon") + readInt(cgroup+"memory.stat", "shmem")
+	return readInt(cgroup+"memory.stat", "anon") + readInt(cgroup+"memory.stat", "shmem") + readInt(cgroup+"memory.stat", "sock")
 }
 
 // reserve is kept for sbxd and the kernels of the sandboxes.
@@ -64,13 +65,17 @@ func (s *Server) resources(r *CreateRequest) map[string]any {
 	return res
 }
 
+func (s *Server) freeDisk() int64 {
+	var fs syscall.Statfs_t
+	if syscall.Statfs(s.cfg.StateDir, &fs) != nil {
+		return math.MaxInt64
+	}
+	return int64(fs.Bavail) * fs.Bsize
+}
+
 func (s *Server) overlayFlag(r *CreateRequest) string {
 	if r.DiskMB <= 0 {
-		var fs syscall.Statfs_t
-		r.DiskMB = 20 << 10
-		if syscall.Statfs(s.cfg.StateDir, &fs) == nil {
-			r.DiskMB = min(r.DiskMB, int(int64(fs.Bavail)*fs.Bsize>>20)*8/10)
-		}
+		r.DiskMB = int(min(20<<10, s.freeDisk()>>20*8/10))
 	}
 	return fmt.Sprintf("--overlay2=root:dir=%s,size=%dm", filepath.Join(s.cfg.StateDir, "o"), r.DiskMB)
 }

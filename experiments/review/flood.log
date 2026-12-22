@@ -1,0 +1,11 @@
+6b2b070d1ba84414f28b79b2
+     0 s daemon rss 1554 job 2481 / 15258 | victim running  | attacker running
+     1 s daemon rss 4066 job 4993 / 15258 | victim running  | attacker running
+     2 s daemon rss 5890 job 6817 / 15258 | victim running  | attacker running
+     3 s daemon rss 7918 job 8845 / 15258 | victim running  | attacker running
+     4 s daemon rss 11020 job 11947 / 15258 | victim running  | attacker running
+     5 s daemon rss 15168 job 15174 / 15258 | victim dead out of memory: the Job used 15193 MB of its 15258 MB, and this sandbox was the largest (18 MB) | attacker running
+     6 s daemon rss 15168 job 15164 / 15258 | victim dead out of memory: the Job used 15193 MB of its 15258 MB, and this sandbox was the largest (18 MB) | attacker dead
+      SandboxError 400: Bad Request: Your endpoint is in error, check its status on endpoints.huggingface.co
+     stat -> SandboxError 400: Bad Request: Your endpoint is in error, check its status on endpoints.huggingface.co
+     job status {'stage': 'ERROR', 'message': 'Job failed with exit code: 137. Reason: OOMKilled', 'failureCount': 0, 'exposeUrls': ['https://6b2b070d1ba84414f28b79b2--49983.hf.jobs']}

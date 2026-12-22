@@ -19,7 +19,7 @@ HF Job container
 - **Pooled**: the root file system is an image pulled once per host and shared read-only. The Job's own image only needs `/bin/sh`.
 
 ## Life of a sandbox
-1. The client starts a Job with the server's build mounted from a bucket. The command copies it (83 MB, 1 s) and runs `sbxd`. The client polls `/health`.
+1. The client starts a Job with the server's build mounted from a bucket. The command copies it (83 MB, 1 s) and runs `sbxd`. As the Job's first process it starts itself again as a child and only reaps orphans. The client polls `/health`.
 2. `POST /v2/sandboxes`: pull the image if needed, hard-link its files, write the OCI bundle, start the gateway, `runsc run`. The first process is `guest init`.
 3. `POST …/exec`: the server runs `runsc exec … guest exec`, which sets the user, folder and environment, then starts the command in its own session. Output goes to a log on the host, then to the client.
 4. Timeout and kill stop the process and what descends from it, found by parent, process group and session. A program that detaches completely (new session, and its parent gone) escapes this and lives until the sandbox ends.
@@ -40,6 +40,7 @@ HF Job container
 | `SBX_CAPACITY` | 64 | sandboxes at once. 8 or fewer: a larger file cache per sandbox |
 | `SBX_IDLE_TIMEOUT` | 0 (never) | seconds |
 | `SBX_IMAGE`, `SBX_VOLUMES` | | name of the Job's image; its mounts to show in sandboxes |
+| `SBX_IMAGE_CACHE_MB` | 30720 | disk budget of pulled images; the least recently used ones that no sandbox or snapshot holds are deleted |
 | `SBX_STATE`, `SBX_GVISOR`, `SBX_GUEST` | `/.sbx`, `/.sbx/bin/gvisor`, `/.sbx-guest/guest` | paths |
 | `SBX_RUNSC_FLAGS` | `--ignore-cgroups --net-raw --tx-checksum-offload` | |
 

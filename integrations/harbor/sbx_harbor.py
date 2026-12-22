@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import asyncio
 import atexit
+import functools
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +25,8 @@ from sbx import Pool, Sandbox
 
 _pools: dict[tuple, Pool] = {}
 _lock = threading.Lock()
+# Creations wait for a free place. On asyncio's few shared threads they would block the kills that free one.
+_creators = ThreadPoolExecutor(256, thread_name_prefix="sbx-create")
 
 
 def _pool(**options) -> Pool:
@@ -71,10 +75,11 @@ class SbxEnvironment(BaseEnvironment):
 
     async def start(self, force_build: bool) -> None:
         pool, config = _pool(**self._options), self.task_env_config
-        self._box = await asyncio.to_thread(
+        create = functools.partial(
             pool.create, config.docker_image, network=self._policy(self.network_policy), workdir=config.workdir,
             env=self._startup_env() or None,
         )  # fmt: skip
+        self._box = await asyncio.get_running_loop().run_in_executor(_creators, create)
         try:
             await self.ensure_dirs(self._mount_targets(writable_only=True))
             await self._upload_environment_dir_after_start()

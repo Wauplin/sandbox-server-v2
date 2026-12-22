@@ -235,3 +235,16 @@ Hardened build (patches 0001-0003, `--nested`), file-backed overlay, 5 repetitio
 - Two false alarms: plain `du` counts files twice while they are renamed or unlinked; `find | xargs cat` fails on names with spaces (chess-best-move), also without eviction.
 - Warm create, server side, p50 / max, one Job each: 34.0 / 40.1 ms before, 32.5 / 48.7 after; while other images are pulled (and evicted, after) 40.3 / 126 before, 35.3 / 83 after. No measurable cost.
 - Limits: writes of sandboxes, snapshots and the Job itself are not in the budget. Snapshots cannot be deleted, so they hold their image until the host ends; a dead sandbox holds its own until it is deleted. While it is extracted an image counts ~10 KB per file, so python:3.12 is refused at 1000 MiB. Two pulls that only fit one at a time may both fail. An evicted image costs a registry pull again. The scripts of these runs are not in the repo.
+
+## 2026-12-23 · Independent review of server and client (`experiments/review/`: scripts and logs)
+An agent that had not written the code attacked it. The sandbox boundary, tokens and network policy held; the server and client did not. Reproduced on Jobs, then fixed (`tests/test_robust.py`):
+- A sandbox that replaces the helper and floods stderr took the server to 15 GB and got the Job killed. Now only the end of its output is kept, with a deadline.
+- `sbxd` was the Job's first process and reaped no orphans: about 14 zombies per sandbox, no more forks after about 580 sandboxes. Now a parent process reaps. 700 create/exec/kill cycles, 12 at once: 36 s, no failure.
+- Our claim that a cut connection resumes was only half true: `http.client.IncompleteRead` is not an `OSError`, so `run()` failed on it. Also fixed: cut downloads looked complete, downloads through a link stopped at 16 MB.
+- Forks lost their limits; logs, `/etc/hosts` and snapshots escaped the disk limit; abandoned requests never ended; repeated requests ran twice; the pool kept using a dead host; `sbx ls` offline forgot all hosts; Harbor could deadlock with more than about 30 tasks waiting.
+- `/etc/hosts`, `hostname` and `resolv.conf` are no longer bind mounts: the helper writes them at start, so they are ordinary files that forks keep. Cost: one more `runsc exec` per creation.
+- **What the Jobs proxy says when a Job is over:** `400: The endpoint is paused, ask a maintainer to restart it`. The "400: Your endpoint is in error" of the v1 reports has the same shape: probably a Job that ended, not a sandbox that failed. The client now recognises answers that are not `sbxd`'s and adds the Job's status.
+- `df` in a Job shows the disk of the node (1.5 TB), not the Job's 50 GB: budgets, not free space, must be the rule.
+
+## 2026-12-23 · terminal-bench 2 through Harbor, second full run (patch 0005, before the review fixes)
+78 of 89, 40 minutes. 8 fail on a plain Job too. 3 lose on time only: `compile-compcert`, `query-optimize`, `schemelike-metacircular-eval`.

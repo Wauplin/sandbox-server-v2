@@ -6,6 +6,7 @@ import base64
 import http.client
 import json
 import os
+import select
 import ssl
 import threading
 import time
@@ -36,7 +37,8 @@ class Http:
         url = urlsplit(base)
         self._https, self._netloc = url.scheme == "https", url.netloc
         self._headers, self._timeout = headers, timeout
-        self._idle: list[http.client.HTTPConnection] = []
+        self.explain = lambda: None  # says why the server is gone, when it is
+        self._idle: list[tuple[http.client.HTTPConnection, float]] = []
         self._lock = threading.Lock()
         self._ssl = ssl.create_default_context() if self._https else None
 
@@ -62,7 +64,7 @@ class Http:
     def open(self, method: str, path: str, *, params=None, body=None, headers=None, retry: bool | None = None):
         """Send a request; the caller must read the response, then call `done(response)`.
 
-        Requests that never reached the server are always retried; others only when `retry`.
+        A request that may have reached the server is sent again only when `retry`.
         """
         if params:
             path += "?" + urlencode({k: v for k, v in params.items() if v is not None}, quote_via=quote)
@@ -72,22 +74,18 @@ class Http:
         retry = method == "GET" if retry is None else retry
         replayable = body is None or isinstance(body, bytes)
         for attempt in range(6):
-            with self._lock:
-                conn = self._idle.pop() if self._idle else None
-            reused = conn is not None
-            conn = conn or self._connect()
-            sent = False
+            conn, connected = self._reuse(), True
             try:
+                if conn is None:
+                    conn, connected = self._connect(), False
+                    conn.connect()
+                    connected = True
                 conn.request(method, path, body=body, headers=merged)
-                sent = True
                 response = conn.getresponse()
             except (OSError, http.client.HTTPException) as exc:
                 conn.close()
-                # An idle connection closed by the peer: the request was not processed.
-                stale = reused and isinstance(exc, (http.client.RemoteDisconnected, BrokenPipeError, ConnectionResetError))
-                if attempt < 5 and replayable and (retry or stale or not sent):
-                    if not stale:
-                        time.sleep(0.2 * 2**attempt)
+                if attempt < 5 and replayable and (retry or not connected):
+                    time.sleep(0.2 * 2**attempt)
                     continue
                 raise SandboxError(f"{method} {path}: {exc!r}") from exc
             response.sbx_conn = conn
@@ -100,27 +98,51 @@ class Http:
             return response
         raise AssertionError("unreachable")
 
+    def _reuse(self) -> http.client.HTTPConnection | None:
+        """An idle connection that is recent and that the server has not closed."""
+        while True:
+            with self._lock:
+                if not self._idle:
+                    return None
+                conn, since = self._idle.pop()
+            if time.monotonic() - since < 20 and conn.sock and not select.select([conn.sock], [], [], 0)[0]:
+                return conn
+            conn.close()
+
     def done(self, response) -> None:
         conn = response.sbx_conn
         if response.isclosed() and not response.will_close:
             with self._lock:
                 if len(self._idle) < 32:
-                    self._idle.append(conn)
+                    self._idle.append((conn, time.monotonic()))
                     return
         conn.close()
 
+    def error(self, status: int, data: bytes) -> SandboxError:
+        message, body = data.decode(errors="replace")[:1000], None
+        try:
+            body = json.loads(data)
+            message = body.get("error", message)
+        except (ValueError, AttributeError):
+            pass
+        # sbxd answers {"error"}. Anything else comes from the Jobs proxy, which has its own words
+        # for a Job that is over, such as "400: Your endpoint is in error".
+        why = None if isinstance(body, dict) and set(body) == {"error"} else self.explain()
+        return SandboxError(f"{status}: {message}" + (f". {why}" if why else ""), status)
+
     def call(self, method: str, path: str, **kwargs):
         """Request and decode: JSON when the server says so, else bytes."""
-        response = self.open(method, path, **kwargs)
-        data = response.read()
-        kind, status = response.headers.get("Content-Type", ""), response.status
-        error = response.headers.get("X-Error")
-        self.done(response)
-        if status >= 400 or error:
-            message = error or data.decode(errors="replace")[:1000]
+        for attempt in range(3):
+            response = self.open(method, path, **kwargs)
             try:
-                message = json.loads(data).get("error", message)
-            except (ValueError, AttributeError):
-                pass
-            raise SandboxError(f"{status}: {message}", status)
+                data = response.read()
+                break
+            except (OSError, http.client.HTTPException) as exc:  # the server says so when it cannot finish
+                response.sbx_conn.close()
+                if method != "GET" or attempt == 2:
+                    raise SandboxError(f"{method} {path}: the answer was cut short ({exc!r})") from exc
+        kind, status = response.headers.get("Content-Type", ""), response.status
+        self.done(response)
+        if status >= 400:
+            raise self.error(status, data)
         return json.loads(data) if kind.startswith("application/json") and data else data

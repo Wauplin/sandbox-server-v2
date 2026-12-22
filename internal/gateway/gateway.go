@@ -36,6 +36,7 @@ var (
 
 const (
 	nic        = 1
+	crowd      = 64   // from here on, connections get small buffers
 	maxConns   = 1024 // TCP connections and UDP flows of one sandbox
 	maxAskers  = 1024 // sockets of one sandbox that ask the DNS
 	maxQueries = 64   // DNS queries at once
@@ -70,6 +71,7 @@ type flow struct {
 	dst netip.AddrPort
 	// inspected flows were allowed by host name; name is what the client proved.
 	inspected bool
+	small     bool // buffers
 	name      string
 	ctx       context.Context
 	cancel    context.CancelFunc
@@ -252,7 +254,7 @@ func (g *Gateway) open(udp bool, dst netip.AddrPort) *flow {
 	if v == deny || len(g.flows) >= maxConns {
 		return nil
 	}
-	f := &flow{udp: udp, dst: dst, inspected: v == inspect}
+	f := &flow{udp: udp, dst: dst, inspected: v == inspect, small: len(g.flows) >= crowd}
 	f.ctx, f.cancel = context.WithCancel(g.ctx)
 	g.flows[f] = struct{}{}
 	return f
@@ -340,9 +342,18 @@ func (g *Gateway) handleTCP(r *tcp.ForwarderRequest) {
 	defer client.Close()
 	defer stop()
 
+	if f.small {
+		ep.SocketOptions().SetReceiveBufferSize(smallBuffer, true)
+		ep.SocketOptions().SetSendBufferSize(smallBuffer, true)
+		if t, ok := up.(*net.TCPConn); ok {
+			t.SetReadBuffer(smallBuffer)
+			t.SetWriteBuffer(smallBuffer)
+		}
+	}
+
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		if err := splice(client, up); err != nil {
+		if err := splice(client, up, f.small); err != nil {
 			f.cancel()
 		}
 		client.CloseWrite()
@@ -350,7 +361,7 @@ func (g *Gateway) handleTCP(r *tcp.ForwarderRequest) {
 	if f.inspected {
 		err = inspectClient(client, up, dst.Port(), func(name string) bool { return g.prove(f, name) })
 	} else {
-		err = splice(up, client)
+		err = splice(up, client, f.small)
 	}
 	switch {
 	case errors.Is(err, errBlocked):
@@ -380,14 +391,22 @@ func accept(r *tcp.ForwarderRequest) (*gonet.TCPConn, tcpip.Endpoint) {
 	return gonet.NewTCPConn(&wq, ep), ep
 }
 
+const smallBuffer = 64 << 10
+
 var buffers = sync.Pool{New: func() any { b := make([]byte, 256<<10); return &b }}
 
 // splice copies until the end of src. It hides ReadFrom and WriteTo, which
 // would use small buffers.
-func splice(dst io.Writer, src io.Reader) error {
-	b := buffers.Get().(*[]byte)
-	defer buffers.Put(b)
-	_, err := io.CopyBuffer(struct{ io.Writer }{dst}, struct{ io.Reader }{src}, *b)
+func splice(dst io.Writer, src io.Reader, small bool) error {
+	var b []byte
+	if small {
+		b = make([]byte, 32<<10)
+	} else {
+		p := buffers.Get().(*[]byte)
+		defer buffers.Put(p)
+		b = *p
+	}
+	_, err := io.CopyBuffer(struct{ io.Writer }{dst}, struct{ io.Reader }{src}, b)
 	return err
 }
 

@@ -93,4 +93,10 @@ So: **one GPU sandbox per GPU Job** for users who do not trust each other. Sever
 - Mode all reaches every public service with the Job's IP, this Job's own public URL included (its token protects it). Private and link-local addresses are refused, but for the Hub's.
 - IPv4 only; no QUIC or UDP to allowed hosts; at most 1024 connections, up to 2 MB of the gateway's memory each; no bandwidth limit.
 
+**Load on the server** (independent review, `experiments/review/`; regression tests in `tests/test_robust.py`)
+- Bounded: kept output (2 GB per sandbox, or its disk limit if smaller), what the helper prints, snapshots (10 GB per host), images (30 GB per host), gateway buffers (small ones from the 65th connection on).
+- Not bounded: the sum of the disk limits of all sandboxes. A Job has 50 GB on a small flavor, so set `disk_mb` in crowded pools. The guard against memory exhaustion looks at sandboxes, and can end one while the memory is held by the gateway for another.
+- An out-of-memory kill is reported on every command of that sandbox that fails around that time.
+- The helper is a file of the sandbox. A sandbox that replaces it only hurts its own file calls: timeouts and kills are finished from outside.
+
 **For both:** a writable volume and an allowed host are ways to move data out.

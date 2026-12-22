@@ -22,6 +22,7 @@ func env(k, def string) string {
 }
 
 func main() {
+	reapAsInit()
 	state := env("SBX_STATE", "/.sbx")
 	gv := env("SBX_GVISOR", filepath.Join(filepath.Dir(os.Args[0]), "gvisor"))
 	token := os.Getenv("SBX_TOKEN")

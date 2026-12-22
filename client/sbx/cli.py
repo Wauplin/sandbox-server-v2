@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import shlex
@@ -25,6 +26,16 @@ def _save(state: dict) -> None:
     tmp.touch(mode=0o600)  # it holds tokens
     tmp.write_text(json.dumps(state))
     tmp.replace(STATE)
+
+
+def _update(change) -> None:
+    """Change the saved hosts; safe when several `sbx` run at once."""
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    with open(STATE.with_suffix(".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        state = _load()
+        change(state)
+        _save(state)
 
 
 def _host(job_id: str) -> Host:
@@ -103,18 +114,20 @@ def _run(a) -> int | None:
                 a.image or "python:3.12", flavor=a.flavor, idle_timeout=a.idle_timeout, public=a.public
             )
             saved = {"url": host.url, "token": host.token, "namespace": host.namespace, "public": a.public}
-            _save({**_load(), host.job_id: saved})
+            _update(lambda state: state.update({host.job_id: saved}))
             box = host.create(network=policy(a.network), user=a.user)
         print(f"{host.job_id}/{box.id}")
     elif a.cmd == "ls":
-        state = _load()
-        for job_id in list(state):
+        for job_id in _load():
+            host = _host(job_id)
             try:
-                for box in _host(job_id).list():
+                for box in host.list():
                     print(f"{job_id}/{box['id']}\t{box['state']}\t{box['image']}")
-            except SandboxError:
-                del state[job_id]
-        _save(state)
+            except SandboxError as exc:
+                if host.ended():
+                    _update(lambda state: state.pop(job_id, None))
+                else:
+                    print(f"{job_id}\tunreachable\t{exc}", file=sys.stderr)
     elif a.cmd == "exec":
         argv = a.command[1:] if a.command[:1] == ["--"] else a.command
         cmd = argv[0] if len(argv) == 1 else shlex.join(argv)
@@ -144,7 +157,7 @@ def _run(a) -> int | None:
             _sandbox(a.ref).kill()
         else:
             _host(a.ref).close()
-            _save({k: v for k, v in _load().items() if k != a.ref})
+            _update(lambda state: state.pop(a.ref, None))
 
 
 if __name__ == "__main__":

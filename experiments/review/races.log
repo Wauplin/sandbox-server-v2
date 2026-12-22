@@ -1,0 +1,44 @@
+6b2b070d1ba84414f28b79af
+BUG  a tar that fails half-way is returned as a success: 8388608 bytes, no error
+     download() raised ReadError unexpected end of data
+     (tar_unreadable 4.3 s)
+held kill() just after start() is lost: 0 of 48 still running after 8 s
+     (explicit_kill 15.2 s)
+     30 ok
+     11 400: {"error":"sandbox is deleted: deleted"}
+
+     6 500: snapshot: exit status 128: FetchSpec failed: loading container: file does not exist
+     4 404: {"error":"not found"}
+
+     2 404: not found
+     1 500: snapshot: exit status 128: FetchSpec failed: loading container: open /.sbx/r/8f7b6cedb6be_sandbox:8f7b6cedb6be.state: no such file or directory
+     1 500: snapshot: exit status 128: checkpoint failed: cannot checkpoint container "4e8b5f2ee6bc" in state stopped
+     1 500: snapshot: exit status 128: checkpoint failed: checkpointing container "dbc51e197849": urpc method "containerManager.Checkpoint" failed: EOF
+     1 500: snapshot: exit status 128: checkpoint failed: checkpointing container "6585f540eaea": no control socket found for sandbox "6585f540eaea"
+     1 500: snapshot: exit status 128: checkpoint failed: checkpointing container "949528a72b85": urpc method "containerManager.Checkpoint" failed: EOF
+     1 (-1, 'sandbox_died')
+     1 500: snapshot: exit status 128: checkpoint failed: checkpointing container "131b45a43184": urpc method "containerManager.Checkpoint" failed: EOF
+held snapshot, exec and two kills at once leave something: {'goroutines': 10, 'fds': 67, 'deleted_fds': 52, 'deleted_mb': 0, 'rss_mb': 17, 'job_mb': 7, 'disk_free_mb': 288141, 'conns': 1, 'boxes': 0, 'procs': {'sbxd': 1, 'zombie': 244}, 'dirs': {'b': 0, 'o': 0, 'oom': 0, 'r': 1, 's': 1}}
+     (snapshot_vs_kill 4.6 s)
+     20 forks 1.2 s True
+     {'goroutines': 12, 'fds': 89, 'deleted_fds': 72, 'deleted_mb': 0, 'rss_mb': 20, 'job_mb': 10, 'disk_free_mb': 288039, 'conns': 1, 'boxes': 0, 'procs': {'sbxd': 1, 'zombie': 496}, 'dirs': {'b': 0, 'o': 0, 'oom': 0, 'r': 1, 's': 2}}
+     (fork_many 5.1 s)
+held more sandboxes than the capacity of 64: 64 created, 6 refused: ['400: host is full (64 sandboxes)']
+     {'goroutines': 20, 'fds': 97, 'deleted_fds': 72, 'deleted_mb': 0, 'rss_mb': 25, 'job_mb': 16, 'disk_free_mb': 287964, 'conns': 1, 'boxes': 0, 'procs': {'sbxd': 1, 'zombie': 880}, 'dirs': {'b': 0, 'o': 0, 'oom': 0, 'r': 1, 's': 2}}
+     (capacity 5.4 s)
+     /exec {'cmd': 'true', 'cwd': '/nope'} -> 200 b'\x02\x00\x00\x00\x9fexecuting processes for container: executing command "/bin/sh -c true" in sandbox: failed to find initial working directory "/nope": no such file or directory\n\x03\x00\x00\x00\x1e{"code":128,"reason":"exited"}'
+     /exec {'cmd': ['/nope']} -> 200 b'\x02\x00\x00\x00yexecuting processes for container: executing command "/nope" in sandbox: failed to load /nope: no such file or directory\n\x03\x00\x00\x00\x1e{"code":128,"reason":"exited"}'
+     /exec {'cmd': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx -> 200 b'\x03\x00\x00\x00g{"code":-1,"reason":"start_failed","detail":"fork/exec /.sbx/bin/gvisor/runsc: argument list too long"}'
+     /exec {'cmd': 'a\x00b'} -> 200 b'\x03\x00\x00\x00a{"code":-1,"reason":"start_failed","detail":"fork/exec /.sbx/bin/gvisor/runsc: invalid argument"}'
+     /exec {'cmd': 'echo hi', 'user': 'nobody2'} -> 200 b'\x02\x00\x00\x00\x17unknown user "nobody2"\n\x03\x00\x00\x00\x1c{"code":1,"reason":"exited"}'
+     /files/stat?path=/etc&user=-h None -> 400 b'{"error":"unknown user \\"-h\\""}\n'
+     /files/read?path=/etc/passwd&length=x None -> 400 b'{"error":"invalid value \\"x\\" for flag -length: parse error\\nUsage of file:\\n  -length int\\n    \\t (default -1)\\n  -mode string\\n    \\t\\n  -offset int\\n    \\t\\n  -truncate\\n    \\t (default true)\\n  -user string"}\n'
+     /files/read?path=/nope None -> 404 b'{"error":"open /nope: no such file or directory"}\n'
+     /exec {'cmd': 'env', 'env': {'A=B': 'c', '': ' -> 200 b'\x01\x00\x00\x02wJOB_ID=6b2b070d1ba84414f28b79af\nPYTHON_CPU_COUNT=2\nHF_DATASETS_TRUST_REMOTE_CODE=0\nHOME=/root\nPYTHONUNBUFFERED=1\nHF_JOB_GPU_COUNT=0\nGPG_KEY=7169605F62C751356D054A26A821E680E5FA6305\nHF_JOB_DISK_GB=50\nHF_JOB_ID=6b2b070d1ba84414'
+     /processes/zz/output?offset=99 None -> 404 b'{"error":"not found"}\n'
+     offset past the end -> 200 b''
+     (odd_requests 2.4 s)
+     raw packets: 685088
+ 
+held the daemon ends: {'goroutines': 1919, 'fds': 1135, 'deleted_fds': 72, 'deleted_mb': 0, 'rss_mb': 103, 'job_mb': 126, 'disk_free_mb': 288025, 'conns': 1, 'boxes': 2, 'procs': {'.': 16, 'runsc wait': 2, 'runsc-gofer gofer': 2, 'runsc-sandbox boot': 2, 'sbxd': 1, 'zombie': 880}, 'dirs': {'b': 2, 'o': 0, 'oom': 2, 'r': 7, 's': 2}}
+     (raw_fuzz 20.9 s)

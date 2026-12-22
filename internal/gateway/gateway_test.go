@@ -65,7 +65,7 @@ func newWorld(t *testing.T, p Policy) *world {
 	g.dial = func(ctx context.Context, network string, dst netip.AddrPort) (net.Conn, error) {
 		if network == "udp4" {
 			ours, theirs := net.Pipe()
-			go splice(theirs, theirs)
+			go splice(theirs, theirs, false)
 			return ours, nil
 		}
 		real, ok := w.servers.get(dst.String())

@@ -1,0 +1,27 @@
+6b2b05f91ba84414f28b7728 {'goroutines': 5, 'fds': 10, 'deleted_fds': 0, 'deleted_mb': 0, 'rss_mb': 11, 'job_mb': 2, 'disk_free_mb': 338019, 'conns': 1, 'boxes': 0, 'procs': {'sbxd': 1}, 'dirs': {'b': 0, 'o': 0, 'oom': 0, 'r': 0, 's': 0}}
+BUG  aborted downloads leave processes and requests: {'goroutines': 30, 'fds': 44, 'deleted_fds': 0, 'deleted_mb': 0, 'rss_mb': 17, 'job_mb': 59, 'disk_free_mb': 338022, 'conns': 11, 'boxes': 1, 'procs': {'.': 34, 'runsc exec guest-file': 10, 'runsc wait': 1, 'runsc-gofer gofer': 1, 'runsc-sandbox boot': 1, 'sbxd': 1}, 'dirs': {'b': 1, 'o': 0, 'oom': 1, 'r': 4, 's': 0}}
+     (cut_reads 13.2 s)
+BUG  aborted port requests leave processes: {'goroutines': 43, 'fds': 68, 'deleted_fds': 0, 'deleted_mb': 0, 'rss_mb': 17, 'job_mb': 100, 'disk_free_mb': 338024, 'conns': 11, 'boxes': 1, 'procs': {'.': 66, 'runsc exec': 1, 'runsc exec guest-connect': 10, 'runsc exec guest-file': 10, 'runsc wait': 1, 'runsc-gofer gofer': 1, 'runsc-sandbox boot': 1, 'sbxd': 1}, 'dirs': {'b': 1, 'o': 0, 'oom': 1, 'r': 4, 's': 0}}
+     (cut_ports 13.8 s)
+BUG  a replaced helper disables timeouts: running after 12 s with timeout=2; {'.': 78, 'runsc exec': 2, 'runsc exec guest-connect': 10, 'runsc exec guest-file': 10, 'runsc exec guest-kill': 1, 'runsc wait': 2, 'runsc-gofer gofer': 2, 'runsc-sandbox boot': 2, 'sbxd': 1}
+     after kill of the sandbox {'.': 66, 'runsc exec': 1, 'runsc exec guest-connect': 10, 'runsc exec guest-file': 10, 'runsc wait': 1, 'runsc-gofer gofer': 1, 'runsc-sandbox boot': 1, 'sbxd': 1, 'zombie': 14}
+     (timeout_evaded 14.0 s)
+     after killing the sandbox {'goroutines': 6, 'fds': 15, 'deleted_fds': 4, 'deleted_mb': 0, 'rss_mb': 17, 'job_mb': 7, 'disk_free_mb': 338029, 'conns': 1, 'boxes': 0, 'procs': {'sbxd': 1, 'zombie': 82}, 'dirs': {'b': 0, 'o': 0, 'oom': 0, 'r': 1, 's': 0}}
+     stat -> SandboxError 404: lstat /x: no such file or directory
+     0 s daemon rss 16 job 939 / 15258 victim running 
+     3 s daemon rss 17 job 939 / 15258 victim running 
+     6 s daemon rss 17 job 940 / 15258 victim running 
+     9 s daemon rss 18 job 940 / 15258 victim running 
+     12 s daemon rss 17 job 939 / 15258 victim running 
+     15 s daemon rss 17 job 940 / 15258 victim running 
+     18 s daemon rss 17 job 940 / 15258 victim running 
+     21 s daemon rss 17 job 940 / 15258 victim running 
+     24 s daemon rss 17 job 940 / 15258 victim running 
+     27 s daemon rss 17 job 940 / 15258 victim running 
+     30 s daemon rss 17 job 940 / 15258 victim running 
+     33 s daemon rss 17 job 940 / 15258 victim running 
+     36 s daemon rss 17 job 940 / 15258 victim running 
+     39 s daemon rss 17 job 940 / 15258 victim running 
+     job {'stage': 'RUNNING', 'message': None, 'failureCount': 0, 'exposeUrls': ['https://6b2b05f91ba84414f28b7728--49983.hf.jobs']}
+     box b091818ae0de victim 16e99c6ff83b
+     (stderr_flood 46.5 s)

@@ -1,0 +1,24 @@
+package server
+
+import (
+	"bytes"
+	"os"
+	"testing"
+)
+
+// The log is on a full disk: what does a client get?
+func TestReviewDiskFull(t *testing.T) {
+	f, err := os.OpenFile("/dev/full", os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &Proc{log: f, changed: make(chan struct{}), done: make(chan struct{})}
+	p.append(frameStdout, []byte("lost"))
+	p.finish(ExitInfo{Code: 0, Reason: "exited"})
+	var b bytes.Buffer
+	p.stream(&b, func() {}, 0, nil)
+	t.Logf("ended %v, stream has %d bytes", p.Exit != nil, b.Len())
+	if b.Len() == 0 {
+		t.Error("BUG: the stream ends without output nor exit frame")
+	}
+}

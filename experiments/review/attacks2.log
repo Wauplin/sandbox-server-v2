@@ -1,0 +1,40 @@
+6b2b06b6b24e6835cb60772f {'pids_max': '152022', 'pids': 4, 'pid_max': 4194304, 'job_max_mb': 15258, 'nofile': 1048575}
+BUG  /etc/hosts writes to the Job's disk, over disk_mb=100: 0 -> 3972 MB in /.sbx/b
+     (etc_hosts 3.3 s)
+held a command cut by the end of its sandbox is reported as success: [(137, 'exited', False), (137, 'exited', False), (137, 'exited', False), (137, 'exited', False), (137, 'exited', False), (137, 'exited', False), (137, 'exited', False), (137, 'exited', False)]
+     (init_killed 6.5 s)
+BUG  timeouts that fire before the command has a pid are lost: 45 of 48 still running 6 s after timeout=0.002
+     (early_kill 13.5 s)
+BUG  memory that the gateway holds for one sandbox of 300 MB (150 of 1024 connections, unread): daemon 24 -> 245 MB, sockets 0 -> 530 MB, sandbox memory 509 MB
+     150 open
+
+     after {'goroutines': 6, 'fds': 69, 'deleted_fds': 58, 'deleted_mb': 0, 'rss_mb': 230, 'job_mb': 220, 'disk_free_mb': 286494, 'conns': 1, 'boxes': 0, 'procs': {'sbxd': 1, 'zombie': 291}, 'dirs': {'b': 0, 'o': 0, 'oom': 0, 'r': 1, 's': 0}}
+     (gateway_memory 23.2 s)
+     0 s daemon rss 20 job 946 / 15258 | victim running  | attacker running
+     1 s daemon rss 21 job 947 / 15258 | victim running  | attacker running
+     2 s daemon rss 22 job 948 / 15258 | victim running  | attacker running
+     3 s daemon rss 22 job 948 / 15258 | victim running  | attacker running
+     4 s daemon rss 22 job 948 / 15258 | victim running  | attacker running
+     5 s daemon rss 22 job 948 / 15258 | victim running  | attacker running
+     6 s daemon rss 22 job 948 / 15258 | victim running  | attacker running
+     7 s daemon rss 22 job 948 / 15258 | victim running  | attacker running
+     8 s daemon rss 23 job 949 / 15258 | victim running  | attacker running
+     9 s daemon rss 23 job 949 / 15258 | victim running  | attacker running
+     10 s daemon rss 22 job 948 / 15258 | victim running  | attacker running
+     11 s daemon rss 22 job 948 / 15258 | victim running  | attacker running
+     stat -> SandboxError 400: cat: write error: No space left on device
+     12 s daemon rss 22 job 948 / 15258 | victim running  | attacker running
+     13 s daemon rss 22 job 946 / 15258 | victim running  | attacker running
+     14 s daemon rss 22 job 946 / 15258 | victim running  | attacker running
+     15 s daemon rss 22 job 946 / 15258 | victim running  | attacker running
+     16 s daemon rss 22 job 946 / 15258 | victim running  | attacker running
+     17 s daemon rss 22 job 946 / 15258 | victim running  | attacker running
+     18 s daemon rss 21 job 945 / 15258 | victim running  | attacker running
+     19 s daemon rss 21 job 945 / 15258 | victim running  | attacker running
+     20 s daemon rss 21 job 945 / 15258 | victim running  | attacker running
+     21 s daemon rss 21 job 945 / 15258 | victim running  | attacker running
+     22 s daemon rss 21 job 945 / 15258 | victim running  | attacker running
+     23 s daemon rss 21 job 945 / 15258 | victim running  | attacker running
+     24 s daemon rss 21 job 945 / 15258 | victim running  | attacker running
+     job status {'stage': 'RUNNING', 'message': None, 'failureCount': 0, 'exposeUrls': ['https://6b2b06b6b24e6835cb60772f--49983.hf.jobs']}
+     (stderr_flood 35.0 s)
