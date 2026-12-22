@@ -1,0 +1,5 @@
+# What a pull costs of Docker Hub's anonymous limit, seen from a Job (python image).
+exec 2>&1; echo START; cp /dev2/images/sbx-image /; chmod +x /sbx-image
+left(){ T=$(curl -s "https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/ubuntu:pull" | python3 -c 'import json,sys;print(json.load(sys.stdin)["token"])'); curl -sI -H "Authorization: Bearer $T" https://registry-1.docker.io/v2/library/ubuntu/manifests/24.04 | grep -iE 'source|^ratelimit-remaining' | tr '\r\n' '  '; echo; }
+left; left; for i in ubuntu:22.04 debian:12-slim alpine:3.20; do /sbx-image -q -cache /c $i; left; done; echo again; /sbx-image -q -cache /c ubuntu:22.04; left
+curl -s https://auth.docker.io/token?service=registry.docker.io >/dev/null; for r in ghcr.io/astral-sh/uv:python3.12-bookworm-slim quay.io/centos/centos:stream9 public.ecr.aws/docker/library/busybox:latest mcr.microsoft.com/azurelinux/base/core:3.0 nvcr.io/nvidia/k8s/container-toolkit:v1.17.0 registry.k8s.io/pause:3.10; do /sbx-image -cache /c $r | tail -1 | cut -c1-110; done
