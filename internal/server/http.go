@@ -198,7 +198,7 @@ func (s *Server) Handler() http.Handler {
 				p.Out.Header.Del("Authorization")
 			},
 			Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				return b.net.Dial(ctx, port)
+				return s.dialPort(ctx, b, port)
 			}},
 			FlushInterval: -1,
 		}).ServeHTTP(w, r)
@@ -219,6 +219,18 @@ func (s *Server) Handler() http.Handler {
 			return nil
 		}
 		streamTo(w, r, p, 0)
+		return nil
+	}))
+	mux.HandleFunc("POST /v2/sandboxes/{id}/services", box(func(w http.ResponseWriter, r *http.Request, b *Sandbox) error {
+		var req ExecRequest
+		if err := decode(r, &req); err != nil {
+			return err
+		}
+		svc, err := s.StartService(b, req)
+		if err != nil {
+			return err
+		}
+		reply(w, 201, svc)
 		return nil
 	}))
 	mux.HandleFunc("GET /v2/sandboxes/{id}/processes", box(func(w http.ResponseWriter, r *http.Request, b *Sandbox) error {

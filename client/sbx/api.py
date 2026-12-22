@@ -265,6 +265,10 @@ class Sandbox:
         body = {**self._exec_body(cmd, **kwargs), "background": True, "open_stdin": open_stdin, "tag": tag or ""}
         return Process(self, self._http.call("POST", f"{self._path}/exec", body=body)["id"])
 
+    def service(self, cmd: str | list[str], **kwargs) -> dict[str, Any]:
+        """Start a server that keeps running in snapshots and forks. Returns its pid and log file."""
+        return self._http.call("POST", f"{self._path}/services", body=self._exec_body(cmd, **kwargs))
+
     @staticmethod
     def _exec_body(cmd, **kwargs) -> dict[str, Any]:
         return {"cmd": cmd, **{k: v for k, v in kwargs.items() if v is not None}}
@@ -315,7 +319,10 @@ class Sandbox:
             return str(exc)
 
     def snapshot(self) -> Snapshot:
-        """Freeze memory, processes and files. The sandbox goes on."""
+        """Freeze files, memory and services. The sandbox goes on.
+
+        Commands of `run` and `start` are not part of it: use `service` for what must survive.
+        """
         info = self._http.call("POST", f"{self._path}/snapshot")
         return Snapshot(info["id"], self.host, info["size_kb"])
 

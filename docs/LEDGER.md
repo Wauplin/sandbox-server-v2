@@ -4,3 +4,4 @@
 |---|---|---|---|---|---|---|
 | 0 | lead | Opus 5.6 | direction, spike, daemon, client | (session) | | |
 | 1 | images | Opus 5.6 medium | registry → rootfs, cache, benchmarks | 213,958 | 35 | 28m56s |
+| 2 | network gateway | Opus 5.6 medium | userspace gateway, policy, link patch | 290,213 | 46 | 35m59s |

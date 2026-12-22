@@ -27,7 +27,12 @@ func Main(args []string) {
 	var err error
 	switch args[0] {
 	case "init":
+		go serve()
 		reap()
+	case "spawn":
+		err = spawn()
+	case "connect":
+		err = connect(args[1])
 	case "exec":
 		err = execAs(args[1:])
 	case "kill":

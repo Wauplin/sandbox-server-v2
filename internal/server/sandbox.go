@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -8,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,6 +20,7 @@ import (
 	"time"
 
 	"github.com/Wauplin/sandbox-server-v2/internal/gateway"
+	"github.com/Wauplin/sandbox-server-v2/internal/guest"
 	"github.com/Wauplin/sandbox-server-v2/internal/images"
 )
 
@@ -488,6 +491,62 @@ func (s *Server) Exec(b *Sandbox, r ExecRequest) (*Proc, error) {
 		}()
 	}
 	return p, nil
+}
+
+// StartService runs a command as a child of the sandbox's init, so that it goes
+// on in snapshots and forks. Its output goes to a file of the sandbox.
+func (s *Server) StartService(b *Sandbox, r ExecRequest) (map[string]any, error) {
+	argv, err := r.argv()
+	if err != nil {
+		return nil, err
+	}
+	svc := guest.Service{Argv: argv, Env: mergeEnv(b.env, r.Env), Cwd: r.Cwd, User: r.User, Log: "/var/log/sbx/" + newID(6) + ".log"}
+	if !filepath.IsAbs(svc.Cwd) {
+		svc.Cwd = filepath.Join(b.req.Workdir, svc.Cwd)
+	}
+	if svc.User == "" {
+		svc.User = b.req.User
+	}
+	in, _ := json.Marshal(svc)
+	cmd := s.runsc("exec", b.ID, s.cfg.Guest, "spawn")
+	cmd.Stdin = bytes.NewReader(in)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, bad("starting service: %s", tail([]byte(stderr.String()), 300))
+	}
+	pid, _ := strconv.Atoi(string(out))
+	return map[string]any{"pid": pid, "log": svc.Log}, nil
+}
+
+// dialPort connects to a port of the sandbox: through its network interface, or
+// from inside when the server listens on loopback only.
+func (s *Server) dialPort(ctx context.Context, b *Sandbox, port int) (net.Conn, error) {
+	if c, err := b.net.Dial(ctx, port); err == nil {
+		return c, nil
+	}
+	cmd := s.runsc("exec", b.ID, s.cfg.Guest, "connect", strconv.Itoa(port))
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	hello := make([]byte, 1)
+	if _, err := io.ReadFull(out, hello); err != nil {
+		cmd.Wait()
+		return nil, fmt.Errorf("nothing listens on port %d", port)
+	}
+	ours, theirs := net.Pipe()
+	go func() { io.Copy(in, theirs); in.Close() }()
+	go func() { io.Copy(theirs, out); theirs.Close(); cmd.Process.Kill(); cmd.Wait() }()
+	return ours, nil
 }
 
 // Kill signals the process and all its descendants, also those that left its

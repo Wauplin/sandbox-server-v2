@@ -75,7 +75,7 @@ def main() -> None:
     n = sub.add_parser("network", help="change the network policy of a running sandbox")
     n.add_argument("sandbox")
     n.add_argument("policy")
-    f = sub.add_parser("fork", help="copy a running sandbox: memory, processes and files")
+    f = sub.add_parser("fork", help="copy a running sandbox: files, memory and services")
     f.add_argument("sandbox")
     f.add_argument("-n", type=int, default=1)
     k = sub.add_parser("kill", help="delete a sandbox, or a host and all its sandboxes")
