@@ -123,7 +123,7 @@ func (p *Proc) stream(w io.Writer, flush func(), off int64, gone <-chan struct{}
 }
 
 // start runs cmd (a `runsc exec`) and feeds its output to the log.
-func (p *Proc) start(cmd *exec.Cmd, stdin io.Reader, onExit func()) error {
+func (p *Proc) start(cmd *exec.Cmd, stdin io.Reader, openStdin bool, onExit func()) error {
 	var readers sync.WaitGroup
 	pump := func(kind byte) (*os.File, error) {
 		r, w, err := os.Pipe()
@@ -161,16 +161,13 @@ func (p *Proc) start(cmd *exec.Cmd, stdin io.Reader, onExit func()) error {
 	}
 	defer e.Close()
 	cmd.Stdout, cmd.Stderr, cmd.Stdin = o, e, stdin
-	if stdin == nil {
-		if p.stdin != nil {
-			// the caller asked for an open stdin
-			r, w, err := os.Pipe()
-			if err != nil {
-				return err
-			}
-			defer r.Close()
-			cmd.Stdin, p.stdin = r, w
+	if openStdin {
+		r, w, err := os.Pipe()
+		if err != nil {
+			return err
 		}
+		defer r.Close()
+		cmd.Stdin, p.stdin = r, w
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := cmd.Start(); err != nil {

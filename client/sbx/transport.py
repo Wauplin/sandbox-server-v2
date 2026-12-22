@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import http.client
 import json
 import os
@@ -9,7 +10,7 @@ import ssl
 import threading
 import time
 from pathlib import Path
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import quote, unquote, urlencode, urlsplit
 
 
 class SandboxError(RuntimeError):
@@ -43,15 +44,18 @@ class Http:
         proxy = os.environ.get("https_proxy" if self._https else "http_proxy") or os.environ.get(
             "HTTPS_PROXY" if self._https else "HTTP_PROXY"
         )
-        host = self._netloc
+        host, tunnel_headers = self._netloc, {}
         if proxy and not self._netloc.startswith(("127.0.0.1", "localhost")):
-            host = urlsplit(proxy).netloc.rpartition("@")[2]
+            userinfo, _, host = urlsplit(proxy).netloc.rpartition("@")
+            if userinfo:
+                credentials = base64.b64encode(unquote(userinfo).encode()).decode()
+                tunnel_headers["Proxy-Authorization"] = f"Basic {credentials}"
         if self._https:
             conn: http.client.HTTPConnection = http.client.HTTPSConnection(
                 host, timeout=self._timeout, context=self._ssl
             )
             if host != self._netloc:
-                conn.set_tunnel(self._netloc)
+                conn.set_tunnel(self._netloc, headers=tunnel_headers)
             return conn
         return http.client.HTTPConnection(host, timeout=self._timeout)
 

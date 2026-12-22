@@ -141,7 +141,7 @@ func execAs(args []string) error {
 	f.Parse(args)
 	argv := f.Args()
 	if *tty {
-		return errors.New("tty is not implemented yet")
+		return runTTY(*user, argv)
 	}
 	if err := become(*user); err != nil {
 		return err

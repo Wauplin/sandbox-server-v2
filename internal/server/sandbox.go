@@ -369,14 +369,12 @@ func (s *Server) Exec(b *Sandbox, r ExecRequest) (*Proc, error) {
 	var stdin io.Reader
 	if r.Stdin != "" {
 		stdin = strings.NewReader(r.Stdin)
-	} else if r.OpenStdin {
-		p.stdin = nopCloser{}
 	}
 	b.mu.Lock()
 	b.procs[p.ID] = p
 	b.mu.Unlock()
 	cmd := s.runsc(append(args, argv...)...)
-	if err := p.start(cmd, stdin, func() { os.Remove(p.pidFile) }); err != nil {
+	if err := p.start(cmd, stdin, r.OpenStdin && stdin == nil, func() { os.Remove(p.pidFile) }); err != nil {
 		p.finish(ExitInfo{Code: -1, Reason: "start_failed", Detail: err.Error()})
 	}
 	if r.Timeout > 0 {
@@ -391,11 +389,6 @@ func (s *Server) Exec(b *Sandbox, r ExecRequest) (*Proc, error) {
 	}
 	return p, nil
 }
-
-type nopCloser struct{}
-
-func (nopCloser) Write(b []byte) (int, error) { return len(b), nil }
-func (nopCloser) Close() error                { return nil }
 
 // Kill signals the process and all its descendants, also those that left its
 // group or session.

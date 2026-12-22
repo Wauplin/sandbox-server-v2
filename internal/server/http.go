@@ -251,7 +251,7 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request, b *Sandbox) error
 	if user == "" {
 		user = b.req.User
 	}
-	args := []string{"exec", b.ID, s.cfg.Guest, "file", "-user", user, "-mode", q.Get("mode"), "-offset", def(q.Get("offset"), "0"), "-length", def(q.Get("length"), "-1"), "-truncate", def(q.Get("truncate"), "true"), op, path}
+	args := []string{"exec", b.ID, s.cfg.Guest, "file", "-user", user, "-mode", q.Get("mode"), "-offset", def(q.Get("offset"), "0"), "-length", def(q.Get("length"), "-1"), "-truncate=" + def(q.Get("truncate"), "true"), op, path}
 	cmd := s.runsc(args...)
 	if writes {
 		cmd.Stdin = r.Body
