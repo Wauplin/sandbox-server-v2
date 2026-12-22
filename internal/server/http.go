@@ -21,12 +21,13 @@ import (
 const Version = "2.0.0-dev"
 
 func New(cfg Config) (*Server, error) {
-	for _, d := range []string{"r", "b", "s"} {
+	for _, d := range []string{"r", "b", "s", "o", "oom"} {
 		if err := os.MkdirAll(filepath.Join(cfg.StateDir, d), 0o700); err != nil {
 			return nil, err
 		}
 	}
-	s := &Server{cfg: cfg, boxes: map[string]*Sandbox{}, snaps: map[string]*Snapshot{}, active: time.Now(), start: time.Now()}
+	s := &Server{cfg: cfg, boxes: map[string]*Sandbox{}, creations: map[string]*creation{}, snaps: map[string]*Snapshot{}, active: time.Now(), start: time.Now()}
+	go s.guardMemory()
 	if cfg.Idle > 0 {
 		go s.idleLoop()
 	}
@@ -36,7 +37,7 @@ func New(cfg Config) (*Server, error) {
 func (s *Server) idleLoop() {
 	for range time.Tick(time.Second) {
 		s.mu.Lock()
-		busy := s.conns > 0
+		busy := s.conns > 0 || s.pending > 0
 		for _, b := range s.boxes {
 			b.mu.Lock()
 			for _, p := range b.procs {
@@ -128,12 +129,20 @@ func (s *Server) Handler() http.Handler {
 		if err := decode(r, &req); err != nil {
 			return err
 		}
-		b, err := s.Create(r.Context(), req)
+		id, c, err := s.Begin(req)
 		if err != nil {
 			return err
 		}
-		reply(w, 201, b.view(true))
-		return nil
+		return awaitCreation(w, r, id, c)
+	}))
+	mux.HandleFunc("GET /v2/creations/{cid}", host(func(w http.ResponseWriter, r *http.Request) error {
+		s.mu.Lock()
+		c := s.creations[r.PathValue("cid")]
+		s.mu.Unlock()
+		if c == nil {
+			return errNotFound
+		}
+		return awaitCreation(w, r, r.PathValue("cid"), c)
 	}))
 	mux.HandleFunc("GET /v2/sandboxes", host(func(w http.ResponseWriter, r *http.Request) error {
 		s.mu.Lock()
@@ -360,7 +369,7 @@ func def(a, b string) string {
 func (b *Sandbox) view(withToken bool) map[string]any {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	v := map[string]any{"id": b.ID, "name": b.Name, "image": b.Image, "state": b.State, "reason": b.Reason, "created": b.Created, "startup_ms": b.StartupMS, "pull_ms": b.PullMS, "network": b.req.Network}
+	v := map[string]any{"id": b.ID, "name": b.Name, "image": b.Image, "state": b.State, "reason": b.Reason, "created": b.Created, "startup_ms": b.StartupMS, "pull_ms": b.PullMS, "network": b.req.Network, "memory_mb": b.req.MemoryMB, "disk_mb": b.req.DiskMB, "cpus": b.req.CPUs, "gpu": b.gpu}
 	if withToken {
 		v["token"] = b.Token
 	}
@@ -396,6 +405,20 @@ func (s *Server) track(h func(http.ResponseWriter, *http.Request) error) http.Ha
 			fail(w, err)
 		}
 	}
+}
+
+func awaitCreation(w http.ResponseWriter, r *http.Request, id string, c *creation) error {
+	select {
+	case <-c.done:
+		if c.err != nil {
+			return c.err
+		}
+		reply(w, 201, c.box.view(true))
+	case <-time.After(20 * time.Second):
+		reply(w, 202, map[string]string{"creation": id})
+	case <-r.Context().Done():
+	}
+	return nil
 }
 
 func decode(r *http.Request, v any) error {

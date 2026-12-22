@@ -155,3 +155,12 @@ Computing costs nothing; reading many files does (`import torch`).
 
 **First version of that test was wrong:** it measured after the process had ended and showed 0 MB for all.
 **Not tested:** several GPUs, MIG, other flavors, graphics and video, `apt`-installed CUDA, long training.
+
+## 2026-12-22 · Limits, GPU and what the real Harbor found
+- Daemon now sets memory, CPU, disk and pid limits per sandbox. Default memory: the Job's own limit (readable in its cgroup: 16 GB, 2 CPUs on cpu-basic) minus a reserve, so a runaway sandbox dies and not the Job. When sandboxes over-commit together, the largest is ended with a reason. `tests/test_limits.py`.
+- `nproc` said 2 in a 1-CPU sandbox: Jobs set `OMP_NUM_THREADS`, which `nproc` obeys.
+- GPU through the daemon (`tests/test_gpu.py`, t4-small): `nvidia-smi` on the Job's image, CUDA in a pulled pytorch image on a debian host.
+- First full terminal-bench 2 run through the real Harbor (`integrations/harbor`), found two defects that our own runner missed:
+  - creating a sandbox was one request, and a large image takes longer than 60 s to pull. Now polled.
+  - gVisor mounts a tmpfs on an empty `/tmp`, so `link("/tmp/a", "/app/a")` fails with EXDEV. Patch 0005.
+- First tally of `bench/tasks` results was wrong (the string "0" counted as a pass); use the `pass` field.

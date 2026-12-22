@@ -22,7 +22,7 @@ const (
 
 type ExitInfo struct {
 	Code   int    `json:"code"`
-	Reason string `json:"reason"` // exited, timeout, killed, sandbox_died, start_failed
+	Reason string `json:"reason"` // exited, timeout, killed, out_of_memory, sandbox_died, start_failed
 	Detail string `json:"detail,omitempty"`
 }
 
@@ -123,7 +123,7 @@ func (p *Proc) stream(w io.Writer, flush func(), off int64, gone <-chan struct{}
 }
 
 // start runs cmd (a `runsc exec`) and feeds its output to the log.
-func (p *Proc) start(cmd *exec.Cmd, stdin io.Reader, openStdin bool, onExit func()) error {
+func (p *Proc) start(cmd *exec.Cmd, stdin io.Reader, openStdin bool, onExit func(*ExitInfo)) error {
 	var readers sync.WaitGroup
 	pump := func(kind byte) (*os.File, error) {
 		r, w, err := os.Pipe()
@@ -192,7 +192,7 @@ func (p *Proc) start(cmd *exec.Cmd, stdin io.Reader, openStdin bool, onExit func
 		if p.stdin != nil {
 			p.stdin.Close()
 		}
-		onExit()
+		onExit(&info)
 		p.finish(info)
 	}()
 	return nil

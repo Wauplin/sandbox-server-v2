@@ -19,7 +19,7 @@ ENDPOINT = os.environ.get("HF_ENDPOINT", "https://huggingface.co")
 PORT = 49983
 CHUNK = 16 * 1024 * 1024
 # Where the server binaries live: a bucket, mounted read-only in the Job.
-DIST = os.environ.get("SBX_DIST", "Wauplin/sbx2-dev/lead")
+DIST = os.environ.get("SBX_DIST", "Wauplin/sbx2-dev/dev")
 
 # The binaries are copied out of the mount: a sandbox must not depend on it.
 _BOOT = """set -e
@@ -41,7 +41,7 @@ class ExecResult:
     exit_code: int
     stdout: str
     stderr: str
-    reason: str = "exited"  # exited, timeout, killed, sandbox_died, start_failed
+    reason: str = "exited"  # exited, timeout, killed, out_of_memory, sandbox_died, start_failed
     detail: str = ""
 
     @property
@@ -170,15 +170,19 @@ class Host:
         workdir: str | None = None,
         network: Any = None,
         memory_mb: int | None = None,
-        cpus: int | None = None,
+        cpus: float | None = None,
+        disk_mb: int | None = None,
+        gpu: bool | None = None,
         name: str | None = None,
         snapshot: str | None = None,
     ) -> "Sandbox":
         body = {
             "image": image, "env": env, "user": user, "workdir": workdir, "network": network,
-            "memory_mb": memory_mb, "cpus": cpus, "name": name, "snapshot": snapshot,
+            "memory_mb": memory_mb, "cpus": cpus, "disk_mb": disk_mb, "gpu": gpu, "name": name, "snapshot": snapshot,
         }  # fmt: skip
         info = self.http.call("POST", "/v2/sandboxes", body={k: v for k, v in body.items() if v is not None})
+        while "creation" in info:  # a large image is being pulled
+            info = self.http.call("GET", f"/v2/creations/{info['creation']}")
         return Sandbox(self, info)
 
     def list(self) -> list[dict[str, Any]]:

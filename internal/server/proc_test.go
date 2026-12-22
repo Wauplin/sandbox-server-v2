@@ -25,7 +25,7 @@ func read(p *Proc, off int64) []byte {
 // A client that lost its connection must get exactly the rest.
 func TestStreamResumesAtAnyOffset(t *testing.T) {
 	p := newProc(t)
-	if err := p.start(exec.Command("sh", "-c", "echo a; sleep .05; echo b >&2; exit 3"), nil, false, func() {}); err != nil {
+	if err := p.start(exec.Command("sh", "-c", "echo a; sleep .05; echo b >&2; exit 3"), nil, false, func(*ExitInfo) {}); err != nil {
 		t.Fatal(err)
 	}
 	full := read(p, 0)
@@ -43,7 +43,7 @@ func TestStreamResumesAtAnyOffset(t *testing.T) {
 func TestDetachedChildDoesNotBlockExit(t *testing.T) {
 	p, start, mark := newProc(t), time.Now(), t.TempDir()+"/alive"
 	cmd := exec.Command("sh", "-c", `(sleep .5; echo late; echo ok > "$0") & echo now`, mark)
-	if err := p.start(cmd, nil, false, func() {}); err != nil {
+	if err := p.start(cmd, nil, false, func(*ExitInfo) {}); err != nil {
 		t.Fatal(err)
 	}
 	if <-p.done; time.Since(start) > 400*time.Millisecond {

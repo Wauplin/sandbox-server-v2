@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"os"
 	"os/exec"
@@ -17,7 +18,10 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/Wauplin/sandbox-server-v2/internal/gateway"
 	"github.com/Wauplin/sandbox-server-v2/internal/guest"
@@ -34,6 +38,7 @@ type Config struct {
 	Idle      time.Duration
 	OnIdle    func()
 	HostImage string // name of the image the Job runs
+	Show      string // mounts of the Job to show in sandboxes on its own image
 	Images    *images.Store
 }
 
@@ -46,7 +51,10 @@ type CreateRequest struct {
 	Snapshot string            `json:"snapshot,omitempty"`
 	Name     string            `json:"name,omitempty"`
 	MemoryMB int               `json:"memory_mb,omitempty"`
-	CPUs     int               `json:"cpus,omitempty"`
+	CPUs     float64           `json:"cpus,omitempty"`
+	DiskMB   int               `json:"disk_mb,omitempty"`
+	MaxPids  int               `json:"max_pids,omitempty"`
+	GPU      *bool             `json:"gpu,omitempty"` // default: when the Job has one
 }
 
 type ExecRequest struct {
@@ -79,16 +87,21 @@ type Sandbox struct {
 	procs     map[string]*Proc
 	dir       string
 	net       *gateway.Gateway
+	gpu       bool
 }
 
 type Server struct {
-	cfg    Config
-	mu     sync.Mutex
-	boxes  map[string]*Sandbox
-	snaps  map[string]*Snapshot
-	active time.Time
-	conns  int
-	start  time.Time
+	cfg       Config
+	mu        sync.Mutex
+	boxes     map[string]*Sandbox
+	creations map[string]*creation
+	pending   int // creations not over yet
+	snaps     map[string]*Snapshot
+	active    time.Time
+	conns     int
+	start     time.Time
+	gpuOnce   sync.Once
+	gpuErr    error
 }
 
 type Snapshot struct {
@@ -158,6 +171,27 @@ func (s *Server) writeBundle(b *Sandbox) error {
 		},
 		"mounts": mounts,
 		"linux":  m{"namespaces": []m{{"type": "pid"}, {"type": "network"}, {"type": "mount"}, {"type": "ipc"}, {"type": "uts"}}},
+	}
+	linux := spec["linux"].(m)
+	linux["resources"] = s.resources(&b.req)
+	if b.gpu {
+		devs := []m{}
+		for _, d := range gpuDevices() {
+			var st syscall.Stat_t
+			if err := syscall.Stat(d, &st); err != nil {
+				continue
+			}
+			devs = append(devs, m{"path": d, "type": "c", "major": unix.Major(st.Rdev), "minor": unix.Minor(st.Rdev), "fileMode": 0o666})
+		}
+		linux["devices"] = devs
+		if b.rootfs != "/" {
+			dir, err := s.gpuLibs()
+			if err != nil {
+				return err
+			}
+			mounts = append(mounts, m{"destination": gpuDir, "type": "bind", "source": dir, "options": []string{"ro"}})
+			spec["mounts"] = mounts
+		}
 	}
 	raw, _ := json.Marshal(spec)
 	return os.WriteFile(filepath.Join(b.dir, "config.json"), raw, 0o600)
@@ -249,7 +283,39 @@ func (s *Server) SetNetwork(b *Sandbox, p gateway.Policy) error {
 	return nil
 }
 
-func (s *Server) Create(ctx context.Context, req CreateRequest) (*Sandbox, error) {
+// creation is a sandbox being made. A large image takes longer to pull than a
+// request may last, so clients poll it.
+type creation struct {
+	done chan struct{}
+	box  *Sandbox
+	err  error
+}
+
+func (s *Server) Begin(req CreateRequest) (string, *creation, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.boxes)+s.pending >= s.cfg.MaxBoxes {
+		return "", nil, bad("host is full (%d sandboxes)", s.cfg.MaxBoxes)
+	}
+	s.pending++
+	id, c := newID(6), &creation{done: make(chan struct{})}
+	s.creations[id] = c
+	go func() {
+		c.box, c.err = s.create(context.Background(), req)
+		s.mu.Lock()
+		s.pending--
+		s.mu.Unlock()
+		close(c.done)
+		time.AfterFunc(10*time.Minute, func() {
+			s.mu.Lock()
+			delete(s.creations, id)
+			s.mu.Unlock()
+		})
+	}()
+	return id, c, nil
+}
+
+func (s *Server) create(ctx context.Context, req CreateRequest) (*Sandbox, error) {
 	t0 := time.Now()
 	b := &Sandbox{ID: newID(6), Name: req.Name, Image: req.Image, State: "starting", Created: t0, Token: newID(32), procs: map[string]*Proc{}, req: req}
 	var snap *Snapshot
@@ -296,21 +362,37 @@ func (s *Server) Create(ctx context.Context, req CreateRequest) (*Sandbox, error
 	if b.req.Workdir == "" {
 		b.req.Workdir = "/"
 	}
-	s.mu.Lock()
-	if len(s.boxes) >= s.cfg.MaxBoxes {
-		s.mu.Unlock()
-		return nil, bad("host is full (%d sandboxes)", s.cfg.MaxBoxes)
+	if _, chosen := req.Env["OMP_NUM_THREADS"]; b.rootfs == "/" && req.CPUs > 0 && !chosen {
+		// Jobs set it to the CPUs of the flavor, and nproc obeys it.
+		b.env = mergeEnv(b.env, map[string]string{"OMP_NUM_THREADS": strconv.Itoa(int(math.Ceil(req.CPUs)))})
 	}
-	s.boxes[b.ID] = b
-	s.mu.Unlock()
+	hasGPU := len(gpuDevices()) > 0
+	b.gpu = hasGPU
+	if req.GPU != nil {
+		if *req.GPU && !hasGPU {
+			return nil, bad("this Job has no GPU")
+		}
+		b.gpu = *req.GPU
+	}
+	if snap != nil {
+		b.gpu = false // never in a snapshot
+	}
+	if b.gpu && b.rootfs != "/" {
+		env := map[string]string{"LD_LIBRARY_PATH": gpuDir}
+		for _, kv := range b.env {
+			if k, v, _ := strings.Cut(kv, "="); k == "LD_LIBRARY_PATH" && v != "" {
+				env[k] = v + ":" + gpuDir
+			} else if k == "PATH" {
+				env[k] = v + ":" + gpuDir
+			}
+		}
+		b.env = mergeEnv(b.env, env)
+	}
 	fail := func(err error) (*Sandbox, error) {
 		s.runsc("delete", "-force", b.ID).Run()
 		if b.net != nil {
 			b.net.Close()
 		}
-		s.mu.Lock()
-		delete(s.boxes, b.ID)
-		s.mu.Unlock()
 		os.RemoveAll(b.dir)
 		return nil, err
 	}
@@ -343,7 +425,14 @@ func (s *Server) Create(ctx context.Context, req CreateRequest) (*Sandbox, error
 		return fail(err)
 	}
 	defer log.Close()
-	cmd := s.runsc(append(append([]string{"--network=sandbox", "--network-proxy-path=" + sock}, args...), b.ID)...)
+	flags := []string{"--network=sandbox", "--network-proxy-path=" + sock, s.overlayFlag(&b.req)}
+	if b.gpu {
+		flags = append(flags, "--nvproxy")
+		if b.rootfs == "/" {
+			flags = append(flags, "--nested-show="+strings.Trim(s.cfg.Show+",/usr/lib64,/usr/lib/x86_64-linux-gnu,/usr/bin,/usr/lib/firmware", ","))
+		}
+	}
+	cmd := s.runsc(append(append(flags, args...), b.ID)...)
 	cmd.Stdout, cmd.Stderr = log, log
 	if err := cmd.Run(); err != nil {
 		out, _ := os.ReadFile(log.Name())
@@ -352,6 +441,9 @@ func (s *Server) Create(ctx context.Context, req CreateRequest) (*Sandbox, error
 	b.mu.Lock()
 	b.State, b.StartupMS = "running", float64(time.Since(t0).Microseconds())/1000
 	b.mu.Unlock()
+	s.mu.Lock()
+	s.boxes[b.ID] = b
+	s.mu.Unlock()
 	go s.watch(b)
 	return b, nil
 }
@@ -369,6 +461,9 @@ func (s *Server) watch(b *Sandbox) {
 	b.mu.Lock()
 	if b.State == "running" {
 		b.State = "dead"
+		if evs := s.oomEvents(b); b.Reason == "" && len(evs) > 0 && evs[len(evs)-1].Init {
+			b.Reason = fmt.Sprintf("out of memory: over the sandbox's limit of %d MB", b.req.MemoryMB)
+		}
 		if b.Reason == "" {
 			b.Reason = "the sandbox kernel exited"
 			if err != nil {
@@ -397,9 +492,14 @@ func (s *Server) Delete(b *Sandbox) {
 	delete(s.boxes, b.ID)
 	s.mu.Unlock()
 	os.RemoveAll(b.dir)
+	os.Remove(filepath.Join(s.cfg.StateDir, "oom", b.ID+".json"))
 }
 
 func (s *Server) Snapshot(b *Sandbox) (*Snapshot, error) {
+	if b.gpu {
+		// A checkpoint while CUDA is in use fails and ends the sandbox.
+		return nil, bad("a sandbox with a GPU cannot be snapshotted: create it with gpu=false")
+	}
 	sn := &Snapshot{ID: newID(6), From: b.ID, Created: time.Now(), Req: b.req, rootfs: b.rootfs, env: b.env}
 	sn.Req.Image = b.Image
 	dir := filepath.Join(s.cfg.StateDir, "s", sn.ID)
@@ -477,7 +577,22 @@ func (s *Server) Exec(b *Sandbox, r ExecRequest) (*Proc, error) {
 	b.procs[p.ID] = p
 	b.mu.Unlock()
 	cmd := s.runsc(append(args, argv...)...)
-	if err := p.start(cmd, stdin, r.OpenStdin && stdin == nil, func() { os.Remove(p.pidFile) }); err != nil {
+	ooms := len(s.oomEvents(b))
+	if err := p.start(cmd, stdin, r.OpenStdin && stdin == nil, func(info *ExitInfo) {
+		os.Remove(p.pidFile)
+		b.mu.Lock()
+		dead := b.Reason
+		b.mu.Unlock()
+		if dead != "" { // its kernel was ended, and took the command with it
+			*info = ExitInfo{Code: -1, Reason: "sandbox_died", Detail: dead}
+			return
+		}
+		if evs := s.oomEvents(b); len(evs) > ooms && info.Code != 0 {
+			e := evs[len(evs)-1]
+			info.Reason = "out_of_memory"
+			info.Detail = fmt.Sprintf("%s was killed using %d MB; the sandbox may use %d MB", e.Process, e.RSS>>20, b.req.MemoryMB)
+		}
+	}); err != nil {
 		p.finish(ExitInfo{Code: -1, Reason: "start_failed", Detail: err.Error()})
 	}
 	if r.Timeout > 0 {

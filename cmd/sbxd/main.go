@@ -35,13 +35,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	flags := append([]string{"--nested", "--allow-suid", "--nested-hide=" + state}, strings.Fields(env("SBX_RUNSC_FLAGS", "--ignore-cgroups --overlay2=root:memory --net-raw --tx-checksum-offload"))...)
+	flags := append([]string{"--nested", "--allow-suid", "--nested-hide=" + state, "--oom-log=" + state + "/oom/%ID%.json"}, strings.Fields(env("SBX_RUNSC_FLAGS", "--ignore-cgroups --net-raw --tx-checksum-offload"))...)
 	if show := os.Getenv("SBX_VOLUMES"); show != "" { // where the user mounted volumes in the Job
 		flags = append(flags, "--nested-show="+show)
 	}
 	s, err := server.New(server.Config{
 		Runsc: gv + "/runsc", Guest: guestPath, StateDir: state, Token: token, MaxBoxes: max,
-		Flags: flags, Images: store,
+		Flags: flags, Images: store, Show: os.Getenv("SBX_VOLUMES"),
 		Idle:      time.Duration(idle) * time.Second,
 		HostImage: env("SBX_IMAGE", "host"),
 		OnIdle:    func() { log.Print("idle timeout, exiting"); os.Exit(0) },

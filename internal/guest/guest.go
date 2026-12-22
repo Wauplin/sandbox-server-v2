@@ -27,6 +27,10 @@ func Main(args []string) {
 	var err error
 	switch args[0] {
 	case "init":
+		if _, err := os.Stat("/tmp"); err != nil {
+			os.Mkdir("/tmp", 0o777)
+			os.Chmod("/tmp", 0o777|os.ModeSticky)
+		}
 		go serve()
 		reap()
 	case "spawn":
