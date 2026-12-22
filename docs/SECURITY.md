@@ -20,8 +20,8 @@ A Job is a container on a VM, and we can create neither namespaces nor mounts in
 | Own host uid and gid per process, no groups (✔) | signals, ptrace, `/proc/<pid>` of the daemon and of other sandboxes |
 | No capability, in any set (✔) | everything that root may do in the Job |
 | `no_new_privs` (✔) | getting privileges back through a setuid program |
-| chroot into a directory that is empty and already deleted (✔) | host files. Nothing can be created in it either. No directory descriptor is left open: startup fails if there is one |
-| Landlock domain (✔) | writes to any host file, TCP, signals, ptrace and abstract sockets outside of the sandbox, even if the uid protection failed |
+| chroot into a directory that is empty and already deleted (✔) | host files. Nothing can be created in it either. gVisor checks at startup that no directory descriptor is open; one leaked by the daemon does not reach the sandbox (✔) |
+| Landlock domain (✔) | writes to any host file, TCP, signals, ptrace, `/proc/<pid>` and abstract sockets outside of the sandbox. Checked on its own too, as root with all capabilities (✔) |
 | gVisor's seccomp filter (on, ✔) | all but a short list of host system calls: no `execve`, no `open`, no new sockets |
 
 **3. The gofer** is a second process per sandbox, that serves host files to the sentry. It is the only one that can reach them.
@@ -35,6 +35,25 @@ A Job is a container on a VM, and we can create neither namespaces nor mounts in
 - **the paths of `--nested-hide`** (daemon files, runtime state), by inode and by name, in lookups and listings.
 
 This is enforced outside of the sandbox. Root inside with all capabilities, after unmounting its own `/proc` and `/sys`, still sees nothing (✔). Files the sandbox creates at a hidden path are its own.
+
+## Resource limits
+There are no cgroups to use (the Job's are read-only), so the limits are `runsc`'s own (patch 0004, `limits.sh`), read from `linux.resources` of the spec. They survive checkpoint and restore (memory and CPU ✔).
+
+| Limit | Set with | At the limit | Seen inside |
+|---|---|---|---|
+| Memory | `memory.limit` | the sentry kills the largest process, like Linux in a memory cgroup (✔). Counts processes, tmpfs, an in-memory overlay and the sentry itself | `free` (✔) |
+| CPU | `cpu.quota` / `period`, or `cpu.cpus` | the sandbox's host processes are pinned to that many cores (✔) | `nproc` (✔) |
+| Processes and threads | `pids.limit` | `fork` fails with EAGAIN. `runsc exec` still gets in (✔) | |
+| Disk | `--overlay2=root:dir=<dir>,size=<n>` (or `root:memory,size=<n>`) | ENOSPC (✔) | `df` (✔) |
+
+**Why did it die?** `--oom-log=<dir>/%ID%.json` gets one JSON line per kill: `time, pid, process, rss, init, usage, sentry, limit`. `"init":true` means that the sandbox itself ended (exit code 137).
+
+What they do not do:
+- Memory is measured every 5 to 250 ms, not at each allocation: a process went 14 to 18 MB over a 512 MB limit before it died. Keep a reserve in the Job when adding up limits.
+- CPU limits are whole cores, chosen at random. Two sandboxes can get the same core while another is idle, and there is no fair share between them.
+- Files in a tmpfs belong to no process: if they alone exceed the limit, kills go on until the first process dies and the sandbox ends (✔).
+- Zombies count as processes: the sandbox's first process must reap them.
+- No limit on disk or network bandwidth, nor on the memory of the gofer (a separate process).
 
 ## Rules for the daemon
 - `--nested-hide` must list the runsc directory, `--root`, the bundles, and any file with a secret. The paths must exist when the sandbox starts (startup fails otherwise), and must not be replaced by a new directory afterwards.

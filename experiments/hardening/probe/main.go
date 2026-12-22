@@ -1,9 +1,11 @@
+//go:build nestedprobe
+
 // Command nestedprobe plays an attacker who took over the sentry or the gofer of a --nested
 // sandbox: it takes the same confinement as they do, without their seccomp filter, and tries to
 // reach the daemon, another sandbox, the host files and the network. Copy this folder to
-// tools/nestedprobe of the patched gVisor tree and build it there.
+// tools/nestedprobe of the patched gVisor tree and build it there with -tags nestedprobe.
 //
-//	nestedprobe [-gofer] <pid of the daemon> <pid of a process of another sandbox> <host file>
+//	nestedprobe [-gofer | -landlock-only] <pid of the daemon> <pid of a process of another sandbox> <host file>
 package main
 
 import (
@@ -26,7 +28,7 @@ func main() {
 		cmd := exec.Command("/proc/self/exe", append([]string{"child"}, os.Args[1:]...)...)
 		cmd.Dir = fmt.Sprintf("/proc/self/fd/%d", root.Fd())
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-		check(specutils.StartNested(cmd, nil))
+		check(specutils.StartNested(cmd, nil, nil))
 		check(cmd.Wait())
 		return
 	}
@@ -40,7 +42,14 @@ func main() {
 	}
 	caps, err := sandboxsetup.ResolveThreadCaps(spec, nil)
 	check(err)
-	check(sandboxsetup.EnterNested(rootDir, 19999, caps))
+	if args[0] == "-landlock-only" { // Still root, no chroot: what Landlock stops on its own.
+		args = args[1:]
+	} else {
+		check(sandboxsetup.EnterNested(rootDir, 19999, caps))
+	}
+	var st unix.Stat_t
+	check(unix.Stat("/", &st))
+	fmt.Printf("uid %d, / is owned by %d, mode %o, %d links\n", os.Getuid(), st.Uid, st.Mode&0777, st.Nlink)
 
 	try := func(what string, err error) {
 		verdict := "blocked"

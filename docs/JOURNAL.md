@@ -109,3 +109,20 @@ Old tags that no node was likely to hold (`job-start-cold.sh`, one sample, the t
 - Start of a host (`bench/startup/start.py`, 4 Jobs): 14.0-14.5 s, of which 13-14 s in the platform's SCHEDULING stage. The client sees the server 0.14-0.32 s after it starts; creating a sandbox and its first command add 0.34-0.48 s.
 - Not our Job spec (`bench/startup/spec.py`, 3 rounds, six Jobs at once): plain 15.3-19.4 s, volume 17.3-20.5, expose 15.6-18.6, volume + expose 21.2-21.5. The same spec gave 5 s and 14 s at different times of the evening: measure again before quoting a number.
 - gVisor does not restore processes started by `runsc exec`. Added "services", children of init: a live HTTP server and its in-memory counter go on in two forks (`tests/test_fork.py`).
+
+## 2026-12-22 · Limits without cgroups (patch 0004, `experiments/hardening/limits.sh`, cpu-basic)
+**What runsc had:** `memory.limit` sets what `free` shows but enforces nothing without a cgroup; `size=` of `--overlay2` is a real disk limit and what `df` shows (default: 8 EB); pids are only limited by a cgroup controller inside the sandbox; the CPU count comes from the Job's own cgroup, never below 2.
+**What patch 0004 adds** (with `--nested`, from `linux.resources`): an OOM killer in the sentry with `--oom-log`, `pids.limit` in clone(2), CPU affinity from `cpu.quota`.
+**Results**, with patches 0001 to 0004 applied to a clean tree:
+- 512 MB limit: 300 MB pass; a process that wants 2 GB is killed after 0.34 s with `exec`, at 523 to 527 MB, exit code 137, one line in the log; the sandbox lives. If the hog is the first process, the sandbox ends and the line says `init: true`. Same after restore.
+- `pids.limit` 100: a fork bomb stops at 95 or 96 children, `runsc exec` during it takes 15 ms.
+- 1 CPU: four busy loops used 5057 ms of CPU in 5066 ms; `nproc` says 1.
+- Disk: `size=300m` gives ENOSPC at exactly 300 MB and `df` shows 300M. `root:dir=` keeps the data out of RAM; the file is unlinked, so nothing to clean up.
+- Cost: 0.1 to 0.14% of a core per idle sandbox (10 sandboxes: 48 to 69 ms of CPU in 5 s, 2 to 4 ms without limits). Start 31 to 48 ms, exec 8 to 15 ms.
+
+**Did not work, or dropped**
+- First version of the test: `sleep` as first process never reaps, the zombies of the fork bomb kept the sandbox at its limit and `sh` could not fork any more. Same on Linux; our in-sandbox helper must reap.
+- A tmpfs that exceeds the limit alone ends the sandbox: `head` is killed, then a second later the first process. Same on Linux.
+- Fractions of a core: affinity cannot do them. 0.5 CPU becomes 1.
+
+**Part 1, checked again** (`attack.sh`): Landlock alone, as root with all capabilities and no chroot, blocks signals, ptrace, `/proc/<pid>/{mem,environ,root,fd}`, writes, TCP and abstract sockets; not reads of host files, setuid, chroot or UDP. A directory descriptor left open by the daemon does not reach the sandbox (it starts normally).

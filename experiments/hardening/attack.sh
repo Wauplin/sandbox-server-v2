@@ -10,7 +10,9 @@ CAPS="$CAPS,\"CAP_SYS_ADMIN\",\"CAP_SYS_PTRACE\",\"CAP_NET_ADMIN\",\"CAP_DAC_REA
 start a1; S=$(pgrep -f '^runsc-sandbox'); G=$(pgrep -f '^runsc-gofer'); echo "daemon $D sandbox $S gofer $G"
 echo "## as the sentry"; /tmp/nestedprobe $D $S /run/r/token
 echo "## as the gofer"; /tmp/nestedprobe -gofer $D $S /run/r/token
+echo "## Landlock alone (still root, all capabilities, no chroot)"; /tmp/nestedprobe -landlock-only $D $S /run/r/token
 cat /run/r/token
+echo "## a directory descriptor leaked by the daemon"; mkdir -p /b/fd; spec > /b/fd/config.json; $R run -detach -bundle /b/fd fd 100</etc </dev/null >/tmp/fd.out 2>&1; echo rc=$?; tail -2 /tmp/fd.out | cut -c1-300; P=$($R state fd 2>/dev/null | grep '"pid"' | tr -dc 0-9); [ -n "$P" ] && ls -l /proc/$P/fd | grep -E ' (/etc|/)$'
 echo "## root inside, every capability"
 x a1 'umount /proc && echo umounted proc; ls -A /proc | head -3; echo "proc: $(ls -A /proc | wc -l)"; umount /sys && ls -A /sys | wc -l; umount /dev/pts; umount /dev && ls -A /dev | wc -l
 for p in /opt/gv/runsc /run/r/token /b /dev2/hard /etc/hostname /proc/1/environ /proc/self/root/run/r/token; do cat $p 2>&1; ls $p 2>&1; done
