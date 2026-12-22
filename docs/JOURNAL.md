@@ -223,3 +223,6 @@ Hardened build (patches 0001-0003, `--nested`), file-backed overlay, 5 repetitio
 - GPU queue: one t4-small took 103 s to be scheduled, an a10g-small 6 s at the same moment. `test_gpu.py` fails on its 90 s start limit then; it is not a defect.
 - `git-multibranch` oracle exits 127 because the task's own script calls `tmux`, absent from its image. It passes.
 - `schemelike-metacircular-eval` fails on time, although it prints a mismatch: the test drops the "TIMEOUT" of its third run and compares an empty text. Cause: CPython maps and unmaps a 16 KB stack chunk each time a deep recursion crosses its edge. mmap + munmap: 4.8 µs native, 48-59 µs here. The program: 28 s native, more than 130 s here.
+
+## 2026-12-23 · terminal-bench 2 through Harbor, first full run (build `lead`, before patch 0005 and pollable creation)
+75 of 89 pass, 41 minutes, 32 at once, 4 per cpu-upgrade Job. Fixed since: `mteb-leaderboard` (create request timed out), `path-tracing-reverse` (hard link out of `/tmp`). Lost on time: `compile-compcert` (agent limit 2400 s; the solution takes 1660 s on a plain Job), `query-optimize` (verifier limit 900 s), `schemelike-metacircular-eval`, `portfolio-optimization` (compares two speeds; it passed in the second run, so it is at the edge). The other 8 also fail on a plain Job.
