@@ -16,6 +16,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Wauplin/sandbox-server-v2/internal/gateway"
+	"github.com/Wauplin/sandbox-server-v2/internal/images"
 )
 
 type Config struct {
@@ -28,6 +31,7 @@ type Config struct {
 	Idle      time.Duration
 	OnIdle    func()
 	HostImage string // name of the image the Job runs
+	Images    *images.Store
 }
 
 type CreateRequest struct {
@@ -35,7 +39,7 @@ type CreateRequest struct {
 	Env      map[string]string `json:"env,omitempty"`
 	Workdir  string            `json:"workdir,omitempty"`
 	User     string            `json:"user,omitempty"`
-	Network  json.RawMessage   `json:"network,omitempty"`
+	Network  *gateway.Policy   `json:"network,omitempty"` // default: all
 	Snapshot string            `json:"snapshot,omitempty"`
 	Name     string            `json:"name,omitempty"`
 	MemoryMB int               `json:"memory_mb,omitempty"`
@@ -63,6 +67,7 @@ type Sandbox struct {
 	Reason    string    `json:"reason,omitempty"`
 	Created   time.Time `json:"created"`
 	StartupMS float64   `json:"startup_ms"`
+	PullMS    float64   `json:"pull_ms"`
 	Token     string    `json:"token,omitempty"`
 	req       CreateRequest
 	rootfs    string
@@ -70,6 +75,7 @@ type Sandbox struct {
 	mu        sync.Mutex
 	procs     map[string]*Proc
 	dir       string
+	net       *gateway.Gateway
 }
 
 type Server struct {
@@ -106,9 +112,7 @@ func newID(n int) string {
 
 func (s *Server) runsc(args ...string) *exec.Cmd {
 	base := append([]string{"--root=" + s.cfg.StateDir + "/r"}, s.cfg.Flags...)
-	cmd := exec.Command(s.cfg.Runsc, append(base, args...)...)
-	cmd.Env = append(os.Environ(), "RUNSC_NO_NS=1")
-	return cmd
+	return exec.Command(s.cfg.Runsc, append(base, args...)...)
 }
 
 var allCaps = strings.Fields("CAP_CHOWN CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER CAP_FSETID CAP_KILL CAP_SETGID CAP_SETUID CAP_SETPCAP CAP_NET_BIND_SERVICE CAP_NET_ADMIN CAP_NET_RAW CAP_IPC_LOCK CAP_IPC_OWNER CAP_SYS_CHROOT CAP_SYS_PTRACE CAP_SYS_ADMIN CAP_SYS_NICE CAP_SYS_RESOURCE CAP_SYS_TTY_CONFIG CAP_MKNOD CAP_AUDIT_WRITE CAP_SETFCAP")
@@ -119,6 +123,26 @@ func (s *Server) writeBundle(b *Sandbox) error {
 		hostname = b.Name
 	}
 	type m = map[string]any
+	// The platform mounts its own versions of these in the Job, which the
+	// sandbox does not see.
+	files := map[string]string{
+		"resolv.conf": gateway.ResolvConf,
+		"hosts":       "127.0.0.1 localhost\n::1 localhost ip6-localhost ip6-loopback\n192.0.2.2 " + hostname + "\n",
+		"hostname":    hostname + "\n",
+	}
+	mounts := []m{
+		{"destination": "/proc", "type": "proc"},
+		{"destination": "/sys", "type": "sysfs"},
+		{"destination": "/dev", "type": "tmpfs"},
+		{"destination": "/dev/shm", "type": "tmpfs"},
+	}
+	for name, content := range files {
+		src := filepath.Join(b.dir, name)
+		if err := os.WriteFile(src, []byte(content), 0o644); err != nil {
+			return err
+		}
+		mounts = append(mounts, m{"destination": "/etc/" + name, "type": "bind", "source": src, "options": []string{"rw"}})
+	}
 	spec := m{
 		"ociVersion": "1.0.0", "hostname": hostname,
 		"root": m{"path": b.rootfs},
@@ -129,13 +153,8 @@ func (s *Server) writeBundle(b *Sandbox) error {
 			// Root is only root of the sandbox's own kernel, so it may have it all.
 			"capabilities": m{"bounding": allCaps, "effective": allCaps, "permitted": allCaps, "inheritable": allCaps},
 		},
-		"mounts": []m{
-			{"destination": "/proc", "type": "proc"},
-			{"destination": "/sys", "type": "sysfs"},
-			{"destination": "/dev", "type": "tmpfs"},
-			{"destination": "/dev/shm", "type": "tmpfs"},
-		},
-		"linux": m{"namespaces": []m{{"type": "pid"}, {"type": "network"}, {"type": "mount"}, {"type": "ipc"}, {"type": "uts"}}},
+		"mounts": mounts,
+		"linux":  m{"namespaces": []m{{"type": "pid"}, {"type": "network"}, {"type": "mount"}, {"type": "ipc"}, {"type": "uts"}}},
 	}
 	raw, _ := json.Marshal(spec)
 	return os.WriteFile(filepath.Join(b.dir, "config.json"), raw, 0o600)
@@ -179,6 +198,54 @@ func hostEnv() []string {
 	return out
 }
 
+const defaultPath = "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+// installGuest adds the helper to an image. os.Root: the image is untrusted and
+// may hold a symlink there.
+func (s *Server) installGuest(rootfs string) error {
+	root, err := os.OpenRoot(rootfs)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	name := strings.TrimPrefix(s.cfg.Guest, "/")
+	if _, err := root.Lstat(name); err == nil {
+		return nil
+	}
+	src, err := os.Open(s.cfg.Guest)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	if err := root.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+		return err
+	}
+	tmp := name + "." + newID(4)
+	dst, err := root.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o755)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(dst, src)
+	if cerr := dst.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	return root.Rename(tmp, name)
+}
+
+// SetNetwork changes the policy of a running sandbox, open connections included.
+func (s *Server) SetNetwork(b *Sandbox, p gateway.Policy) error {
+	if err := b.net.SetPolicy(p); err != nil {
+		return bad("network: %v", err)
+	}
+	b.mu.Lock()
+	b.req.Network = &p
+	b.mu.Unlock()
+	return nil
+}
+
 func (s *Server) Create(ctx context.Context, req CreateRequest) (*Sandbox, error) {
 	t0 := time.Now()
 	b := &Sandbox{ID: newID(6), Name: req.Name, Image: req.Image, State: "starting", Created: t0, Token: newID(32), procs: map[string]*Proc{}, req: req}
@@ -204,8 +271,25 @@ func (s *Server) Create(ctx context.Context, req CreateRequest) (*Sandbox, error
 			b.req.Workdir, _ = os.Getwd()
 		}
 	default:
-		return nil, bad("image %q: this host only runs its own image", req.Image)
+		if s.cfg.Images == nil {
+			return nil, bad("image %q: this host only runs its own image", req.Image)
+		}
+		img, err := s.cfg.Images.Pull(ctx, req.Image)
+		if err != nil {
+			return nil, bad("pulling %s: %v", req.Image, err)
+		}
+		if err := s.installGuest(img.Rootfs); err != nil {
+			return nil, err
+		}
+		b.rootfs, b.env = img.Rootfs, mergeEnv(append([]string{defaultPath}, img.Env...), req.Env)
+		if b.req.Workdir == "" {
+			b.req.Workdir = img.WorkingDir
+		}
+		if b.req.User == "" {
+			b.req.User = img.User
+		}
 	}
+	b.PullMS = float64(time.Since(t0).Microseconds()) / 1000
 	if b.req.Workdir == "" {
 		b.req.Workdir = "/"
 	}
@@ -218,6 +302,9 @@ func (s *Server) Create(ctx context.Context, req CreateRequest) (*Sandbox, error
 	s.mu.Unlock()
 	fail := func(err error) (*Sandbox, error) {
 		s.runsc("delete", "-force", b.ID).Run()
+		if b.net != nil {
+			b.net.Close()
+		}
 		s.mu.Lock()
 		delete(s.boxes, b.ID)
 		s.mu.Unlock()
@@ -231,6 +318,18 @@ func (s *Server) Create(ctx context.Context, req CreateRequest) (*Sandbox, error
 	if err := s.writeBundle(b); err != nil {
 		return fail(err)
 	}
+	policy := gateway.Policy{Mode: "all"}
+	if req.Network != nil {
+		policy = *req.Network
+	} else if snap != nil && snap.Req.Network != nil {
+		policy = *snap.Req.Network // a fork is never less confined than its source by accident
+	}
+	b.req.Network = &policy
+	sock := filepath.Join(b.dir, "net.sock")
+	var err error
+	if b.net, err = gateway.New(policy, sock); err != nil {
+		return fail(bad("network: %v", err))
+	}
 	args := []string{"run", "-detach", "-bundle", b.dir}
 	if snap != nil {
 		args = []string{"restore", "-detach", "-bundle", b.dir, "-image-path", filepath.Join(s.cfg.StateDir, "s", snap.ID)}
@@ -241,7 +340,7 @@ func (s *Server) Create(ctx context.Context, req CreateRequest) (*Sandbox, error
 		return fail(err)
 	}
 	defer log.Close()
-	cmd := s.runsc(append(args, b.ID)...)
+	cmd := s.runsc(append(append([]string{"--network=sandbox", "--network-proxy-path=" + sock}, args...), b.ID)...)
 	cmd.Stdout, cmd.Stderr = log, log
 	if err := cmd.Run(); err != nil {
 		out, _ := os.ReadFile(log.Name())
@@ -290,6 +389,7 @@ func (s *Server) Delete(b *Sandbox) {
 	b.State, b.Reason = "deleted", "deleted"
 	b.mu.Unlock()
 	s.runsc("delete", "-force", b.ID).Run()
+	b.net.Close()
 	s.mu.Lock()
 	delete(s.boxes, b.ID)
 	s.mu.Unlock()

@@ -1,16 +1,21 @@
 package server
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
+	"net/http/httputil"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Wauplin/sandbox-server-v2/internal/gateway"
 )
 
 const Version = "2.0.0-dev"
@@ -161,6 +166,44 @@ func (s *Server) Handler() http.Handler {
 		reply(w, 201, sn)
 		return nil
 	}))
+	mux.HandleFunc("PUT /v2/sandboxes/{id}/network", host(func(w http.ResponseWriter, r *http.Request) error {
+		// Host token only: whoever holds the sandbox's own token may be the agent.
+		s.mu.Lock()
+		b := s.boxes[r.PathValue("id")]
+		s.mu.Unlock()
+		if b == nil {
+			return errNotFound
+		}
+		var p gateway.Policy
+		if err := decode(r, &p); err != nil {
+			return err
+		}
+		if err := s.SetNetwork(b, p); err != nil {
+			return err
+		}
+		w.WriteHeader(204)
+		return nil
+	}))
+	mux.HandleFunc("/v2/sandboxes/{id}/ports/{port}/{path...}", box(func(w http.ResponseWriter, r *http.Request, b *Sandbox) error {
+		port, err := strconv.Atoi(r.PathValue("port"))
+		if err != nil || port < 1 || port > 65535 {
+			return bad("invalid port")
+		}
+		(&httputil.ReverseProxy{
+			Rewrite: func(p *httputil.ProxyRequest) {
+				p.Out.URL.Scheme, p.Out.URL.Host = "http", "localhost:"+strconv.Itoa(port)
+				p.Out.URL.Path, p.Out.URL.RawPath = "/"+r.PathValue("path"), ""
+				p.Out.Host = p.Out.URL.Host
+				p.Out.Header.Del("X-Sandbox-Token") // never shown to the sandbox
+				p.Out.Header.Del("Authorization")
+			},
+			Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				return b.net.Dial(ctx, port)
+			}},
+			FlushInterval: -1,
+		}).ServeHTTP(w, r)
+		return nil
+	}))
 	mux.HandleFunc("POST /v2/sandboxes/{id}/exec", box(func(w http.ResponseWriter, r *http.Request, b *Sandbox) error {
 		var req ExecRequest
 		if err := decode(r, &req); err != nil {
@@ -305,7 +348,7 @@ func def(a, b string) string {
 func (b *Sandbox) view(withToken bool) map[string]any {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	v := map[string]any{"id": b.ID, "name": b.Name, "image": b.Image, "state": b.State, "reason": b.Reason, "created": b.Created, "startup_ms": b.StartupMS}
+	v := map[string]any{"id": b.ID, "name": b.Name, "image": b.Image, "state": b.State, "reason": b.Reason, "created": b.Created, "startup_ms": b.StartupMS, "pull_ms": b.PullMS, "network": b.req.Network}
 	if withToken {
 		v["token"] = b.Token
 	}

@@ -105,6 +105,7 @@ class Host:
                 "SBX_IMAGE": image,
                 "SBX_CAPACITY": str(capacity),
                 "SBX_IDLE_TIMEOUT": str(idle_timeout or 0),
+                "SBX_VOLUMES": ",".join(v["mountPath"] for v in volumes or []),
                 **(server_env or {}),
             },
             "secrets": {**(secrets or {}), "SBX_TOKEN": token},
@@ -325,6 +326,14 @@ class Sandbox:
 
     def set_network(self, policy: Any) -> None:
         self._http.call("PUT", f"{self._path}/network", body=policy, retry=True)
+
+    def port_url(self, port: int, path: str = "/") -> str:
+        """URL of an HTTP server in the sandbox. Requests need `port_headers`."""
+        return f"{self.host.url}{self._path}/ports/{port}{path}"
+
+    @property
+    def port_headers(self) -> dict[str, str]:
+        return {**self._http._headers, "X-Sandbox-Token": self.info.get("token") or self.host.token}
 
     def refresh(self) -> dict[str, Any]:
         self.info = {**self.info, **self._http.call("GET", self._path)}

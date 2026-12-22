@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Wauplin/sandbox-server-v2/internal/images"
 	"github.com/Wauplin/sandbox-server-v2/internal/server"
 )
 
@@ -30,9 +31,17 @@ func main() {
 	guestPath := env("SBX_GUEST", "/.sbx-guest/guest")
 	idle, _ := strconv.Atoi(env("SBX_IDLE_TIMEOUT", "0"))
 	max, _ := strconv.Atoi(env("SBX_CAPACITY", "64"))
+	store, err := images.Open(filepath.Join(state, "i"), images.Options{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	flags := append([]string{"--nested", "--allow-suid", "--nested-hide=" + state}, strings.Fields(env("SBX_RUNSC_FLAGS", "--ignore-cgroups --overlay2=root:memory --net-raw --tx-checksum-offload"))...)
+	if show := os.Getenv("SBX_VOLUMES"); show != "" { // where the user mounted volumes in the Job
+		flags = append(flags, "--nested-show="+show)
+	}
 	s, err := server.New(server.Config{
 		Runsc: gv + "/runsc", Guest: guestPath, StateDir: state, Token: token, MaxBoxes: max,
-		Flags:     strings.Fields(env("SBX_RUNSC_FLAGS", "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:memory")),
+		Flags: flags, Images: store,
 		Idle:      time.Duration(idle) * time.Second,
 		HostImage: env("SBX_IMAGE", "host"),
 		OnIdle:    func() { log.Print("idle timeout, exiting"); os.Exit(0) },

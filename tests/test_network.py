@@ -1,0 +1,26 @@
+from common import *
+
+with Host.launch("python:3.12", **OPTS) as h:
+    print(h.job_id, h.timings)
+    probe = lambda s, u, **k: s.run(["curl", "-sS", "-m", "8", "-o", "/dev/null", "-w", "%{http_code}", u], check=False, **k)
+    s = h.create()
+    check("all: https", probe(s, "https://huggingface.co").stdout == "200")
+    r = s.run("pip install -q six 2>&1 && python -c 'import six'", check=False, timeout=60)
+    check("all: pip", r.ok, r.stdout[-300:])
+    check("no metadata service", probe(s, "http://169.254.169.254/").exit_code != 0)
+    check("no access to the server", probe(s, "http://127.0.0.1:49983/health").exit_code != 0)
+    ip = s.run("python -c \"import socket;print(socket.gethostbyname('pypi.org'))\"").stdout.strip()
+    s.set_network({"mode": "none"})
+    check("live switch: name", probe(s, "https://huggingface.co").exit_code != 0)
+    check("live switch: raw ip", probe(s, f"https://{ip}").exit_code != 0)
+    s.start("python -m http.server 9000"); time.sleep(1.5)
+    check("none: loopback works", probe(s, "http://127.0.0.1:9000").stdout == "200")
+    f = s.fork(1)[0]
+    check("fork keeps the policy", probe(f, "https://huggingface.co").exit_code != 0)
+    a = h.create(network={"mode": "allow", "allow": ["huggingface.co"]})
+    a.run("useradd -m bob")
+    check("allow: listed", probe(a, "https://huggingface.co").stdout == "200")
+    check("allow: listed, other user", probe(a, "https://huggingface.co", user="bob").stdout == "200")
+    check("allow: not listed", probe(a, "https://pypi.org").exit_code != 0)
+    check("allow: raw ip", probe(a, f"https://{ip}").exit_code != 0)
+end()
