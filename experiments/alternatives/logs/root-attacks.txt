@@ -1,0 +1,26 @@
+| attack | uid0 open | uid0 landlock | uid0 landlock+seccomp | uid990 open | uid990 landlock | uid990 landlock+seccomp |
+| read token from /proc/PID/environ | BREAKS 'SBX_TOKEN=T0K3N\x00' | held PermissionError 13 | held PermissionError 13 | held PermissionError 13 | held PermissionError 13 | held PermissionError 13 |
+| read token file | BREAKS 'T0K3N' | held PermissionError 13 | held PermissionError 13 | BREAKS 'T0K3N' | held PermissionError 13 | held PermissionError 13 |
+| ptrace attach | BREAKS '' | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 |
+| process_vm_readv | held OSError 22 | held PermissionError 13 | held PermissionError 13 | held PermissionError 13 | held PermissionError 13 | held PermissionError 13 |
+| steal fd (pidfd_getfd) | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 |
+| write server binary | BREAKS '' | held PermissionError 13 | held PermissionError 13 | BREAKS '' | held PermissionError 13 | held PermissionError 13 |
+| chmod server binary | BREAKS '' | BREAKS '' | BREAKS '' | BREAKS '' | BREAKS '' | BREAKS '' |
+| chown server dir | BREAKS '' | BREAKS '' | BREAKS '' | BREAKS '' | BREAKS '' | BREAKS '' |
+| sniff loopback (AF_PACKET) | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 |
+| sniff loopback (raw IP socket) | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 |
+| connect abstract unix socket | BREAKS '' | held PermissionError 1 | held PermissionError 1 | BREAKS '' | held PermissionError 1 | held PermissionError 1 |
+| oom_score_adj=1000 | BREAKS '' | held PermissionError 13 | held PermissionError 13 | BREAKS '' | held PermissionError 13 | held PermissionError 13 |
+| sched idle | BREAKS '' | BREAKS '' | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 |
+| renice 19 | BREAKS '' | BREAKS '' | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 |
+| affinity | BREAKS '' | BREAKS '' | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 |
+| host disk via mknod | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 |
+| raise /proc/sys | held OSError 30 | held OSError 30 | held OSError 30 | held OSError 30 | held OSError 30 | held OSError 30 |
+| write cgroup | held OSError 30 | held OSError 30 | held OSError 30 | held OSError 30 | held OSError 30 | held OSError 30 |
+| outside network | BREAKS '' | BREAKS '' | BREAKS '' | BREAKS '' | BREAKS '' | BREAKS '' |
+| call the server | BREAKS "b'pong'" | BREAKS "b'pong'" | BREAKS "b'pong'" | BREAKS "b'pong'" | BREAKS "b'pong'" | BREAKS "b'pong'" |
+| SIGSTOP | BREAKS '(None, None)' | held PermissionError 1 | held PermissionError 1 | BREAKS '(None, None)' | held PermissionError 1 | held PermissionError 1 |
+| prlimit NOFILE=0 | BREAKS '(65536, 1048576)' | BREAKS '(65536, 1048576)' | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 | held PermissionError 1 |
+| SIGTERM Job's pid 1 | BREAKS '' | held PermissionError 1 | held PermissionError 1 | BREAKS '' | held PermissionError 1 | held PermissionError 1 |
+| SIGKILL | BREAKS '' | held PermissionError 1 | held PermissionError 1 | BREAKS '' | held PermissionError 1 | held PermissionError 1 |
+Job 6b2afa711ba84414f28b6099 completed

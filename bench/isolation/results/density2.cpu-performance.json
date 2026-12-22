@@ -1,0 +1,719 @@
+{
+ "runs": [
+  {
+   "label": "native",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [0.53174],
+    "git_clone": [0.18851],
+    "pip_install": [1.68156],
+    "c_compile_lua_j2": [1.79866]
+   },
+   "errors": {}
+  },
+  {
+   "label": "native#2",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [0.55113],
+    "git_clone": [0.18553],
+    "pip_install": [1.66358],
+    "c_compile_lua_j2": [1.80202]
+   },
+   "errors": {}
+  },
+  {
+   "label": "native#3",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [0.55086],
+    "git_clone": [0.1834],
+    "pip_install": [1.66942],
+    "c_compile_lua_j2": [1.79583]
+   },
+   "errors": {}
+  },
+  {
+   "label": "native#4",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [0.53312],
+    "git_clone": [0.20155],
+    "pip_install": [1.67522],
+    "c_compile_lua_j2": [1.79873]
+   },
+   "errors": {}
+  },
+  {
+   "label": "native#5",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [0.53104],
+    "git_clone": [0.19152],
+    "pip_install": [1.6887],
+    "c_compile_lua_j2": [1.83516]
+   },
+   "errors": {}
+  },
+  {
+   "label": "native#6",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [0.53378],
+    "git_clone": [0.19405],
+    "pip_install": [1.6871],
+    "c_compile_lua_j2": [1.83143]
+   },
+   "errors": {}
+  },
+  {
+   "label": "native#7",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [0.53269],
+    "git_clone": [0.19467],
+    "pip_install": [1.67008],
+    "c_compile_lua_j2": [1.87366]
+   },
+   "errors": {}
+  },
+  {
+   "label": "native#8",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [0.53715],
+    "git_clone": [0.19412],
+    "pip_install": [1.66699],
+    "c_compile_lua_j2": [1.93738]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.08835],
+    "git_clone": [0.49448],
+    "pip_install": [3.14792],
+    "c_compile_lua_j2": [3.33555]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file#2",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.07831],
+    "git_clone": [0.46306],
+    "pip_install": [3.23019],
+    "c_compile_lua_j2": [3.3101]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file#3",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.10461],
+    "git_clone": [0.48636],
+    "pip_install": [3.18575],
+    "c_compile_lua_j2": [3.29969]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file#4",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.07332],
+    "git_clone": [0.5324],
+    "pip_install": [3.18929],
+    "c_compile_lua_j2": [3.30769]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file#5",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.11482],
+    "git_clone": [0.46896],
+    "pip_install": [3.23363],
+    "c_compile_lua_j2": [3.35446]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file#6",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.08285],
+    "git_clone": [0.51791],
+    "pip_install": [3.25523],
+    "c_compile_lua_j2": [3.31673]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file#7",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.08063],
+    "git_clone": [0.52362],
+    "pip_install": [3.2654],
+    "c_compile_lua_j2": [3.32354]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file#8",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.09262],
+    "git_clone": [0.49199],
+    "pip_install": [3.31415],
+    "c_compile_lua_j2": [3.31791]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-mem",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.04736],
+    "git_clone": [0.44128],
+    "pip_install": [3.21321],
+    "c_compile_lua_j2": [3.26223]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-mem#2",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.09964],
+    "git_clone": [0.46236],
+    "pip_install": [3.22482],
+    "c_compile_lua_j2": [3.21666]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-mem#3",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.14271],
+    "git_clone": [0.44853],
+    "pip_install": [3.16821],
+    "c_compile_lua_j2": [3.23351]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-mem#4",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.12061],
+    "git_clone": [0.45896],
+    "pip_install": [3.17601],
+    "c_compile_lua_j2": [3.24349]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-mem#5",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.10226],
+    "git_clone": [0.45008],
+    "pip_install": [3.21018],
+    "c_compile_lua_j2": [3.23912]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-mem#6",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.0878],
+    "git_clone": [0.48542],
+    "pip_install": [3.21714],
+    "c_compile_lua_j2": [3.24583]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-mem#7",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.07654],
+    "git_clone": [0.48066],
+    "pip_install": [3.22248],
+    "c_compile_lua_j2": [3.25752]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-mem#8",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.07529],
+    "git_clone": [0.48552],
+    "pip_install": [3.27218],
+    "c_compile_lua_j2": [3.27542]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-nofast",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.60328],
+    "git_clone": [0.67107],
+    "pip_install": [6.56495],
+    "c_compile_lua_j2": [4.56961]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-nofast#2",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.59803],
+    "git_clone": [0.64745],
+    "pip_install": [6.70234],
+    "c_compile_lua_j2": [4.48021]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-nofast#3",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.54467],
+    "git_clone": [0.6556],
+    "pip_install": [6.74653],
+    "c_compile_lua_j2": [4.52367]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-nofast#4",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.55482],
+    "git_clone": [0.64633],
+    "pip_install": [6.85576],
+    "c_compile_lua_j2": [4.46937]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-nofast#5",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.57892],
+    "git_clone": [0.62068],
+    "pip_install": [6.82834],
+    "c_compile_lua_j2": [4.49047]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-nofast#6",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.53148],
+    "git_clone": [0.65093],
+    "pip_install": [6.90259],
+    "c_compile_lua_j2": [4.52772]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-nofast#7",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.55505],
+    "git_clone": [0.64791],
+    "pip_install": [6.92105],
+    "c_compile_lua_j2": [4.52233]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-nofast#8",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.55505],
+    "git_clone": [0.65842],
+    "pip_install": [6.94035],
+    "c_compile_lua_j2": [4.4947]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file#9",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.05782],
+    "git_clone": [0.45692],
+    "pip_install": [3.20039],
+    "c_compile_lua_j2": [3.28559]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file#10",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.09406],
+    "git_clone": [0.49022],
+    "pip_install": [3.16226],
+    "c_compile_lua_j2": [3.29848]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file#11",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.12246],
+    "git_clone": [0.49343],
+    "pip_install": [3.1868],
+    "c_compile_lua_j2": [3.29666]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file#12",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.1008],
+    "git_clone": [0.47837],
+    "pip_install": [3.217],
+    "c_compile_lua_j2": [3.33434]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file#13",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.08247],
+    "git_clone": [0.51695],
+    "pip_install": [3.24088],
+    "c_compile_lua_j2": [3.30477]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file#14",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.09844],
+    "git_clone": [0.48748],
+    "pip_install": [3.28639],
+    "c_compile_lua_j2": [3.27156]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file#15",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.14342],
+    "git_clone": [0.51292],
+    "pip_install": [3.2307],
+    "c_compile_lua_j2": [3.29249]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file#16",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.09208],
+    "git_clone": [0.48393],
+    "pip_install": [3.31224],
+    "c_compile_lua_j2": [3.31734]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-mem#9",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.0415],
+    "git_clone": [0.446],
+    "pip_install": [3.11347],
+    "c_compile_lua_j2": [3.24408]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-mem#10",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.03991],
+    "git_clone": [0.44087],
+    "pip_install": [3.21643],
+    "c_compile_lua_j2": [3.23285]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-mem#11",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.14899],
+    "git_clone": [0.49193],
+    "pip_install": [3.14037],
+    "c_compile_lua_j2": [3.24697]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-mem#12",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.08048],
+    "git_clone": [0.50726],
+    "pip_install": [3.2286],
+    "c_compile_lua_j2": [3.26869]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-mem#13",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.10505],
+    "git_clone": [0.50897],
+    "pip_install": [3.26036],
+    "c_compile_lua_j2": [3.24799]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-mem#14",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.15637],
+    "git_clone": [0.49857],
+    "pip_install": [3.23766],
+    "c_compile_lua_j2": [3.25115]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-mem#15",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.14027],
+    "git_clone": [0.51537],
+    "pip_install": [3.2375],
+    "c_compile_lua_j2": [3.28406]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-mem#16",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.13017],
+    "git_clone": [0.51934],
+    "pip_install": [3.29493],
+    "c_compile_lua_j2": [3.21783]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-nofast#9",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.50665],
+    "git_clone": [0.64428],
+    "pip_install": [6.72137],
+    "c_compile_lua_j2": [4.5099]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-nofast#10",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.49076],
+    "git_clone": [0.61978],
+    "pip_install": [6.75023],
+    "c_compile_lua_j2": [4.54557]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-nofast#11",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.52811],
+    "git_clone": [0.65853],
+    "pip_install": [6.76142],
+    "c_compile_lua_j2": [4.55422]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-nofast#12",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.54952],
+    "git_clone": [0.65335],
+    "pip_install": [6.78114],
+    "c_compile_lua_j2": [4.54896]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-nofast#13",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.52917],
+    "git_clone": [0.67152],
+    "pip_install": [6.86591],
+    "c_compile_lua_j2": [4.54999]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-nofast#14",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.51547],
+    "git_clone": [0.63612],
+    "pip_install": [6.86107],
+    "c_compile_lua_j2": [4.57479]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-nofast#15",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.59335],
+    "git_clone": [0.67174],
+    "pip_install": [6.79379],
+    "c_compile_lua_j2": [4.5386]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-nofast#16",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [1.53853],
+    "git_clone": [0.64689],
+    "pip_install": [7.10206],
+    "c_compile_lua_j2": [4.57261]
+   },
+   "errors": {}
+  },
+  {
+   "label": "native#9",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [0.53712],
+    "git_clone": [0.18957],
+    "pip_install": [1.64832],
+    "c_compile_lua_j2": [1.74087]
+   },
+   "errors": {}
+  },
+  {
+   "label": "native#10",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [0.53011],
+    "git_clone": [0.18585],
+    "pip_install": [1.65811],
+    "c_compile_lua_j2": [1.75357]
+   },
+   "errors": {}
+  },
+  {
+   "label": "native#11",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [0.53573],
+    "git_clone": [0.20773],
+    "pip_install": [1.63572],
+    "c_compile_lua_j2": [1.76758]
+   },
+   "errors": {}
+  },
+  {
+   "label": "native#12",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [0.53691],
+    "git_clone": [0.17203],
+    "pip_install": [1.6778],
+    "c_compile_lua_j2": [1.76153]
+   },
+   "errors": {}
+  },
+  {
+   "label": "native#13",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [0.53331],
+    "git_clone": [0.18205],
+    "pip_install": [1.65996],
+    "c_compile_lua_j2": [1.77193]
+   },
+   "errors": {}
+  },
+  {
+   "label": "native#14",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [0.53715],
+    "git_clone": [0.18234],
+    "pip_install": [1.66442],
+    "c_compile_lua_j2": [1.82245]
+   },
+   "errors": {}
+  },
+  {
+   "label": "native#15",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [0.53594],
+    "git_clone": [0.18221],
+    "pip_install": [1.65803],
+    "c_compile_lua_j2": [1.84224]
+   },
+   "errors": {}
+  },
+  {
+   "label": "native#16",
+   "ncpu": 32,
+   "samples": {
+    "python_startup_x10": [0.53586],
+    "git_clone": [0.20746],
+    "pip_install": [1.64651],
+    "c_compile_lua_j2": [1.83148]
+   },
+   "errors": {}
+  }
+ ],
+ "walls": [
+  "8@native 4570ms before: usage_usec=3603426 nr_throttled=0 throttled_usec=0  after: usage_usec=52763305 nr_throttled=0 throttled_usec=0",
+  "8@gv-systrap-file 8986ms before: usage_usec=52767255 nr_throttled=0 throttled_usec=0  after: usage_usec=184984340 nr_throttled=0 throttled_usec=0",
+  "8@gv-systrap-mem 8453ms before: usage_usec=184990134 nr_throttled=0 throttled_usec=0  after: usage_usec=315570342 nr_throttled=0 throttled_usec=0",
+  "8@gv-systrap-file-nofast 14641ms before: usage_usec=315575008 nr_throttled=0 throttled_usec=0  after: usage_usec=464909583 nr_throttled=0 throttled_usec=0",
+  "8@gv-systrap-file 8564ms before: usage_usec=464915094 nr_throttled=0 throttled_usec=0  after: usage_usec=596012061 nr_throttled=0 throttled_usec=0",
+  "8@gv-systrap-mem 8522ms before: usage_usec=596016640 nr_throttled=0 throttled_usec=0  after: usage_usec=726655915 nr_throttled=0 throttled_usec=0",
+  "8@gv-systrap-file-nofast 15259ms before: usage_usec=726661120 nr_throttled=0 throttled_usec=0  after: usage_usec=877458622 nr_throttled=0 throttled_usec=0",
+  "8@native 4460ms before: usage_usec=877473665 nr_throttled=0 throttled_usec=0  after: usage_usec=925873328 nr_throttled=0 throttled_usec=0"
+ ],
+ "host": "nproc=32 cpu.max=3200000/100000 ncpu=32 model name\t: AMD EPYC 7R13 Processor thp=always [madvise] never always within_size advise [never] deny force  overlay         1.1T   17G  1.1T   2% /"
+}
