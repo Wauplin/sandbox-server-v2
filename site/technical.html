@@ -28,7 +28,7 @@
 </section>
 
 <section id="nested">
-  <div class="head"><h2>Making gVisor start in a Job</h2><p>The official build fails at its first step, because it isolates itself with namespaces and mounts. We replaced these with what a Job does allow. The changes are six patches on a pinned commit, built with plain Go in under a minute.</p></div>
+  <div class="head"><h2>Making gVisor start in a Job</h2><p>The official build fails at its first step, because it isolates itself with namespaces and mounts. We replaced these with what a Job does allow. The changes are eight patches on a pinned commit, built with plain Go in under a minute.</p></div>
   <div class="scroll"><table><thead><tr><th>Patch</th><th>What it does</th></tr></thead><tbody id="patches">
     <tr><th>No namespaces</th><td>Starts without <code>unshare</code> and without mounts</td></tr>
     <tr><th>Network link</th><td>Sends the sandbox's packets to our gateway over a Unix socket, instead of a network interface</td></tr>

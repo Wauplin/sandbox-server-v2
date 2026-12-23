@@ -39,13 +39,18 @@ func main() {
 	flags := append([]string{"--nested", "--allow-suid", "--nested-hide=" + state, "--oom-log=" + state + "/oom/%ID%.json"}, strings.Fields(env("SBX_RUNSC_FLAGS", "--ignore-cgroups --net-raw --tx-checksum-offload"))...)
 	s, err := server.New(server.Config{
 		Runsc: gv + "/runsc", Guest: guestPath, StateDir: state, Token: token, MaxBoxes: max,
-		Flags: flags, Images: store, Show: os.Getenv("SBX_VOLUMES"),
+		Flags: flags, Images: store, Show: os.Getenv("SBX_VOLUMES"), V1: env("SBX_V1", ""),
 		Idle:      time.Duration(idle) * time.Second,
 		HostImage: env("SBX_IMAGE", "host"),
 		OnIdle:    func() { log.Print("idle timeout, exiting"); os.Exit(0) },
 	})
 	if err != nil {
 		log.Fatal(err)
+	}
+	if os.Getenv("SBX_V1") == "dedicated" {
+		if err := s.StartDedicated(); err != nil {
+			log.Fatal(err)
+		}
 	}
 	addr := ":" + env("SBX_PORT", "49983")
 	log.Printf("sbxd %s listening on %s", server.Version, addr)

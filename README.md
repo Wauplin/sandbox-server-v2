@@ -4,14 +4,15 @@ Sandboxes on Hugging Face Jobs where code is **really root**: `apt-get`, `su`, `
 
 A proof of concept, self-contained: a server in Go, a Python client and a command line without dependencies, and a [Harbor](https://github.com/laude-institute/harbor) environment.
 
-The website (private): https://huggingface.co/spaces/Wauplin/sandbox-server-v2. Its three pages are the product vision, how it works, and everything for agents. To update it: `uv run --with markdown site/build.py`, then upload `site/` without `build.py`, `text.json` and the template.
+**Try it with the API you know**: the draft pull request https://github.com/huggingface/huggingface_hub/pull/5661 runs `Sandbox`, `SandboxPool` and `hf sandbox` of `huggingface_hub` on this server.
+
+The website: https://huggingface.co/spaces/Wauplin/sandbox-server-v2. Its three pages are the product vision, how it works, and everything for agents. To update it: `uv run --with markdown site/build.py`, then upload `site/` without `build.py`, `text.json` and the template.
 
 ## Quick start
 You need a Hugging Face login that may run Jobs (`HF_TOKEN`, or the one saved by `hf auth login`). If requests to the sandbox answer 401, add `--public` (`public=True` in Python): the Jobs proxy refuses OAuth logins. The random token of the sandbox then protects the server alone. All our tests ran that way; the default, with the proxy's login on top, was not tested with an ordinary access token.
 
 ```bash
 pip install ./client                              # Python 3.10+, no dependency
-export SBX_DIST=Wauplin/sbx2-dev/v0.3             # bucket holding the server's build; must be readable by you
 
 sbx create ubuntu:24.04 --flavor cpu-basic        # a dedicated Job; prints <job>/<sandbox>
 sbx exec <job>/<sandbox> 'apt-get update -q && apt-get install -yq sudo && id'
@@ -78,6 +79,8 @@ One port, behind the Jobs proxy. `X-Sandbox-Token` holds the host token, or a sa
 | `…/files/{read,list,stat,tar}` (GET), `…/files/{write,untar}` (PUT), `…/files/{mkdir,delete}` (POST) | `?path=`; `read` and `write` take `offset` |
 | `/v2/sandboxes/{id}/ports/{port}/{path}` | an HTTP server inside the sandbox |
 
+With `SBX_V1=dedicated` or `SBX_V1=pool`, the server also answers the `/v1` API of [sandbox-server](https://github.com/huggingface/sandbox-server) (protocol 3), which `huggingface_hub` uses: see `internal/server/v1.go`.
+
 A frame is `[type u8][length u32, big endian][payload]`. Types: 0 ping (not counted in the offset), 1 stdout, 2 stderr, 3 exit as JSON `{code, reason, detail}`.
 
 ## Build and publish
@@ -85,8 +88,8 @@ Needs Go 1.27, git, curl, bzip2 and the `hf` command for the upload. About a min
 
 ```bash
 gvisor/build.sh /tmp/gv                                    # pinned gVisor + gvisor/patches, helpers from the official release
-SBX_BUCKET=<user>/<bucket> scripts/dist.sh v0.3 /tmp/gv    # builds sbxd, uploads all to <bucket>/v0.3
-export SBX_DIST=<user>/<bucket>/v0.3
+SBX_BUCKET=<user>/<bucket> scripts/dist.sh v0.5 /tmp/gv    # builds sbxd, uploads all to <bucket>/v0.5
+export SBX_DIST=<user>/<bucket>/v0.5                       # default: our public build, Wauplin/sandbox-server-v2/v0.4
 ```
 Jobs mount that folder read-only. Use a new version for each build: running clients start Jobs from it.
 

@@ -225,14 +225,19 @@ func (w *world) tls(addr, sni string) error {
 	return err
 }
 
-func (w *world) http(addr, raw string) string {
+func (w *world) http(addr string, raw ...string) string {
 	c, err := w.dial(addr)
 	if err != nil {
 		return err.Error()
 	}
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(3 * time.Second))
-	io.WriteString(c, raw)
+	for i, r := range raw {
+		if i > 0 {
+			time.Sleep(200 * time.Millisecond)
+		}
+		io.WriteString(c, r)
+	}
 	b, _ := io.ReadAll(c)
 	return string(b)
 }
@@ -388,7 +393,8 @@ func TestHTTPRequests(t *testing.T) {
 	w.lookup("pypi.org")
 	const addr = "151.101.0.223:80"
 	got := w.http(addr, "POST /1 HTTP/1.1\r\nHost: pypi.org\r\nContent-Length: 5\r\nExpect: 100-continue\r\n\r\nhello"+
-		"POST /2 HTTP/1.1\r\nHost: PyPI.org:80\r\nTransfer-Encoding: chunked\r\nUpgrade: h2c\r\nConnection: Upgrade\r\n\r\n2\r\nhi\r\n0\r\n\r\n"+
+		"POST /2 HTTP/1.1\r\nHost: PyPI.org:80\r\nTransfer-Encoding: chunked\r\nUpgrade: h2c\r\nConnection: Upgrade\r\n\r\n2\r\nhi\r\n0\r\n\r\n",
+		// Later: a blocked request ends the connection, with the answers still on their way.
 		"GET /3 HTTP/1.1\r\nHost: evil.com\r\n\r\n")
 	if !strings.Contains(got, "/1 hello") || strings.Contains(got, "/3") {
 		t.Errorf("pipelined requests: %q", got)

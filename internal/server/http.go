@@ -18,7 +18,7 @@ import (
 	"github.com/Wauplin/sandbox-server-v2/internal/gateway"
 )
 
-const Version = "2.0.0-v0.3"
+const Version = "2.0.0-v0.4"
 
 func New(cfg Config) (*Server, error) {
 	for _, d := range []string{"r", "b", "s", "o", "oom"} {
@@ -28,6 +28,13 @@ func New(cfg Config) (*Server, error) {
 	}
 	s := &Server{cfg: cfg, boxes: map[string]*Sandbox{}, creations: map[string]*creation{}, snaps: map[string]*Snapshot{}, active: time.Now(), start: time.Now()}
 	go s.guardMemory()
+	if cfg.V1 == "pool" {
+		go func() {
+			for range time.Tick(time.Second) {
+				s.evictIdle()
+			}
+		}()
+	}
 	if cfg.Idle > 0 {
 		go s.idleLoop()
 	}
@@ -40,13 +47,8 @@ func (s *Server) idleLoop() {
 		busy := s.conns > 0 || s.pending > 0
 		for _, b := range s.boxes {
 			b.mu.Lock()
-			for _, p := range b.procs {
-				select {
-				case <-p.done:
-				default:
-					busy = true
-				}
-			}
+			// A pool goes on as long as it holds sandboxes: each has its own timeout.
+			busy = busy || b.runningProc() || s.cfg.V1 == "pool"
 			b.mu.Unlock()
 		}
 		if busy {
@@ -58,6 +60,18 @@ func (s *Server) idleLoop() {
 			s.cfg.OnIdle()
 		}
 	}
+}
+
+// runningProc needs b.mu.
+func (b *Sandbox) runningProc() bool {
+	for _, p := range b.procs {
+		select {
+		case <-p.done:
+		default:
+			return true
+		}
+	}
+	return false
 }
 
 func reply(w http.ResponseWriter, code int, v any) {
@@ -83,7 +97,14 @@ func same(a, b string) bool {
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	if s.cfg.V1 != "" {
+		s.v1Routes(mux)
+	}
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		if s.cfg.V1 != "" {
+			reply(w, 200, s.v1Health(r))
+			return
+		}
 		reply(w, 200, map[string]any{"status": "ok", "version": Version, "uptime_ms": time.Since(s.start).Milliseconds()})
 	})
 	host := func(h func(http.ResponseWriter, *http.Request) error) http.HandlerFunc {
@@ -210,26 +231,9 @@ func (s *Server) Handler() http.Handler {
 		return nil
 	}))
 	mux.HandleFunc("/v2/sandboxes/{id}/ports/{port}/{path...}", box(func(w http.ResponseWriter, r *http.Request, b *Sandbox) error {
-		port, err := strconv.Atoi(r.PathValue("port"))
-		if err != nil || port < 1 || port > 65535 {
-			return bad("invalid port")
-		}
-		(&httputil.ReverseProxy{
-			Rewrite: func(p *httputil.ProxyRequest) {
-				p.Out.URL.Scheme, p.Out.URL.Host = "http", "localhost:"+strconv.Itoa(port)
-				_, raw, _ := strings.Cut(strings.TrimPrefix(r.URL.EscapedPath(), "/v2/sandboxes/"), "/ports/")
-				_, raw, _ = strings.Cut(raw, "/")
-				p.Out.URL.Path, p.Out.URL.RawPath = "/"+r.PathValue("path"), "/"+raw
-				p.Out.Host = p.Out.URL.Host
-				p.Out.Header.Del("X-Sandbox-Token") // never shown to the sandbox
-				p.Out.Header.Del("Authorization")
-			},
-			Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				return s.dialPort(ctx, b, port)
-			}},
-			FlushInterval: -1,
-		}).ServeHTTP(w, r)
-		return nil
+		_, raw, _ := strings.Cut(strings.TrimPrefix(r.URL.EscapedPath(), "/v2/sandboxes/"), "/ports/")
+		_, raw, _ = strings.Cut(raw, "/")
+		return s.proxyPort(w, r, b, "/"+raw)
 	}))
 	mux.HandleFunc("POST /v2/sandboxes/{id}/exec", box(func(w http.ResponseWriter, r *http.Request, b *Sandbox) error {
 		var req ExecRequest
@@ -314,6 +318,28 @@ func (s *Server) Handler() http.Handler {
 	return mux
 }
 
+// proxyPort forwards a request to a port of the sandbox; raw is the escaped path there.
+func (s *Server) proxyPort(w http.ResponseWriter, r *http.Request, b *Sandbox, raw string) error {
+	port, err := strconv.Atoi(r.PathValue("port"))
+	if err != nil || port < 1 || port > 65535 {
+		return bad("invalid port")
+	}
+	(&httputil.ReverseProxy{
+		Rewrite: func(p *httputil.ProxyRequest) {
+			p.Out.URL.Scheme, p.Out.URL.Host = "http", "localhost:"+strconv.Itoa(port)
+			p.Out.URL.Path, p.Out.URL.RawPath = "/"+r.PathValue("path"), raw
+			p.Out.Host = p.Out.URL.Host
+			p.Out.Header.Del("X-Sandbox-Token") // never shown to the sandbox
+			p.Out.Header.Del("Authorization")
+		},
+		Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return s.dialPort(ctx, b, port)
+		}},
+		FlushInterval: -1,
+	}).ServeHTTP(w, r)
+	return nil
+}
+
 // files maps an operation to `guest <op> …`, streaming the body in and stdout out.
 func (s *Server) files(w http.ResponseWriter, r *http.Request, b *Sandbox) error {
 	q, op := r.URL.Query(), r.PathValue("op")
@@ -334,6 +360,15 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request, b *Sandbox) error
 		user = b.req.User
 	}
 	args := []string{"exec", b.ID, s.cfg.Guest, "file", "-user", user, "-mode", q.Get("mode"), "-offset", def(q.Get("offset"), "0"), "-length", def(q.Get("length"), "-1"), "-truncate=" + def(q.Get("truncate"), "true"), "-follow=" + def(q.Get("follow"), "false"), op, path}
+	return s.runHelper(w, r, writes, op == "read" || op == "tar", args)
+}
+
+// runFile runs a file operation as the user of the sandbox.
+func (s *Server) runFile(w http.ResponseWriter, r *http.Request, b *Sandbox, writes, raw bool, args ...string) error {
+	return s.runHelper(w, r, writes, raw, append([]string{"exec", b.ID, s.cfg.Guest, "file", "-user", b.req.User}, args...))
+}
+
+func (s *Server) runHelper(w http.ResponseWriter, r *http.Request, writes, raw bool, args []string) error {
 	cmd := s.runscCtx(r.Context(), args...) // ends with the request
 	if writes {
 		cmd.Stdin = r.Body
@@ -353,7 +388,7 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request, b *Sandbox) error
 	sent := false
 	if n > 0 {
 		sent = true
-		w.Header().Set("Content-Type", map[bool]string{true: "application/octet-stream", false: "application/json"}[op == "read" || op == "tar"])
+		w.Header().Set("Content-Type", map[bool]string{true: "application/octet-stream", false: "application/json"}[raw])
 		w.Write(buf[:n])
 	}
 	if rerr == nil {

@@ -48,6 +48,7 @@ type Proc struct {
 	stdin   io.WriteCloser
 	pidFile string
 	done    chan struct{}
+	v1      *v1Proc // started in the background through the v1 API
 }
 
 func (p *Proc) append(kind byte, data []byte) {
@@ -70,6 +71,17 @@ func frame(kind byte, data []byte) []byte {
 	binary.BigEndian.PutUint32(buf[1:], uint32(len(data)))
 	copy(buf[5:], data)
 	return buf
+}
+
+// cutFrame reads the first frame of b; n is 0 when it is not complete.
+func cutFrame(b []byte) (kind byte, payload []byte, n int) {
+	if len(b) < 5 {
+		return 0, nil, 0
+	}
+	if n = 5 + int(binary.BigEndian.Uint32(b[1:])); len(b) < n {
+		return 0, nil, 0
+	}
+	return b[0], b[5:n], n
 }
 
 func (p *Proc) write(kind byte, data []byte) {

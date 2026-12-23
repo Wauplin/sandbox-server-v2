@@ -114,13 +114,16 @@ func spawn() error {
 // connect relays stdin and stdout to a port of the sandbox's loopback.
 func connect(port string) error {
 	c, err := net.Dial("tcp", "localhost:"+port)
+	if dir := os.Getenv("SBX_PROXY_DIR"); err != nil && dir != "" {
+		c, err = net.Dial("unix", filepath.Join(dir, port+".sock"))
+	}
 	if err != nil {
 		return err
 	}
 	fmt.Fprint(os.Stdout, "+") // connected
 	go func() {
 		io.Copy(c, os.Stdin)
-		c.(*net.TCPConn).CloseWrite()
+		c.(interface{ CloseWrite() error }).CloseWrite()
 	}()
 	_, err = io.Copy(os.Stdout, c)
 	return err

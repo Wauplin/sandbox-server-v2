@@ -1,6 +1,6 @@
 {
  "dataset": "terminal-bench-4.0 (partial, stopped on purpose)",
- "note": "prototype native runner; most failures are Dockerfile-reader coverage gaps (uv-from-image on non-python bases, multi-stage, conda, COPY globs), not sandbox failures",
+ "note": "partial run, no score. 10 of the 12 failures are gaps of the runner's Dockerfile reader (uv-from-image on non-python bases, multi-stage, conda, COPY globs). ctr-optimization (0) and fp8-rmsnorm-gemm (solution exited 1) ran and failed for a reason we did not find; no plain Job was run to compare",
  "passed": 4,
  "reported": 16,
  "results": [

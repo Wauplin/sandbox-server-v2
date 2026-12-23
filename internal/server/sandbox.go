@@ -42,6 +42,7 @@ type Config struct {
 	HostImage string // name of the image the Job runs
 	Show      string // where the user mounted volumes in the Job
 	Images    *images.Store
+	V1        string // "dedicated" or "pool": also serve the API of sandbox-server v1
 }
 
 type CreateRequest struct {
@@ -97,6 +98,7 @@ type Sandbox struct {
 	gpu       bool
 	logTotal  int64        // bytes of output that may be kept
 	logBudget atomic.Int64 // what is left of them
+	v1        v1Box
 }
 
 type Server struct {
@@ -111,6 +113,7 @@ type Server struct {
 	start     time.Time
 	gpuOnce   sync.Once
 	gpuErr    error
+	dedicated *Sandbox // the one of SBX_V1=dedicated
 }
 
 type Snapshot struct {
@@ -125,7 +128,10 @@ type Snapshot struct {
 	inUse   sync.RWMutex // read-held while a sandbox is restored from it
 }
 
-var errNotFound = errors.New("not found")
+var (
+	errNotFound = errors.New("not found")
+	errFull     = errors.New("host is full")
+)
 
 // maxLogMB of command output is kept per sandbox.
 const maxLogMB = 2048
@@ -137,6 +143,8 @@ const maxSnapshotsMB = 10 << 10
 var keyRE = regexp.MustCompile("^[0-9a-f]{16,64}$")
 
 type badRequest struct{ error }
+
+func (b badRequest) Unwrap() error { return b.error }
 
 func bad(f string, a ...any) error { return badRequest{fmt.Errorf(f, a...)} }
 
@@ -405,7 +413,7 @@ func (s *Server) Begin(req CreateRequest) (string, *creation, error) {
 		return req.Key, c, nil
 	}
 	if len(s.boxes)+s.pending >= s.cfg.MaxBoxes {
-		return "", nil, bad("host is full (%d sandboxes)", s.cfg.MaxBoxes)
+		return "", nil, badRequest{fmt.Errorf("%w (%d sandboxes)", errFull, s.cfg.MaxBoxes)}
 	}
 	s.pending++
 	id := req.Key
@@ -678,6 +686,17 @@ func (b *Sandbox) prune() {
 		if len(b.procs) < 256 && b.logBudget.Load() > b.logTotal/2 {
 			return
 		}
+		p.log.Close()
+		b.logBudget.Add(p.size)
+		delete(b.procs, p.ID)
+	}
+}
+
+// forget drops a finished command and the output kept of it.
+func (b *Sandbox) forget(p *Proc) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.procs[p.ID] == p {
 		p.log.Close()
 		b.logBudget.Add(p.size)
 		delete(b.procs, p.ID)

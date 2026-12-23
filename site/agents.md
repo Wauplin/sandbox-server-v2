@@ -72,14 +72,15 @@ Sandboxes on Hugging Face Jobs where code is **really root**: `apt-get`, `su`, `
 
 A proof of concept, self-contained: a server in Go, a Python client and a command line without dependencies, and a [Harbor](https://github.com/laude-institute/harbor) environment.
 
-The website (private): https://huggingface.co/spaces/Wauplin/sandbox-server-v2. Its three pages are the product vision, how it works, and everything for agents. To update it: `uv run --with markdown site/build.py`, then upload `site/` without `build.py`, `text.json` and the template.
+**Try it with the API you know**: the draft pull request https://github.com/huggingface/huggingface_hub/pull/5661 runs `Sandbox`, `SandboxPool` and `hf sandbox` of `huggingface_hub` on this server.
+
+The website: https://huggingface.co/spaces/Wauplin/sandbox-server-v2. Its three pages are the product vision, how it works, and everything for agents. To update it: `uv run --with markdown site/build.py`, then upload `site/` without `build.py`, `text.json` and the template.
 
 ## Quick start
 You need a Hugging Face login that may run Jobs (`HF_TOKEN`, or the one saved by `hf auth login`). If requests to the sandbox answer 401, add `--public` (`public=True` in Python): the Jobs proxy refuses OAuth logins. The random token of the sandbox then protects the server alone. All our tests ran that way; the default, with the proxy's login on top, was not tested with an ordinary access token.
 
 ```bash
 pip install ./client                              # Python 3.10+, no dependency
-export SBX_DIST=Wauplin/sbx2-dev/v0.3             # bucket holding the server's build; must be readable by you
 
 sbx create ubuntu:24.04 --flavor cpu-basic        # a dedicated Job; prints <job>/<sandbox>
 sbx exec <job>/<sandbox> 'apt-get update -q && apt-get install -yq sudo && id'
@@ -146,6 +147,8 @@ One port, behind the Jobs proxy. `X-Sandbox-Token` holds the host token, or a sa
 | `…/files/{read,list,stat,tar}` (GET), `…/files/{write,untar}` (PUT), `…/files/{mkdir,delete}` (POST) | `?path=`; `read` and `write` take `offset` |
 | `/v2/sandboxes/{id}/ports/{port}/{path}` | an HTTP server inside the sandbox |
 
+With `SBX_V1=dedicated` or `SBX_V1=pool`, the server also answers the `/v1` API of [sandbox-server](https://github.com/huggingface/sandbox-server) (protocol 3), which `huggingface_hub` uses: see `internal/server/v1.go`.
+
 A frame is `[type u8][length u32, big endian][payload]`. Types: 0 ping (not counted in the offset), 1 stdout, 2 stderr, 3 exit as JSON `{code, reason, detail}`.
 
 ## Build and publish
@@ -153,8 +156,8 @@ Needs Go 1.27, git, curl, bzip2 and the `hf` command for the upload. About a min
 
 ```bash
 gvisor/build.sh /tmp/gv                                    # pinned gVisor + gvisor/patches, helpers from the official release
-SBX_BUCKET=<user>/<bucket> scripts/dist.sh v0.3 /tmp/gv    # builds sbxd, uploads all to <bucket>/v0.3
-export SBX_DIST=<user>/<bucket>/v0.3
+SBX_BUCKET=<user>/<bucket> scripts/dist.sh v0.5 /tmp/gv    # builds sbxd, uploads all to <bucket>/v0.5
+export SBX_DIST=<user>/<bucket>/v0.5                       # default: our public build, Wauplin/sandbox-server-v2/v0.4
 ```
 Jobs mount that folder read-only. Use a new version for each build: running clients start Jobs from it.
 
@@ -823,6 +826,19 @@ Harbor's registry has only terminal-bench 2.0. The newer suites live as Hugging 
 **tb4 runner, validated.** `bench/tb/run_tb4.py` builds the agent image from `environment/Dockerfile` (a small FROM/ARG/ENV/WORKDIR/COPY/RUN reader; `COPY --from` handled for the astral `uv` binary), runs the oracle, frees that sandbox after downloading its `/app` to the host (so a task holds one sandbox at a time, no pool deadlock), builds the test image from `tests/Dockerfile`, uploads `/app` back in, runs `test.sh` and reads `/logs/verifier/reward.{json,txt}`. Two things it must get right: the **test env is undated** (`tests/uv.lock` pins exact files by hash, which a dated PyPI index would exclude — tb4 needs no dating, it is sha+lock pinned), and Dockerfile `\`-continuations join with a space. Sample (cpu-upgrade, 3 light tasks): **2/3 pass** (`music-harmony`, `cargo-flight-dispatch`); `wal-recovery-ordering` ran clean and scored **95/97**, the two misses being commit-ordering concurrency tests (the schemelike family). ~62/66 agent images build as-is; a few true multi-stage/micromamba ones need more reader work; 3 tasks (`fp8-rmsnorm-gemm`, `jax-speedrun-gpu`, `math-eval-grader`) need a GPU flavor. Full 66-task sweep (cpu-upgrade + a10g for the 3 GPU) ≈ 2–4 h, low-teens USD.
 
 **tb4 full sweep, stopped on purpose.** Ran all 66 on cpu-upgrade and the 3 GPU tasks on a10g. Genuine end-to-end passes with no Harbor: `cad-model`, `cargo-flight-dispatch`, `embedding-drift-monitor`, `fin-saccr-rwa`, `music-harmony` (reward 1), plus `wal-recovery-ordering` at 95/97 (commit-ordering concurrency, the schemelike family). But most failures in the first ~14 tasks were the Dockerfile reader, not the sandbox: the `uv`-binary-from-image pattern fails on non-Python bases (`pip install uv` has no pip on an `ubuntu` base; the real Dockerfile copies a static binary from the `astral-sh/uv` image), plus multi-stage `FROM`, `conda`/`micromamba` envs, and `COPY` globs. These are a bounded list of reader features, so continuing would have spent Job hours (and a10g money) re-confirming the same gaps for a number that measures the prototype, not the box. Stopped and kept the honest finding: where a 4.0 image builds, the sandbox runs its build-it-yourself, grade-elsewhere model and scores it; a clean full number wants the task-image builder hardened, which belongs in the real client. Partial results in `bench/tb/results/terminal-bench-4.0.partial.json`.
+
+## 2026-12-23 · v0.4: the API of sandbox-server v1, to try v2 from huggingface_hub
+`internal/server/v1.go` serves protocol 3 of `huggingface/sandbox-server`, for one sandbox (`SBX_V1=dedicated`, made at startup from the Job's image) or many (`SBX_V1=pool`). The client change is then the boot script, the pinned build and two variables: https://github.com/huggingface/huggingface_hub/pull/5661. A build now has a `SHA256SUMS`; the client pins the digest of that file and the Job checks everything before it runs.
+
+On real Jobs, through `huggingface_hub`: the same 27 checks in both modes (exec, streaming, timeouts, background processes, files up to 40 MB in parallel, ports, a WebSocket over `$SBX_PROXY_DIR`, apt, sudo, su, chown), network rules, volumes, idle timeouts, reconnection, T4, the CLI, alpine, busybox, debian and ubuntu. 50 sandboxes on one cpu-basic Job: created in 3.0 s, 16 at once, and each ran Python (2.1 s for all). Four starts at once, request to ready: 18.9-22.9 s, against 19.0-23.2 s for v1 at the same time; it is Job scheduling. A command that does nothing: 160-207 ms, against 135-162 ms.
+
+Differences from v1: root, not a user without rights; in a pool, absolute paths of the file API are real paths, not below a home; a host in the allowlist without a port means 80 and 443, not all ports; private addresses are closed unless listed; DNS works under an allowlist; a command ends when its client leaves. **Images that do not run as root fail at startup** (`jupyter/minimal-notebook`: `/.sbx` cannot be created). Not tested: the Jobs proxy with an ordinary access token, as this session's OAuth login is refused there; all runs used public ports.
+
+**Corrections to earlier entries.**
+- We wrote on the website that v1 had FUSE, loop devices, KVM, io_uring and bpf. Wrong: v1 runs in the same unprivileged Jobs, which refuse them.
+- terminal-bench 4.0: "the runner, not the sandbox" is not shown for `ctr-optimization`, `fp8-rmsnorm-gemm` and `wal-recovery-ordering`. They ran and failed, no plain Job was run to compare, and the likeness to `schemelike` was a guess.
+- "The sandbox passes more tasks than a plain Job (80)" compares v2 with options (dated packages, faster flavor, doubled limits, retries) with a plain Job without. A plain Job passes 81. v2 without options passes 80.
+- `TestHTTPRequests` lost a race on fast machines: the 403 of a blocked request closed the connection before earlier answers came. The test now sends it later. `TestArchiveObeysPolicy` failed once in 11 runs, not looked into.
 
 ---
 

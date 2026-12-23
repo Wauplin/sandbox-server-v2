@@ -31,6 +31,11 @@ func Main(args []string) {
 			os.Mkdir("/tmp", 0o777)
 			os.Chmod("/tmp", 0o777|os.ModeSticky)
 		}
+		if dir := os.Getenv("SBX_PROXY_DIR"); dir != "" { // any user may listen there
+			if os.MkdirAll(dir, 0o755) == nil {
+				os.Chmod(dir, 0o777|os.ModeSticky)
+			}
+		}
 		go serve()
 		reap()
 	case "spawn":
@@ -259,11 +264,12 @@ type entry struct {
 	UID    uint32 `json:"uid"`
 	GID    uint32 `json:"gid"`
 	MTime  int64  `json:"mtime"`
+	MilliS int64  `json:"mtime_ms"`
 	Target string `json:"target,omitempty"`
 }
 
 func describe(path string, fi os.FileInfo) entry {
-	e := entry{Name: fi.Name(), Path: path, Size: fi.Size(), Mode: fmt.Sprintf("%04o", fi.Sys().(*syscall.Stat_t).Mode&0o7777), MTime: fi.ModTime().Unix(), Type: "other"}
+	e := entry{Name: fi.Name(), Path: path, Size: fi.Size(), Mode: fmt.Sprintf("%04o", fi.Sys().(*syscall.Stat_t).Mode&0o7777), MTime: fi.ModTime().Unix(), MilliS: fi.ModTime().UnixMilli(), Type: "other"}
 	st := fi.Sys().(*syscall.Stat_t)
 	e.UID, e.GID = st.Uid, st.Gid
 	switch {
@@ -282,6 +288,7 @@ func file(args []string) error {
 	f := flag.NewFlagSet("file", flag.ExitOnError)
 	user, mode := f.String("user", "", ""), f.String("mode", "", "")
 	off, length := f.Int64("offset", 0, ""), f.Int64("length", -1, "")
+	final, recursive := f.Int64("truncate-to", -1, "the size of the file in the end"), f.Bool("recursive", true, "")
 	trunc, follow := f.Bool("truncate", true, ""), f.Bool("follow", false, "")
 	f.Parse(args)
 	op, path := f.Arg(0), f.Arg(1)
@@ -325,6 +332,11 @@ func file(args []string) error {
 		if _, err := io.CopyBuffer(struct{ io.Writer }{h}, struct{ io.Reader }{os.Stdin}, buf); err != nil {
 			return err
 		}
+		if *final >= 0 {
+			if err := h.Truncate(*final); err != nil {
+				return err
+			}
+		}
 		if *mode != "" {
 			m, err := strconv.ParseUint(*mode, 8, 32)
 			if err != nil {
@@ -362,6 +374,9 @@ func file(args []string) error {
 	case "delete":
 		if _, err := os.Lstat(path); err != nil {
 			return err
+		}
+		if !*recursive {
+			return os.Remove(path)
 		}
 		return os.RemoveAll(path)
 	case "tar":
