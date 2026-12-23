@@ -46,7 +46,9 @@ with Pool(per_host=8, max_hosts=4, flavor="cpu-upgrade") as pool:
 
 Volumes belong to the Job: `volumes=[{"type": "bucket", "source": "me/results", "mountPath": "/out", "readOnly": False}]` in `Sandbox.create` or `Pool`. Every sandbox of the Job sees them, unless created with `volumes=False`. What is written there outlives the Job.
 
-**Old images that no longer install their packages** (opt-in): `packages="image"` (`--packages image`) serves apt, PyPI and CRAN as they were when the image was built, or give a day: `packages="2025-10-31"`. No change to the image or the commands. Covered: Debian and Ubuntu archives over HTTP, `pip` and `uv` with their default index, CRAN. Not covered: PPAs, conda, npm, git, an index named on the command line over HTTPS.
+**Old images that no longer install their packages** (opt-in): give a date, `packages="2025-10-31"` (`--packages 2025-10-31`), and the gateway serves apt, PyPI and CRAN as they were that day. `packages="image"` uses the day the image was built. No change to the image or the commands. Covered: Debian and Ubuntu archives over HTTP, `pip` and `uv` with their default index, CRAN. Not covered: PPAs, conda, npm, git, an index named on the command line over HTTPS.
+
+For a whole benchmark, prefer one fixed date (its release) over `"image"`: a solution may pin packages newer than its own image, which the image's date would hide.
 
 **Docker inside a sandbox** (opt-in): start the host with `server_env={"SBX_RUNSC_FLAGS": "--ignore-cgroups --net-raw --tx-checksum-offload --allow-packet-socket-write"}`, then set Docker up as in `bench/tasks/extra/docker-compose/solution/solve.sh`. Images live in memory. The network rules cover the containers. See `docs/COMPAT.md`.
 
