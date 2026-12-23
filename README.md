@@ -46,12 +46,15 @@ with Pool(per_host=8, max_hosts=4, flavor="cpu-upgrade") as pool:
 
 Volumes belong to the Job: `volumes=[{"type": "bucket", "source": "me/results", "mountPath": "/out", "readOnly": False}]` in `Sandbox.create` or `Pool`. Every sandbox of the Job sees them, unless created with `volumes=False`. What is written there outlives the Job.
 
+**Old images that no longer install their packages** (opt-in): `packages="image"` (`--packages image`) serves apt, PyPI and CRAN as they were when the image was built, or give a day: `packages="2025-10-31"`. No change to the image or the commands. Covered: Debian and Ubuntu archives over HTTP, `pip` and `uv` with their default index, CRAN. Not covered: PPAs, conda, npm, git, an index named on the command line over HTTPS.
+
 **Docker inside a sandbox** (opt-in): start the host with `server_env={"SBX_RUNSC_FLAGS": "--ignore-cgroups --net-raw --tx-checksum-offload --allow-packet-socket-write"}`, then set Docker up as in `bench/tasks/extra/docker-compose/solution/solve.sh`. Images live in memory. The network rules cover the containers. See `docs/COMPAT.md`.
 
 ### Harbor
 ```bash
 PYTHONPATH=client:integrations/harbor harbor run -d terminal-bench@2.0 -a oracle -n 32 \
-    --env sbx_harbor:SbxEnvironment --ek per_host=4 --ek max_hosts=8 --ek flavor=cpu-upgrade
+    --env sbx_harbor:SbxEnvironment --ek per_host=4 --ek max_hosts=8 --ek flavor=cpu-upgrade \
+    --ek packages=image      # optional: packages as of the day each task image was built
 ```
 
 ## HTTP API
@@ -60,7 +63,7 @@ One port, behind the Jobs proxy. `X-Sandbox-Token` holds the host token, or a sa
 | Call | |
 |---|---|
 | `GET /health` | version and uptime, no token needed |
-| `POST /v2/sandboxes` | `{image, env, workdir, user, network, snapshot, name, memory_mb, cpus, disk_mb, max_pids, gpu, volumes, key}`, all optional. `key` (16 to 64 hex digits) names the creation, so that a repeated request is the same one. Without `image`: the Job's own. `volumes: false` hides the Job's volumes. A long image download answers 202 `{creation}` |
+| `POST /v2/sandboxes` | `{image, env, workdir, user, network, snapshot, name, memory_mb, cpus, disk_mb, max_pids, gpu, volumes, packages, key}`, all optional. `key` (16 to 64 hex digits) names the creation, so that a repeated request is the same one. Without `image`: the Job's own. `volumes: false` hides the Job's volumes. `packages`: `"image"` or a date, see above. A long image download answers 202 `{creation}` |
 | `GET /v2/creations/{cid}` | waits for that creation; 202 again while it goes on |
 | `GET /v2/sandboxes`, `GET` or `DELETE /v2/sandboxes/{id}` | |
 | `POST …/exec` | `{cmd, env, cwd, user, timeout, stdin, open_stdin, tty, background, tag, id}`. `id` works like `key`. `cmd`: a string for `sh -c`, or a list. The answer is a stream of frames |

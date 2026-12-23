@@ -93,6 +93,12 @@ So: **one GPU sandbox per GPU Job** for users who do not trust each other. Sever
 - Mode all reaches every public service with the Job's IP, this Job's own public URL included (its token protects it). Private and link-local addresses are refused, but for the Hub's.
 - IPv4 only; no QUIC or UDP to allowed hosts; at most 1024 connections, up to 2 MB of the gateway's memory each; no bandwidth limit.
 
+**Dated packages** (`packages`, off by default; `internal/gateway/archive.go`)
+- `sbxd` itself then fetches for the sandbox, only GET and HEAD, only from fixed hosts (Debian's and Ubuntu's snapshot services, Posit's CRAN mirror, `pypi.org`, and the live archive for a missing file). The sandbox chooses the path, never the host. The policy must allow the original host first.
+- CRAN is HTTPS, so the sandbox gets a certificate authority made by the host at start. Its key never enters a sandbox, and its certificate is limited by name to three CRAN hosts: it is worth nothing for another site.
+- `pip` is told to use `http://pypi.org`. That HTTP ends in `sbxd`, on the same machine, which goes on over HTTPS. Files keep their SHA-256 in the list. The files `/etc/pip.conf` and `/etc/uv/uv.toml` stay in a fork or a snapshot, as does the date.
+- apt still checks signatures. It no longer checks that an index is recent: that is the point. **Old packages have old holes**: use it to reproduce, not to serve.
+
 **Load on the server** (independent review, `experiments/review/`; regression tests in `tests/test_robust.py`)
 - Bounded: kept output (2 GB per sandbox, or its disk limit if smaller), what the helper prints, snapshots (10 GB per host), images (30 GB per host), gateway buffers (small ones from the 65th connection on).
 - Not bounded: the sum of the disk limits of all sandboxes. A Job has 50 GB on a small flavor, so set `disk_mb` in crowded pools. The guard against memory exhaustion looks at sandboxes, and can end one while the memory is held by the gateway for another.

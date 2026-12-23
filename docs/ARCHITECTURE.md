@@ -29,6 +29,7 @@ HF Job container
 ## Packages
 - `internal/server`: HTTP, life cycle, processes, limits. `limits.go` reads the Job's cgroup, gives each sandbox a memory limit below it, and ends the largest sandbox if all together come near the Job's.
 - `internal/gateway`: `New(Policy, socket)`, `SetPolicy(Policy)` (live), `Dial(ctx, port)` (server → sandbox), `Close()`. Loopback inside a sandbox always works.
+- `internal/gateway/archive.go`: package archives as of a date. The first bytes of each connection to port 80 or 443 say if it is for an archive (not its address: apt finds mirrors by SRV records, and CDNs share addresses). If so `sbxd` answers from the dated copy; if not, the connection goes on untouched.
 - `internal/images`: `Store.Pull(ctx, ref)`. Layers are downloaded and unpacked in parallel, merged in memory, then hard-linked. No path from an archive reaches the host's file system.
 - `internal/guest`: init, exec as a user, kill tree, file operations, terminals, connect to a loopback port.
 
