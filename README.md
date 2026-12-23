@@ -42,6 +42,8 @@ with Pool(per_host=8, max_hosts=4, flavor="cpu-upgrade") as pool:
     copies = box.fork(4)
 ```
 
+Volumes belong to the Job: `volumes=[{"type": "bucket", "source": "me/results", "mountPath": "/out", "readOnly": False}]` in `Sandbox.create` or `Pool`. Every sandbox of the Job sees them, unless created with `volumes=False`. What is written there outlives the Job.
+
 ### Harbor
 ```bash
 PYTHONPATH=client:integrations/harbor harbor run -d terminal-bench@2.0 -a oracle -n 32 \
@@ -54,7 +56,7 @@ One port, behind the Jobs proxy. `X-Sandbox-Token` holds the host token, or a sa
 | Call | |
 |---|---|
 | `GET /health` | version and uptime, no token needed |
-| `POST /v2/sandboxes` | `{image, env, workdir, user, network, snapshot, name, memory_mb, cpus, disk_mb, max_pids, gpu, key}`, all optional. `key` (16 to 64 hex digits) names the creation, so that a repeated request is the same one. Without `image`: the Job's own. A long image download answers 202 `{creation}` |
+| `POST /v2/sandboxes` | `{image, env, workdir, user, network, snapshot, name, memory_mb, cpus, disk_mb, max_pids, gpu, volumes, key}`, all optional. `key` (16 to 64 hex digits) names the creation, so that a repeated request is the same one. Without `image`: the Job's own. `volumes: false` hides the Job's volumes. A long image download answers 202 `{creation}` |
 | `GET /v2/creations/{cid}` | waits for that creation; 202 again while it goes on |
 | `GET /v2/sandboxes`, `GET` or `DELETE /v2/sandboxes/{id}` | |
 | `POST …/exec` | `{cmd, env, cwd, user, timeout, stdin, open_stdin, tty, background, tag, id}`. `id` works like `key`. `cmd`: a string for `sh -c`, or a list. The answer is a stream of frames |

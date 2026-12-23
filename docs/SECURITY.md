@@ -97,6 +97,9 @@ So: **one GPU sandbox per GPU Job** for users who do not trust each other. Sever
 - Bounded: kept output (2 GB per sandbox, or its disk limit if smaller), what the helper prints, snapshots (10 GB per host), images (30 GB per host), gateway buffers (small ones from the 65th connection on).
 - Not bounded: the sum of the disk limits of all sandboxes. A Job has 50 GB on a small flavor, so set `disk_mb` in crowded pools. The guard against memory exhaustion looks at sandboxes, and can end one while the memory is held by the gateway for another.
 - An out-of-memory kill is reported on every command of that sandbox that fails around that time.
+- The client bounds what it accepts from a sandbox: output kept in memory, sizes of reads and downloads. Links that point out of a downloaded folder are left out.
 - The helper is a file of the sandbox. A sandbox that replaces it only hurts its own file calls: timeouts and kills are finished from outside.
+
+**Volumes:** every sandbox of a Job gets the Job's volumes, with write access unless the volume is read-only, and as root. In a pool of strangers, mount none or create sandboxes with `volumes: false`.
 
 **For both:** a writable volume and an allowed host are ways to move data out.

@@ -83,7 +83,8 @@ curl: (6) Could not resolve host: example.com
     <div><dt>Run anything, as anyone</dt><dd>Commands with live output, input, a terminal, a timeout that stops child processes too. A lost connection continues where it stopped.</dd></div>
     <div><dt>Change the network while it runs</dt><dd>Everything, nothing, or a list of sites. Changing it also cuts connections that are already open.</dd></div>
     <div><dt>Copy a running machine</dt><dd>Prepare an environment once, then start many attempts from that exact state: files, memory and running services.</dd></div>
-    <div><dt>Move files</dt><dd>Files and folders both ways, large files in parallel pieces. 15 to 25 MB/s from a laptop.</dd></div>
+    <div><dt>Move files</dt><dd>Files and folders both ways, large files in parallel pieces. 10 to 25 MB/s from a laptop.</dd></div>
+    <div><dt>Keep results on the Hub</dt><dd>Mount a bucket or a repository when the Job starts. What a sandbox writes to the bucket stays after the Job ends.</dd></div>
     <div><dt>Open a web port</dt><dd>Reach a server that runs in the sandbox through the Job's address, with the sandbox's own token.</dd></div>
     <div><dt>Use a GPU</dt><dd>PyTorch computes at full speed on T4 and A10G. For now without copies, and with one sandbox per GPU for untrusted code.</dd></div>
     <div><dt>Set limits that hold</dt><dd>Memory, processors, disk and process count per sandbox. A greedy sandbox ends alone, the others go on.</dd></div>

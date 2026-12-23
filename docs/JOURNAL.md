@@ -264,3 +264,16 @@ An agent that had not written the code attacked it. The sandbox boundary, tokens
 
 ## 2026-12-23 · The Harbor plug-in starved its own tasks
 It used `asyncio.to_thread`, which has CPUs + 4 threads: 12 on the laptop that ran the benchmark, for 32 tasks. A long command holds its thread, so other tasks waited for one while their own time limits went on. Seen in a third full run (stopped, not counted): one task sat 7 minutes in "Collecting artifacts". **The first two full runs had this flaw as well, so their time-outs are not a fair measure of the sandbox.** Now the plug-in has its own threads.
+
+## 2026-12-23 · Second independent review, and v0.2 (`experiments/review2/`)
+Another agent checked the fixes and what the first one had skipped: about 30 hostile images, volumes, races, the client. Again no way out of a sandbox and no harm to a neighbour. Fixed in v0.2, with tests (`test_client.py` needs no Job, `test_robust2.py`, `test_volumes.py`):
+- **Writes to a volume of the Job were lost without an error**: they went to the sandbox's private layer, and pooled images did not see the volume at all. Volumes are now mounts of the sandbox, so writes reach the bucket. `volumes=False` hides them.
+- `kill()` just after `start()` answered 204 and did nothing: 66 of 72 processes went on, on a busy host. It now waits for the pid, and insists.
+- Downloading a link to a directory gave an empty folder. A link that points out of the downloaded directory made the download fail half-way: it is now left out, with a warning, because following it later would read local files.
+- The client trusted sizes: 1 TB of zeros costs a sandbox nothing. Results keep 64 M characters per stream (`max_output`), reads 1 GB, downloads 16 GB (`max_bytes`). A folder goes through the disk, not memory.
+- A cut just after the exit frame lost the result; an `OSError` of an output callback (`sbx exec … yes | head`) was taken for a lost connection, without end; a pool with 3 dead hosts failed; `Pool.close()` stopped at the first error.
+- With `disk_mb` of 1024 or less, results vanished 5 minutes after their command. A handled TERM was reported as `killed`. A missing working directory is created, as Docker does. A user with a bad id in `/etc/passwd` became root.
+- Lesson: that agent copied the repo with `cp -r` through a symlink, so its "copy" was the real tree. Give each agent its own clone.
+- Not covered: loss of the machine under a Job, eviction under a real workload, reads of a FIFO (they wait for the client's 60 s limit).
+
+v0.2 on Jobs: 10 of 10 test files pass, GPU included. Product latency is the one of v0.1 within noise (`bench/product/results`, now v0.2; cpu-basic / cpu-upgrade): warm create 161 / 174 ms, exec 158 / 159, snapshot 123 / 134, restore 162 / 181, 20 at once 1.5 / 0.7 s, host ready 6.2 / 6.4 s. The isolation benchmark was not repeated: the gVisor build is the same.
