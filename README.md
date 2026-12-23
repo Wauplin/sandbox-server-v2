@@ -9,7 +9,7 @@ You need a Hugging Face login that may run Jobs (`HF_TOKEN`, or the one saved by
 
 ```bash
 pip install ./client                              # Python 3.10+, no dependency
-export SBX_DIST=Wauplin/sbx2-dev/v0.1             # bucket holding the server's build; must be readable by you
+export SBX_DIST=Wauplin/sbx2-dev/v0.2             # bucket holding the server's build; must be readable by you
 
 sbx create ubuntu:24.04 --flavor cpu-basic        # a dedicated Job; prints <job>/<sandbox>
 sbx exec <job>/<sandbox> 'apt-get update -q && apt-get install -yq sudo && id'
@@ -74,8 +74,8 @@ Needs Go 1.27, git, curl, bzip2 and the `hf` command for the upload. About a min
 
 ```bash
 gvisor/build.sh /tmp/gv                                    # pinned gVisor + gvisor/patches, helpers from the official release
-SBX_BUCKET=<user>/<bucket> scripts/dist.sh v0.1 /tmp/gv    # builds sbxd, uploads all to <bucket>/v0.1
-export SBX_DIST=<user>/<bucket>/v0.1
+SBX_BUCKET=<user>/<bucket> scripts/dist.sh v0.2 /tmp/gv    # builds sbxd, uploads all to <bucket>/v0.2
+export SBX_DIST=<user>/<bucket>/v0.2
 ```
 Jobs mount that folder read-only. Use a new version for each build: running clients start Jobs from it.
 

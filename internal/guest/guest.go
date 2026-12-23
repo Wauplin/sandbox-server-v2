@@ -38,7 +38,7 @@ func Main(args []string) {
 	case "connect":
 		err = connect(args[1])
 	case "setup":
-		err = setup()
+		err = setup(args[1])
 	case "exec":
 		err = execAs(args[1:])
 	case "kill":
@@ -55,7 +55,8 @@ func Main(args []string) {
 
 // setup writes the files that the platform mounts in a Job and a sandbox does not
 // see. They are ordinary files of the sandbox: it may edit them, forks keep them.
-func setup() error {
+func setup(workdir string) error {
+	os.MkdirAll(workdir, 0o755) // as Docker does; when it cannot be, commands say why
 	files := map[string]string{}
 	if err := json.NewDecoder(os.Stdin).Decode(&files); err != nil {
 		return err
@@ -118,8 +119,12 @@ func become(user string) error {
 	}
 	uid, gid, home := -1, 0, "/"
 	if len(pw) > 5 {
-		uid, _ = strconv.Atoi(pw[2])
-		gid, _ = strconv.Atoi(pw[3])
+		var err, gerr error
+		uid, err = strconv.Atoi(pw[2])
+		gid, gerr = strconv.Atoi(pw[3])
+		if err != nil || gerr != nil { // must not end up as root
+			return fmt.Errorf("/etc/passwd: bad ids for %q", name)
+		}
 		name, home = pw[0], pw[5]
 	} else if n, err := strconv.Atoi(name); err == nil {
 		uid = n
@@ -136,15 +141,20 @@ func become(user string) error {
 			}
 			gid = n
 		} else {
-			gid, _ = strconv.Atoi(gr[2])
+			n, err := strconv.Atoi(gr[2])
+			if err != nil {
+				return fmt.Errorf("/etc/group: bad id for %q", group)
+			}
+			gid = n
 		}
 	} else if raw, err := os.ReadFile("/etc/group"); err == nil {
 		for _, l := range strings.Split(string(raw), "\n") {
 			if p := strings.Split(l, ":"); len(p) > 3 {
 				for _, m := range strings.Split(p[3], ",") {
 					if m == name {
-						n, _ := strconv.Atoi(p[2])
-						groups = append(groups, n)
+						if n, err := strconv.Atoi(p[2]); err == nil {
+							groups = append(groups, n)
+						}
 					}
 				}
 			}
@@ -348,6 +358,10 @@ func file(args []string) error {
 }
 
 func pack(root string, buf []byte) error {
+	root, err := filepath.EvalSymlinks(root) // the walk does not follow a link
+	if err != nil {
+		return err
+	}
 	fi, err := os.Stat(root)
 	if err != nil {
 		return err

@@ -1,0 +1,4 @@
+held one id: 12 requests at once, then another sandbox with the same id: runs 1; the other got b'\x01\x00\x00\x00\x06other\n\x03\x00\x00\x00\x1c{"code":0,"reason":"exit'
+     (same_id 2.1 s)
+BUG  kill() just after start() on a busy host: 66 of 72 still running 8 s after kill() returned; 6 errors {'500: exit status 128'}
+     (early_kill_busy 96.9 s)

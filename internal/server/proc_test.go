@@ -54,3 +54,33 @@ func TestDetachedChildDoesNotBlockExit(t *testing.T) {
 		t.Fatal("the detached child died writing to its stdout")
 	}
 }
+
+// A small disk_mb must not make results vanish: what counts is the sandbox's own budget.
+func TestPruneKeepsResultsOnSmallDisks(t *testing.T) {
+	for _, mb := range []int64{100, 1000, 2048} {
+		b := &Sandbox{procs: map[string]*Proc{}, logTotal: mb << 20}
+		b.logBudget.Store(b.logTotal)
+		p := newProc(t)
+		p.budget, b.procs["p"] = &b.logBudget, p
+		p.append(frameStdout, []byte("result"))
+		p.finish(ExitInfo{})
+		p.ended = time.Now().Add(-6 * time.Minute)
+		if b.prune(); b.procs["p"] == nil {
+			t.Fatalf("disk_mb %d: the result is gone", mb)
+		}
+		b.logBudget.Store(b.logTotal / 4)
+		if b.prune(); b.procs["p"] != nil {
+			t.Fatalf("disk_mb %d: nothing was freed", mb)
+		}
+	}
+}
+
+func TestKilledOnlyWhenASignalEndedIt(t *testing.T) {
+	for code, want := range map[int]string{0: "exited", 3: "exited", 143: "killed", 137: "killed"} {
+		p := newProc(t)
+		p.killed = true
+		if p.finish(ExitInfo{Code: code, Reason: "exited"}); p.Exit.Reason != want {
+			t.Fatalf("exit code %d: %s", code, p.Exit.Reason)
+		}
+	}
+}

@@ -18,7 +18,7 @@ import (
 	"github.com/Wauplin/sandbox-server-v2/internal/gateway"
 )
 
-const Version = "2.0.0-v0.1"
+const Version = "2.0.0-v0.2"
 
 func New(cfg Config) (*Server, error) {
 	for _, d := range []string{"r", "b", "s", "o", "oom"} {

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import threading
-from concurrent.futures import Future
+from concurrent.futures import Future, ThreadPoolExecutor
 
 from .api import Host, Sandbox, SandboxError
 
@@ -54,7 +54,8 @@ class Pool:
 
     def create(self, image: str | None = None, **options) -> Sandbox:
         """Create a sandbox on the least loaded host; blocks while the pool is full."""
-        for attempt in range(3):
+        failures = 0
+        while True:
             slot, launch = self._take()
             try:
                 if launch:
@@ -72,7 +73,8 @@ class Pool:
                 if not isinstance(exc, SandboxError) or not host.ended():
                     raise
                 self._drop(slot)
-                if attempt == 2:
+                failures += launch  # any number of old hosts may have ended while idle
+                if failures == 3:
                     raise
         kill, done = box.kill, threading.Event()
 
@@ -114,9 +116,20 @@ class Pool:
         with self._lock:
             slots, self._hosts = self._hosts, []
             self._lock.notify_all()
-        for slot in slots:
-            if slot.done() and slot.exception() is None:
-                slot.result().close()
+        hosts = [s.result() for s in slots if s.done() and s.exception() is None]
+        errors = []
+
+        def close(host: Host) -> None:
+            try:
+                host.close()
+            except SandboxError as exc:
+                if not host.ended():
+                    errors.append(exc)
+
+        with ThreadPoolExecutor(8) as threads:
+            list(threads.map(close, hosts))
+        if errors:
+            raise errors[0]
 
     def __enter__(self):
         return self

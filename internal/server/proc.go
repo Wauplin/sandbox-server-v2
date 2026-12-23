@@ -44,6 +44,7 @@ type Proc struct {
 	ended   time.Time
 	changed chan struct{}
 	reason  string
+	killed  bool // a request sent it KILL or TERM
 	stdin   io.WriteCloser
 	pidFile string
 	done    chan struct{}
@@ -93,6 +94,8 @@ func (p *Proc) finish(info ExitInfo) {
 	}
 	if p.reason != "" {
 		info.Reason = p.reason
+	} else if p.killed && info.Reason == "exited" && (info.Code < 0 || info.Code >= 128) {
+		info.Reason = "killed" // not when it handled TERM and ended by itself
 	}
 	b, _ := json.Marshal(info)
 	p.last = frame(frameExit, b)

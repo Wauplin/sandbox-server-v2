@@ -130,12 +130,25 @@ class Http:
         why = None if isinstance(body, dict) and set(body) == {"error"} else self.explain()
         return SandboxError(f"{status}: {message}" + (f". {why}" if why else ""), status)
 
-    def call(self, method: str, path: str, **kwargs):
-        """Request and decode: JSON when the server says so, else bytes."""
+    def call(self, method: str, path: str, *, limit: int = 1 << 30, into=None, **kwargs):
+        """Request and decode: JSON when the server says so, else bytes, or written to the file `into`.
+
+        `limit`: files are read by a program of the sandbox, which may answer without end.
+        """
         for attempt in range(3):
             response = self.open(method, path, **kwargs)
             try:
-                data = response.read()
+                data, size = [], 0
+                if into:
+                    into.seek(0)
+                    into.truncate()
+                while chunk := response.read(1 << 20):
+                    size += len(chunk)
+                    if size > limit:
+                        response.sbx_conn.close()
+                        raise SandboxError(f"{method} {path}: the answer is larger than {limit} bytes")
+                    into.write(chunk) if into and response.status < 400 else data.append(chunk)
+                data = b"".join(data)
                 break
             except (OSError, http.client.HTTPException) as exc:  # the server says so when it cannot finish
                 response.sbx_conn.close()

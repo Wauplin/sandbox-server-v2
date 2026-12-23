@@ -1,0 +1,32 @@
+package server
+
+import (
+	"os"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func proc(t *testing.T, b *Sandbox, id string) *Proc {
+	f, err := os.Create(t.TempDir() + "/" + id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &Proc{ID: id, log: f, budget: &b.logBudget, changed: make(chan struct{}), done: make(chan struct{})}
+	b.procs[id] = p
+	return p
+}
+
+// A command that ended 6 minutes ago on a sandbox with disk_mb <= 1024: the result is forgotten though the host is empty.
+func TestReview2PruneSmallDisk(t *testing.T) {
+	for _, mb := range []int64{1000, 2048} {
+		b := &Sandbox{procs: map[string]*Proc{}, logBudget: atomic.Int64{}}
+		b.logBudget.Store(mb << 20)
+		p := proc(t, b, "a")
+		p.append(1, []byte("result"))
+		p.finish(ExitInfo{Code: 0})
+		p.ended = time.Now().Add(-6 * time.Minute)
+		b.prune()
+		t.Logf("disk %d MB: kept=%v", mb, b.procs["a"] != nil)
+	}
+}

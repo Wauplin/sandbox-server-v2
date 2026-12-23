@@ -2,6 +2,7 @@ package server
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -116,14 +118,31 @@ func (s *Server) guardMemory() {
 			continue
 		}
 		s.mu.Lock()
-		var worst *Sandbox
-		var most int64
+		boxes := make([]*Sandbox, 0, len(s.boxes))
 		for _, b := range s.boxes {
-			if n := s.usage(b); n > most {
-				worst, most = b, n
-			}
+			boxes = append(boxes, b)
 		}
 		s.mu.Unlock()
+		sizes := make([]int64, len(boxes))
+		var wg sync.WaitGroup
+		slots := make(chan struct{}, 8)
+		for i, b := range boxes {
+			wg.Add(1)
+			slots <- struct{}{}
+			go func() {
+				sizes[i] = s.usage(b)
+				<-slots
+				wg.Done()
+			}()
+		}
+		wg.Wait()
+		var worst *Sandbox
+		var most int64
+		for i, b := range boxes {
+			if sizes[i] > most {
+				worst, most = b, sizes[i]
+			}
+		}
 		if worst == nil {
 			continue
 		}
@@ -139,7 +158,9 @@ func (s *Server) guardMemory() {
 
 // usage is the memory of a sandbox in bytes, as its kernel counts it.
 func (s *Server) usage(b *Sandbox) int64 {
-	out, err := s.runsc("events", "-stats", b.ID).Output()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	out, err := s.runscCtx(ctx, "events", "-stats", b.ID).Output()
 	if err != nil {
 		return 0
 	}

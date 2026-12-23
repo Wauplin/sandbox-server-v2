@@ -96,6 +96,9 @@ def main() -> None:
         sys.exit(_run(a) or 0)
     except SandboxError as exc:
         sys.exit(f"Error: {exc}")
+    except BrokenPipeError:  # `sbx exec … | head`
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        sys.exit(141)
 
 
 def policy(text: str | None):

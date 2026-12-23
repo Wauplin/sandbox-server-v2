@@ -1,0 +1,39 @@
+BUG  download of a link to a directory is empty, without an error: []
+     (dir_link 0.6 s)
+BUG  download of a directory that holds an absolute link fails: AbsoluteLinkError: 'b' is a link to an absolute path; got ['a']
+     (abs_link 0.4 s)
+ERR  early_kill: SandboxError: 500: exit status 128
+     (early_kill 1.1 s)
+     missing cwd: ExecResult(exit_code=128, stdout='', stderr='executing processes for container: executing command "/bin/sh -c pwd" in sandbox: failed to find initial working directory "/not/there": no such file or directory\n', reason='exited', detail='')
+     (workdir 0.3 s)
+     tty as nobody: '/dev/pts/0\r\nnobody\r\n40 120\r\ncrw------- 1 root root 136, 0 Dec 23 00:07 /dev/pts/0\r\nx\r\ndevtty\r\n' exited 0
+BUG  closing stdin of a terminal does not end cat: 
+     tty timeout: timeout 0
+0
+
+     tty yes after INT running: False {'code': 130, 'reason': 'exited'}
+     (tty 10.2 s)
+     TERM handled, exit 0: ExecResult(exit_code=0, stdout='bye\n', stderr='Terminated\n', reason='killed', detail='')
+     TERM ignored: ExecResult(exit_code=0, stdout='done\n', stderr='', reason='killed', detail='')
+     (term_reason 5.5 s)
+     read refused 400: open /home/alice/l: permission denied
+     write refused 400: open /home/alice/l: permission denied
+     write new refused 400: open /home/alice/d/r/new: permission denied
+     delete refused 400: lstat /home/alice/d/r/s: permission denied
+     list refused 400: open /home/alice/d/r: permission denied
+     mode allowed b''
+     caps of alice: CapInh:	00000000adacf5ff
+CapPrm:	0000000000000000
+CapEff:	0000000000000000
+CapBnd:	00000000adacf5ff
+CapAmb:	0000000000000000
+-rwsrwxrwx 1 alice alice  1 Dec 23 00:07 /home/alice/suid
+
+
+     (links 1.2 s)
+BUG  a sparse file costs the client memory and disk: 300 MB hole: peak memory 34 -> 634 MB, 300 MB written, 34 s
+     (sparse 33.7 s)
+BUG  run() keeps all output: 99 M characters with emoji: peak memory 634 -> 826 MB
+     (emoji 5.4 s)
+held output cut on a busy host: {60000: 200}
+     (drain 192.1 s)

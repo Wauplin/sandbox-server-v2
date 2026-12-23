@@ -1,0 +1,81 @@
+config-null: create 0.2s
+      id 0.2s 0 exited 'uid=0(root) gid=0\n/\ntotal 13\ndrwxr-xr-x    1 root     0              100 Dec 23 00:09 .\ndrwxr-xr-x    1 root     0              140 Dec 23 00:09 ..\n-rw-r--r--    1 root     0                8 Dec 23 00:09 hostname\n-rw-r--r--    1 root     0               79 De' ''
+      root 0.2s 0 exited '0\nbin\ndev\netc\nproc\nsys\ntmp\nnameserver 192.0.2.1\nsearch jobs.svc.cluster.local svc.cluster.local cluster.local ec2.internal\n' ''
+      stat 0.2s   "{'name': 'busybox', 'path': '/bin/busybox', 'type': 'file', 'size': 1239304, 'mode': '0755', 'uid': 0, 'gid': 0, 'mtime': 0}" ''
+config-types: create 0.5s REFUSED 400: pulling localhost:5000/evil:config-types: pull localhost:5000/evil:config-types: bad image config: json: cannot unmarshal string into Go struct field .config.Env of type []string
+env-long: create 0.5s
+      id 0.1s -1 start_failed '' ''
+      root 0.1s -1 start_failed '' ''
+      stat 0.1s   "{'name': 'busybox', 'path': '/bin/busybox', 'type': 'file', 'size': 1239304, 'mode': '0755', 'uid': 0, 'gid': 0, 'mtime': 0}" ''
+env-many: create 0.8s
+      id 0.1s -1 start_failed '' ''
+      root 0.1s -1 start_failed '' ''
+      stat 0.2s   "{'name': 'busybox', 'path': '/bin/busybox', 'type': 'file', 'size': 1239304, 'mode': '0755', 'uid': 0, 'gid': 0, 'mtime': 0}" ''
+env-nul: create 0.5s
+      id 0.2s -1 start_failed '' ''
+      root 0.2s -1 start_failed '' ''
+      stat 0.1s   "{'name': 'busybox', 'path': '/bin/busybox', 'type': 'file', 'size': 1239304, 'mode': '0755', 'uid': 0, 'gid': 0, 'mtime': 0}" ''
+env-odd: create 0.5s
+      id 0.3s 128 exited '' 'executing processes for container: executing command "/.sbx-guest/guest exec -user -tty=true -tty=false -- /bin/sh -c id; pwd; ls -la /etc | head -5" in sandbox'
+      root 0.3s 128 exited '' 'executing processes for container: executing command "/bin/sh -c id -u; ls /; cat /etc/resolv.conf | head -2" in sandbox: failed to find initial working directo'
+      stat 0.1s ERROR 400: unknown user "-tty=true"
+etc-dangling: create 0.2s REFUSED 500: starting sandbox: setup: exit status 1: mkdir /etc: file exists
+etc-file: create 0.2s REFUSED 500: starting sandbox: setup: exit status 1: mkdir /etc: not a directory
+etc-link: create 0.2s
+      id 0.2s 0 exited 'uid=0 gid=0\n/\nlrwxrwxrwx    1 0        0               20 Jan  1  1970 /etc -> /proc/self/cwd/../..\n' ''
+      root 0.2s 0 exited '0\nbin\ndev\netc\nhostname\nhosts\nproc\nresolv.conf\nsys\ntmp\nnameserver 192.0.2.1\nsearch jobs.svc.cluster.local svc.cluster.local cluster.local ec2.internal\n' ''
+      stat 0.2s   "{'name': 'busybox', 'path': '/bin/busybox', 'type': 'file', 'size': 1239304, 'mode': '0755', 'uid': 0, 'gid': 0, 'mtime': 0}" ''
+guest-abs: create 0.1s REFUSED 500: mkdirat .sbx-guest: statat .sbx-guest: path escapes from parent
+guest-dangling: create 0.2s REFUSED 500: starting sandbox: exit status 128: running container: starting container: starting root container: starting sandbox: creating process: failed to load /.sbx-guest/guest: no such file or directory
+guest-file: create 0.1s REFUSED 500: mkdirat .sbx-guest: file exists
+guest-hard: create 0.2s REFUSED 500: starting sandbox: setup: exit status 128: executing processes for container: cannot execute in container "eb5d684c497e" in state stopped
+guest-in: create 0.2s
+      id 0.2s 0 exited 'uid=0(root) gid=0\n/\ntotal 13\ndrwxr-xr-x    1 root     0              100 Dec 23 00:09 .\ndrwxr-xr-x    1 root     0              140 Dec 23 00:09 ..\n-rw-r--r--    1 root     0                8 Dec 23 00:09 hostname\n-rw-r--r--    1 root     0               79 De' ''
+      root 0.2s 0 exited '0\nbin\ndev\netc\nproc\nsys\ntmp\nnameserver 192.0.2.1\nsearch jobs.svc.cluster.local svc.cluster.local cluster.local ec2.internal\n' ''
+      stat 0.2s   "{'name': 'busybox', 'path': '/bin/busybox', 'type': 'file', 'size': 1239304, 'mode': '0755', 'uid': 0, 'gid': 0, 'mtime': 0}" ''
+guest-out: create 0.2s REFUSED 500: mkdirat .sbx-guest: statat .sbx-guest: path escapes from parent
+guest-own: create 11.2s REFUSED 500: starting sandbox: setup: signal: killed: 
+Traceback (most recent call last):
+  File "/home/wauplin/.local/share/launchpad-runner/worktrees/bce3a1f4-1ed4-4340-a936-ff484bad3cf5/sandbox-server-v2-launch-sandbox-server-v2-cbabf004/experiments/review2/hostile.py", line 26, in <module>
+    for r in ex.map(one, sorted(names)): print(r, flush=True)
+             ~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 639, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 311, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 395, in __get_result
+    raise self._exception
+  File "/usr/lib/python3.14/concurrent/futures/thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "/usr/lib/python3.14/concurrent/futures/thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "/home/wauplin/.local/share/launchpad-runner/worktrees/bce3a1f4-1ed4-4340-a936-ff484bad3cf5/sandbox-server-v2-launch-sandbox-server-v2-cbabf004/experiments/review2/hostile.py", line 18, in one
+    try: r = f(); out.append(f"{label} {time.time()-t:.1f}s {getattr(r,'exit_code','')} {getattr(r,'reason','')} {str(getattr(r,'stdout',r))[:260]!r} {getattr(r,'stderr','')[:160]!r}")
+             ~^^
+  File "/home/wauplin/.local/share/launchpad-runner/worktrees/bce3a1f4-1ed4-4340-a936-ff484bad3cf5/sandbox-server-v2-launch-sandbox-server-v2-cbabf004/experiments/review2/hostile.py", line 15, in <lambda>
+    "stat": lambda: b.files._call("GET", "stat", "/bin/busybox", retry=False)}.items():
+                    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/wauplin/.local/share/launchpad-runner/worktrees/bce3a1f4-1ed4-4340-a936-ff484bad3cf5/sandbox-server-v2-launch-sandbox-server-v2-cbabf004/experiments/review2/../../client/sbx/api.py", line 413, in _call
+    return self._s._http.call(
+           ~~~~~~~~~~~~~~~~~~^
+        method, f"{self._s._path}/files/{op}", params={"path": path, **params}, body=body, retry=retry
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/wauplin/.local/share/launchpad-runner/worktrees/bce3a1f4-1ed4-4340-a936-ff484bad3cf5/sandbox-server-v2-launch-sandbox-server-v2-cbabf004/experiments/review2/../../client/sbx/transport.py", line 148, in call
+    return json.loads(data) if kind.startswith("application/json") and data else data
+           ~~~~~~~~~~^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)

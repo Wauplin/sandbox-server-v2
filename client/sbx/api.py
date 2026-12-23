@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import http.client
-import io
 import json
 import os
 import secrets as _secrets
 import tarfile
 import tempfile
 import time
+import warnings
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -19,8 +19,10 @@ from .transport import Http, SandboxError, hf_token
 ENDPOINT = os.environ.get("HF_ENDPOINT", "https://huggingface.co")
 PORT = 49983
 CHUNK = 16 * 1024 * 1024
+MAX_OUTPUT = 64 * 1024 * 1024  # characters of stdout, and of stderr, that a result keeps
+MAX_FILE = 16 * 1024**3  # a sandbox can show a file of any size: 1 TB of zeros costs it nothing
 # Where the server binaries live: a bucket, mounted read-only in the Job.
-DIST = os.environ.get("SBX_DIST", "Wauplin/sbx2-dev/v0.1")
+DIST = os.environ.get("SBX_DIST", "Wauplin/sbx2-dev/v0.2")
 
 # The binaries are copied out of the mount: a sandbox must not depend on it.
 _BOOT = """set -e
@@ -45,6 +47,7 @@ class ExecResult:
     stderr: str
     reason: str = "exited"  # exited, timeout, killed, out_of_memory, sandbox_died, start_failed
     detail: str = ""
+    truncated: bool = False  # past `max_output`; callbacks got it all
 
     @property
     def ok(self) -> bool:
@@ -182,10 +185,13 @@ class Host:
         gpu: bool | None = None,
         name: str | None = None,
         snapshot: str | None = None,
+        volumes: bool | None = None,
     ) -> "Sandbox":
+        """`image` None: the image of the Job. `volumes` False hides the volumes of the Job from this sandbox."""
         body = {
             "image": image, "env": env, "user": user, "workdir": workdir, "network": network,
             "memory_mb": memory_mb, "cpus": cpus, "disk_mb": disk_mb, "gpu": gpu, "name": name, "snapshot": snapshot,
+            "volumes": volumes,
             "key": _secrets.token_hex(16),  # makes the request safe to repeat
         }  # fmt: skip
         info = self.http.call("POST", "/v2/sandboxes", body={k: v for k, v in body.items() if v is not None}, retry=True)
@@ -235,8 +241,8 @@ class Process:
         data = data.encode() if isinstance(data, str) else data
         self.sandbox._http.call("POST", f"{self._path}/stdin", params={"close": "true" if close else None}, body=data)
 
-    def wait(self, on_stdout=None, on_stderr=None) -> ExecResult:
-        return self.sandbox._collect(self.id, None, on_stdout, on_stderr)
+    def wait(self, on_stdout=None, on_stderr=None, max_output: int = MAX_OUTPUT) -> ExecResult:
+        return self.sandbox._collect(self.id, None, on_stdout, on_stderr, max_output)
 
 
 class Sandbox:
@@ -269,8 +275,12 @@ class Sandbox:
         check: bool = True,
         on_stdout: Callable[[str], None] | None = None,
         on_stderr: Callable[[str], None] | None = None,
+        max_output: int = MAX_OUTPUT,
     ) -> ExecResult:
-        """Run a command to its end. A lost connection resumes where it stopped: no output is lost or repeated."""
+        """Run a command to its end. A lost connection resumes where it stopped: no output is lost or repeated.
+
+        When a callback raises, or on Ctrl-C, the command is killed.
+        """
         # The id makes the request safe to repeat.
         body = self._exec_body(cmd, id=_secrets.token_hex(16), user=user, env=env, cwd=cwd, timeout=timeout, stdin=stdin)
         response = self._http.open("POST", f"{self._path}/exec", body=body, retry=True)
@@ -278,7 +288,17 @@ class Sandbox:
             data = response.read()
             self._http.done(response)
             raise self._http.error(response.status, data)
-        result = self._collect(response.headers["X-Process-Id"], response, on_stdout, on_stderr)
+        pid = response.headers["X-Process-Id"]
+        try:
+            result = self._collect(pid, response, on_stdout, on_stderr, max_output)
+        except SandboxError:
+            raise
+        except BaseException:
+            try:
+                Process(self, pid).kill()
+            except SandboxError:
+                pass
+            raise
         if check and not result.ok:
             raise CommandError(result)
         return result
@@ -297,47 +317,69 @@ class Sandbox:
     def _exec_body(cmd, **kwargs) -> dict[str, Any]:
         return {"cmd": cmd, **{k: v for k, v in kwargs.items() if v is not None}}
 
-    def _collect(self, pid: str, response, on_stdout, on_stderr) -> ExecResult:
+    def _collect(self, pid: str, response, on_stdout, on_stderr, max_output: int = MAX_OUTPUT) -> ExecResult:
         import codecs
 
         decoders = {kind: codecs.getincrementaldecoder("utf-8")("replace") for kind in (_STDOUT, _STDERR)}
         parts: dict[int, list[str]] = {_STDOUT: [], _STDERR: []}
+        room = {_STDOUT: max_output, _STDERR: max_output}
         callbacks = {_STDOUT: on_stdout, _STDERR: on_stderr}
+        for kind, data in self._frames(pid, response):
+            if kind == _EXIT:
+                info = json.loads(data)
+                out, err = ("".join(parts[k]) for k in (_STDOUT, _STDERR))
+                truncated = min(room.values()) < 0
+                return ExecResult(info["code"], out, err, info["reason"], info.get("detail", ""), truncated)
+            text = decoders[kind].decode(data)
+            if text and room[kind] >= 0:
+                parts[kind].append(text[: room[kind]])
+                room[kind] -= len(text)
+                if room[kind] < 0:
+                    parts[kind].append(f"\n[sbx: only the first {max_output} characters are kept]\n")
+            if callbacks[kind] and text:
+                callbacks[kind](text)
+        raise AssertionError("unreachable")
+
+    def _frames(self, pid: str, response):
+        """The output of a process, up to its exit frame. A lost connection resumes where it stopped."""
         offset, failures = 0, 0
-        while True:
-            try:
-                if response is None:
-                    response = self._http.open("GET", f"{self._path}/processes/{pid}/output", params={"offset": offset})
-                    if response.status >= 400:
-                        raise self._http.error(response.status, response.read())
-                while True:
+        try:
+            while True:
+                try:
+                    if response is None:
+                        path = f"{self._path}/processes/{pid}/output"
+                        response = self._http.open("GET", path, params={"offset": offset})
+                        if response.status >= 400:
+                            raise self._http.error(response.status, response.read())
                     head = _exactly(response, 5)
                     kind, data = head[0], _exactly(response, int.from_bytes(head[1:], "big"))
                     failures = 0
-                    if kind == _PING:  # not in the log
-                        continue
-                    offset += 5 + len(data)
-                    if kind == _EXIT:
-                        info = json.loads(data)
+                except SandboxError as exc:
+                    if exc.status in (400, 401):
+                        raise
+                    raise SandboxError(f"Lost process {pid}: {exc}", exc.status) from exc
+                except (OSError, EOFError, http.client.HTTPException) as exc:
+                    if response is not None:
+                        response.sbx_conn.close()
+                    response, failures = None, failures + 1
+                    if failures > 8 or self.host.ended():
+                        raise SandboxError(f"Lost the connection to process {pid}: {exc!r}. {self._why()}") from exc
+                    time.sleep(min(0.1 * 2**failures, 10))
+                    continue
+                if kind == _PING:  # not in the log
+                    continue
+                offset += 5 + len(data)
+                if kind == _EXIT:
+                    try:
                         response.read()
                         self._http.done(response)
-                        out, err = ("".join(parts[k]) for k in (_STDOUT, _STDERR))
-                        return ExecResult(info["code"], out, err, info["reason"], info.get("detail", ""))
-                    text = decoders[kind].decode(data)
-                    parts[kind].append(text)
-                    if callbacks[kind] and text:
-                        callbacks[kind](text)
-            except SandboxError as exc:
-                if exc.status in (400, 401):
-                    raise
-                raise SandboxError(f"Lost process {pid}: {exc}", exc.status) from exc
-            except (OSError, EOFError, http.client.HTTPException) as exc:
-                if response is not None:
-                    response.sbx_conn.close()
-                response, failures = None, failures + 1
-                if failures > 8 or self.host.ended():
-                    raise SandboxError(f"Lost the connection to process {pid}: {exc!r}. {self._why()}") from exc
-                time.sleep(min(0.1 * 2**failures, 10))
+                        response = None
+                    except (OSError, http.client.HTTPException):
+                        pass  # the result is complete
+                yield kind, data
+        finally:
+            if response is not None:
+                response.sbx_conn.close()
 
     def _why(self) -> str:
         """What the platform says about the Job, for errors where the server is gone."""
@@ -409,13 +451,14 @@ class Files:
     def __init__(self, sandbox: Sandbox):
         self._s = sandbox
 
-    def _call(self, method: str, op: str, path: str, *, body=None, retry=True, **params):
+    def _call(self, method: str, op: str, path: str, *, body=None, retry=True, limit=64 << 20, into=None, **params):
         return self._s._http.call(
-            method, f"{self._s._path}/files/{op}", params={"path": path, **params}, body=body, retry=retry
-        )
+            method, f"{self._s._path}/files/{op}", params={"path": path, **params}, body=body, retry=retry,
+            limit=limit, into=into,
+        )  # fmt: skip
 
-    def read(self, path: str, user: str | None = None) -> bytes:
-        return self._call("GET", "read", path, user=user)
+    def read(self, path: str, user: str | None = None, *, max_bytes: int = 1 << 30) -> bytes:
+        return self._call("GET", "read", path, user=user, limit=max_bytes)
 
     def read_text(self, path: str) -> str:
         return self.read(path).decode()
@@ -469,21 +512,29 @@ class Files:
         with ThreadPoolExecutor(8) as pool:
             list(pool.map(send, range(0, size, CHUNK)))
 
-    def download(self, path: str, local: str | Path) -> None:
-        """Download a file (in parallel chunks when large) or a directory."""
+    def download(self, path: str, local: str | Path, *, max_bytes: int = MAX_FILE) -> None:
+        """Download a file (in parallel chunks when large) or a directory.
+
+        Links of a directory that point outside of it are left out, with a warning.
+        """
         local, info = Path(local), self._call("GET", "stat", path, follow="true")
         if info["type"] == "dir":
             local.mkdir(parents=True, exist_ok=True)
-            with tarfile.open(fileobj=io.BytesIO(self._call("GET", "tar", path))) as tar:
-                tar.extractall(local, filter="data")
+            with tempfile.TemporaryFile() as tmp:
+                self._call("GET", "tar", path, limit=max_bytes, into=tmp)
+                tmp.seek(0)
+                with tarfile.open(fileobj=tmp) as tar:
+                    tar.extractall(local, filter=_safe_member)
             return
         local.parent.mkdir(parents=True, exist_ok=True)
         size = info["size"]
+        if size > max_bytes:
+            raise SandboxError(f"{path} has {size} bytes, more than max_bytes={max_bytes}")
         with local.open("wb") as f:
             f.truncate(size)
 
         def fetch(offset: int) -> None:
-            data = self._call("GET", "read", path, offset=offset, length=CHUNK)
+            data = self._call("GET", "read", path, offset=offset, length=CHUNK, limit=CHUNK)
             if len(data) != min(CHUNK, size - offset):
                 raise SandboxError(f"{path} changed during the download")
             with local.open("r+b") as f:
@@ -492,6 +543,16 @@ class Files:
 
         with ThreadPoolExecutor(8) as pool:
             list(pool.map(fetch, range(0, size, CHUNK)))
+
+
+def _safe_member(member: tarfile.TarInfo, dest: str) -> tarfile.TarInfo | None:
+    try:
+        return tarfile.data_filter(member, dest)
+    except tarfile.FilterError as exc:
+        if not member.issym():
+            raise
+        warnings.warn(f"left out: {exc}", stacklevel=2)
+        return None
 
 
 def _expose(public: bool) -> dict[str, list[int]]:
