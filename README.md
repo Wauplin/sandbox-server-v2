@@ -56,7 +56,7 @@ For a whole benchmark, prefer one fixed date (its release) over `"image"`: a sol
 ```bash
 PYTHONPATH=client:integrations/harbor harbor run -d terminal-bench@2.0 -a oracle -n 32 \
     --env sbx_harbor:SbxEnvironment --ek per_host=4 --ek max_hosts=8 --ek flavor=cpu-upgrade \
-    --ek packages=image      # optional: packages as of the day each task image was built
+    --ek packages=2025-10-31 # optional: packages as of the benchmark release, so old pins resolve
 ```
 
 ## HTTP API
