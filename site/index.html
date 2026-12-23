@@ -14,7 +14,7 @@
     <p class="muted small">Working proof of concept, December 2026. Everything on this page runs today, unless it is marked as a sketch.</p>
   </div>
   <figure>
-<pre class="term"><span class="d"># a new Ubuntu sandbox on a running host: 0.24 s</span>
+<pre class="term"><span class="d"># a new Ubuntu sandbox on a running host: 0.18 s</span>
 $ <b>id</b>
 uid=0(root) gid=0(root) groups=0(root)
 $ <b>apt-get install -y nginx sudo curl</b>
@@ -22,14 +22,14 @@ nginx version: nginx/1.24.0 (Ubuntu)
 $ <b>useradd -m alice &amp;&amp; chown -R alice /srv</b>
 drwxr-xr-x 1 alice root 40 /srv
 
-<span class="d"># now allow pypi.org only, while it runs: 0.12 s</span>
+<span class="d"># now allow pypi.org only, while it runs: 0.16 s</span>
 $ <b>curl -I https://pypi.org</b>
 HTTP/2 200
 $ <b>curl -I https://example.com</b>
 curl: (6) Could not resolve host: example.com
 
-<span class="d"># copy the running machine three times: 0.85 s</span>
-<span class="d"># nginx answers in every copy</span></pre>
+<span class="d"># copy the running machine three times: 0.83 s</span>
+<span class="d"># nginx still answers in the copy</span></pre>
     <figcaption>Shortened from a real session on a cpu-upgrade Job, driven from a laptop in Europe.</figcaption>
   </figure>
 </header>
@@ -71,7 +71,7 @@ curl: (6) Could not resolve host: example.com
     <thead><tr><th></th><th>Dedicated</th><th>Pooled</th></tr></thead><tbody>
     <tr><th>What it is</th><td>One Job, one sandbox</td><td>Many sandboxes on a few Jobs</td></tr>
     <tr><th>Best for</th><td>GPUs, long work, simplicity, strongest separation</td><td>Evaluations, agents, many short tasks</td></tr>
-    <tr><th>Ready in</th><td>5 to 22 s, nearly all of it waiting for the Job. GPU Jobs can queue for longer</td><td><span data-n="create">0.25</span> s when the image is on the host. Otherwise the download: 1 s for Debian, 3.6 s for a typical benchmark image, about 30 s for PyTorch</td></tr>
+    <tr><th>Ready in</th><td>5 to 22 s, nearly all of it waiting for the Job. GPU Jobs can queue for longer</td><td><span data-n="create">0.17</span> s when the image is on the host. Otherwise the download: 1 s for Debian, 3.6 s for a typical benchmark image, about 30 s for PyTorch</td></tr>
     <tr><th>Image</th><td colspan="2">Any public image, a different one per sandbox. In a pool too, which v1 could not do</td></tr>
     <tr><th>Features</th><td colspan="2">The same: root, users, network rules, copies, files, web ports, limits</td></tr>
   </tbody></table></div>
@@ -87,7 +87,7 @@ curl: (6) Could not resolve host: example.com
     <div><dt>Open a web port</dt><dd>Reach a server that runs in the sandbox through the Job's address, with the sandbox's own token.</dd></div>
     <div><dt>Use a GPU</dt><dd>PyTorch computes at full speed on T4 and A10G. For now without copies, and with one sandbox per GPU for untrusted code.</dd></div>
     <div><dt>Set limits that hold</dt><dd>Memory, processors, disk and process count per sandbox. A greedy sandbox ends alone, the others go on.</dd></div>
-    <div><dt>Know why it stopped</dt><dd>“python was killed using 520 MB; the sandbox may use 512 MB”, instead of a lost connection.</dd></div>
+    <div><dt>Know why it stopped</dt><dd>“python was killed using 514 MB; the sandbox may use 512 MB”, instead of a lost connection.</dd></div>
   </dl>
 </section>
 

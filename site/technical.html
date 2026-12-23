@@ -105,6 +105,8 @@
     <tr><th>proot</th><td>No, it pretends</td><td>2.4×</td><td>fails</td><td>No</td><td><code>chown</code> is forgotten, users are not separated</td></tr>
     <tr><th>syd</th><td colspan="4">Does not start in a Job</td><td>Needs namespaces or ptrace features that are missing</td></tr>
   </tbody></table></div>
+  <h3 style="margin-top:2.6rem">What reviewing it taught us</h3>
+  <p style="margin-top:1rem">We asked an agent that had not written the code to break it. It found no way out of a sandbox and no way around the network rules. It did break the server: one hostile sandbox could exhaust the Job's memory, and dead processes piled up until a host stopped working after about 580 sandboxes. Both are fixed, with tests. A host now survives 700 sandboxes in 36 s, 12 at a time.</p>
   <h3 style="margin-top:2.6rem">Smaller ideas we dropped</h3>
   <ul class="plain" style="margin-top:1rem">
     <li><b>Reading images file by file from a bucket.</b> 63 ms per small file, and a bucket keeps no owners or permissions.</li>
@@ -119,7 +121,8 @@
   <div class="head"><h2>Known gaps</h2></div>
   <ul class="plain" id="gaps-list">
     <li>x86-64 only. Public images only: the registry client can log in, but the API has no field for it yet.</li>
-    <li>If the Job is lost, its sandboxes and snapshots are lost.</li>
+    <li>If the Job is lost, its sandboxes and snapshots are lost. The client then says so, with the Job's status. Without that, the Jobs proxy answers “400: The endpoint is paused”, much like the error reported on v1.</li>
+    <li>Disk limits are per sandbox. Together, many sandboxes can still fill the Job's disk.</li>
     <li>Processor limits are whole cores, chosen at random. There is no fair share, and no limit on disk or network bandwidth.</li>
     <li>No KVM, FUSE or loop devices inside. Docker inside a sandbox was not tried.</li>
     <li>One person's exploration with AI agents, tested for hours, not months.</li>
