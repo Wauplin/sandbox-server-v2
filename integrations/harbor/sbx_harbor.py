@@ -25,8 +25,15 @@ from sbx import Pool, Sandbox
 
 _pools: dict[tuple, Pool] = {}
 _lock = threading.Lock()
-# Creations wait for a free place. On asyncio's few shared threads they would block the kills that free one.
-_creators = ThreadPoolExecutor(256, thread_name_prefix="sbx-create")
+# A call holds its thread as long as the command runs. asyncio.to_thread has only CPUs + 4 of them: with
+# more tasks than that, the others would wait while their own time limits go on. Creations, which wait for
+# a free place, have their own threads so that they never block the calls that free one.
+_creators = ThreadPoolExecutor(512, thread_name_prefix="sbx-create")
+_callers = ThreadPoolExecutor(512, thread_name_prefix="sbx-call")
+
+
+def _call(function, *args, **kwargs):
+    return asyncio.get_running_loop().run_in_executor(_callers, functools.partial(function, *args, **kwargs))
 
 
 def _pool(**options) -> Pool:
@@ -90,10 +97,10 @@ class SbxEnvironment(BaseEnvironment):
     async def stop(self, delete: bool) -> None:
         box, self._box = self._box, None
         if box and delete:
-            await asyncio.to_thread(box.kill)
+            await _call(box.kill)
 
     async def _apply_network_policy(self, network_policy) -> None:
-        await asyncio.to_thread(self._box.set_network, self._policy(network_policy))
+        await _call(self._box.set_network, self._policy(network_policy))
 
     async def exec(self, command: str, cwd: str | None = None, env: dict[str, str] | None = None,
                    timeout_sec: int | None = None, user: str | int | None = None) -> ExecResult:  # fmt: skip
@@ -103,7 +110,7 @@ class SbxEnvironment(BaseEnvironment):
         def forward(stream: str):
             return emit and (lambda text: asyncio.run_coroutine_threadsafe(emit(text, stream), loop).result())
 
-        result = await asyncio.to_thread(
+        result = await _call(
             self._box.run, ["/bin/bash", "-c", command], cwd=cwd or self.task_env_config.workdir,
             env=self._merge_env(env) or None, timeout=timeout_sec, user=None if user is None else str(user),
             check=False, on_stdout=forward("stdout"), on_stderr=forward("stderr"),
@@ -115,13 +122,13 @@ class SbxEnvironment(BaseEnvironment):
         return ExecResult(stdout=result.stdout, stderr=result.stderr, return_code=result.exit_code)
 
     async def upload_file(self, source_path: Path | str, target_path: str) -> None:
-        await asyncio.to_thread(self._box.files.upload, source_path, target_path)
+        await _call(self._box.files.upload, source_path, target_path)
 
     async def upload_dir(self, source_dir: Path | str, target_dir: str) -> None:
-        await asyncio.to_thread(self._box.files.upload, source_dir, target_dir)
+        await _call(self._box.files.upload, source_dir, target_dir)
 
     async def download_file(self, source_path: str, target_path: Path | str) -> None:
-        await asyncio.to_thread(self._box.files.download, source_path, target_path)
+        await _call(self._box.files.download, source_path, target_path)
 
     async def download_dir(self, source_dir: str, target_dir: Path | str) -> None:
-        await asyncio.to_thread(self._box.files.download, source_dir, target_dir)
+        await _call(self._box.files.download, source_dir, target_dir)

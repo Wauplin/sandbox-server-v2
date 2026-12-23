@@ -261,3 +261,6 @@ An agent that had not written the code attacked it. The sandbox boundary, tokens
 - `tests/run.sh`: 7 of 7 files pass, each on its own Job, GPU included. Go tests pass.
 - `bench/product` (p50, cpu-basic / cpu-upgrade; round trip 117 / 116 ms): warm create 165 / 179 (46 / 62 on the host; it was 231 / 253 with a registry request per create), exec 158 / 158, snapshot 124 / 127, restore 170 / 167 ms, 20 creates at once 1.3 / 0.8 s. Host ready: 22 / 18 s this time, against 5 s earlier in the evening; all of the difference is Job scheduling.
 - `bench/isolation` (`results/v0.1.*`, 3 repetitions between two native runs).
+
+## 2026-12-23 · The Harbor plug-in starved its own tasks
+It used `asyncio.to_thread`, which has CPUs + 4 threads: 12 on the laptop that ran the benchmark, for 32 tasks. A long command holds its thread, so other tasks waited for one while their own time limits went on. Seen in a third full run (stopped, not counted): one task sat 7 minutes in "Collecting artifacts". **The first two full runs had this flaw as well, so their time-outs are not a fair measure of the sandbox.** Now the plug-in has its own threads.
