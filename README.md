@@ -4,6 +4,8 @@ Sandboxes on Hugging Face Jobs where code is **really root**: `apt-get`, `su`, `
 
 A proof of concept, self-contained: a server in Go, a Python client and a command line without dependencies, and a [Harbor](https://github.com/laude-institute/harbor) environment.
 
+The website (private): https://huggingface.co/spaces/Wauplin/sandbox-server-v2. Its three pages are the product vision, how it works, and everything for agents. To update it: `uv run --with markdown site/build.py`, then upload `site/` without `build.py`, `text.json` and the template.
+
 ## Quick start
 You need a Hugging Face login that may run Jobs (`HF_TOKEN`, or the one saved by `hf auth login`).
 

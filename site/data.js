@@ -7,12 +7,12 @@ const DATA = {
  },
  "proof": [
   [
-   "78 of 87",
+   "78 of 89",
    "tasks pass through Harbor on v2"
   ],
   [
    "81 of 89",
-   "pass on a plain Job: the best possible score here"
+   "pass on a plain Job, without Harbor"
   ],
   [
    "1.4×",
@@ -20,9 +20,9 @@ const DATA = {
   ]
  ],
  "text": {
-  "proof-text": "one tasks pass on a plain Job but not on v2: <code>schemelike-metacircular-eval</code>. Both compare or limit running times, and lose to the overhead of the extra kernel. The other failures also happen on a plain Job, for instance because a package has left the web. No task fails because of a missing right, which was the problem with v1.",
+  "proof-text": "On a plain Job, 81 pass: that is the best possible score here. The three tasks we lose are about speed: <code>portfolio-optimization</code>, <code>query-optimize</code>, <code>schemelike-metacircular-eval</code>. They have a time limit or compare two speeds, and the extra kernel costs time. The other failures also happen on a plain Job, for instance because a package has left the web. No task fails because of a missing right, which was the problem with v1.",
   "costs": "<li><b>Speed.</b> Computing runs at full speed, or close to it when it uses every core. Work with many small programs or files is slower: installing packages takes about 1.8 times as long. A typical benchmark task takes 1.4 times as long.</li><li><b>One more part to maintain.</b> We depend on gVisor, with our own changes.</li><li><b>Memory.</b> At most about 50 MB per idle sandbox.</li><li><b>GPU separation is weaker.</b> The graphics driver is shared with the machine.</li><li><b>A sandbox lives as long as its Job.</b> If the Job is lost, so are its files and copies.</li>",
-  "tasks-text": "We ran the reference solution of each task twice, on a plain Job and in a sandbox, on cpu-upgrade. The median task takes 1.4 times as long, and one in ten takes more than 1.9 times. Through the real Harbor, 78 of 87 pass."
+  "tasks-text": "We ran the reference solution of each task on a plain Job and in a sandbox, on cpu-upgrade. The median task takes 1.4 times as long, and one in ten takes more than 1.9 times. Here 79 pass in a sandbox. Through Harbor it is 78 of 89: four sandboxes share a Job there, and its version of one task has a shorter limit. A longer time limit is the remedy for the tasks we lose."
  },
  "latency": {
   "type": "bars",

@@ -45,7 +45,7 @@ fill = {"PASSED": passed, "TOTAL": total, "NATIVE": native_ok, "TASKS": len(task
 text = {k: re.sub(r"\{([A-Z0-9]+)\}", lambda m: str(fill[m[1]]), v) for k, v in text.items()}
 data = {
     "numbers": {"rtt": rtt, "create": f"{prod['create_warm_ms']['p50'] / 1000:.2f}", "twenty": f"{min(prod['20_at_once_ms'], up['20_at_once_ms']) / 1000:.1f} to {max(prod['20_at_once_ms'], up['20_at_once_ms']) / 1000:.1f}"},
-    "proof": [[f"{passed} of {total}", "tasks pass through Harbor on v2"], [f"{native_ok} of {len(tasks)}", "pass on a plain Job: the best possible score here"], [f"{fill['MEDIAN']}×", "median duration of a task, compared with a plain Job"]],
+    "proof": [[f"{passed} of {total}", "tasks pass through Harbor on v2"], [f"{native_ok} of {len(tasks)}", "pass on a plain Job, without Harbor"], [f"{fill['MEDIAN']}×", "median duration of a task, compared with a plain Job"]],
     "text": text,
     "latency": {"type": "bars", "unit": " ms", "max": 260, "ticks": [0, 50, 100, 150, 200, 250], "stacked": ["Round trip to the Job", "Work on the Job"], "head": ["Call", "Round trip", "Work"], "label": "Median latency of calls", "rows": latency},
     "slowdown": {"type": "bars", "unit": "×", "max": 8, "ticks": [0, 2, 4, 6, 8], "ref": [1, "same as without a sandbox"], "head": ["Work", "Time, relative"], "label": "Slowdown by kind of work", "rows": slow},

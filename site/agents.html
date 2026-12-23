@@ -100,12 +100,15 @@
 <h2>Traps for the next agent</h2>
 <ul>
 <li><code>--allow-suid</code> must be on, or <code>sudo</code> fails inside.</li>
-<li><code>/etc/hosts</code>, <code>hostname</code> and <code>resolv.conf</code> are platform mounts, hidden from the sandbox: the server binds its own.</li>
+<li><code>/etc/hosts</code>, <code>hostname</code> and <code>resolv.conf</code> are platform mounts, hidden from the sandbox: the helper writes the sandbox's own.</li>
 <li><code>--nested-hide</code> paths must exist at start and must not be replaced later.</li>
 <li>Never replace files under a <code>SBX_DIST</code> prefix in use: new hosts of a running pool would mix builds.</li>
 <li>The first process of a sandbox must reap children, or zombies fill its process limit.</li>
 <li>Results in <code>bench/tasks</code>: use the <code>pass</code> field. <code>reward</code> is a string, and <code>"0"</code> is true in Python.</li>
 <li><code>schemelike-metacircular-eval</code> prints a mismatch when it in fact timed out.</li>
+<li>A write to the root of a sandbox goes to its private layer: anything of the Job that it must change needs a mount in <code>writeBundle</code>, as volumes have.</li>
+<li>Docker inside needs <code>--allow-packet-socket-write</code> (<code>docs/COMPAT.md</code>).</li>
+<li>Give each helper agent its own clone. One ran <code>cp -r</code> on a symlink and edited the real tree.</li>
 <li>Job start time changes by a factor of 3 within an evening. Compare in the same minute, or do not compare.</li>
 </ul>
 <h2>If you continue</h2>
@@ -564,7 +567,7 @@ tests/run.sh             # end to end, one real Job per file, all at once; or na
 <td><code>compile-compcert</code></td>
 <td>fail</td>
 <td>fail</td>
-<td><strong>Time.</strong> Native 1654 s, limit 2400 s; both sandboxes were stopped at 2400 s while still compiling Coq files. A repeat with a tripled limit was cut after about 44 minutes, still running, so the real duration is unknown.</td>
+<td><strong>Time.</strong> Native 1654 s, limit 2400 s; both sandboxes were stopped at 2400 s while still compiling Coq files. A repeat with a tripled limit was cut after about 44 minutes, still running, so the real duration is unknown. Through Harbor it passed once, on v0.2, in 2381 s.</td>
 </tr>
 <tr>
 <td><code>schemelike-metacircular-eval</code></td>
@@ -1300,6 +1303,15 @@ python bench/tasks/run.py --summary
 <ul>
 <li>79 of 89 in the hardened build with our own runner, 81 natively. No failure for lack of a right. Median 1.37x the native time, p90 1.91x.</li>
 <li>Docker Compose works inside a sandbox with <code>--allow-packet-socket-write</code> (<code>experiments/docker_compose.py</code>, through <code>sbxd</code> v0.2), and containers follow live network rules. It stays off by default: raw packets only reach our gateway, but nobody attacked it with them.</li>
+</ul>
+<h2>2026-12-23 · terminal-bench 2 through Harbor, final runs (plug-in with its own threads)</h2>
+<p>89 tasks, 32 at once, 4 per cpu-upgrade Job, reference solutions, about 40 minutes each, nearly all of them waiting for <code>compile-compcert</code>.</p>
+<ul>
+<li><strong>v0.1: 77 of 89. v0.2: 78 of 89</strong> (<code>bench/harbor/results/</code>). The same 8 fail as on a plain Job.</li>
+<li><code>compile-compcert</code> (limit 2400 s): stopped on v0.1, passed on v0.2 in 2381 s, once its host was nearly empty. gVisor is the same in both, so it is at the edge, not fixed.</li>
+<li>Lost on time in both: <code>query-optimize</code> (900 s for the verifier, which takes 868 s natively), <code>schemelike-metacircular-eval</code> (60 s per program).</li>
+<li>Lost once each: <code>bn-fit-modify</code> on v0.1 (its test compares random samples: 17.6% of failures in a simulation), <code>portfolio-optimization</code> on v0.2 (compares two speeds, at the edge; four sandboxes share the machine).</li>
+<li>So the plug-in's lack of threads was not what cost those tasks. It did cost time: 54 tasks took 7 minutes before, 46 took less than 2 after.</li>
 </ul></article>
 <article class="doc" id="ledger"><h1>Ledger: agents, tokens, cost</h1>
 <p>One lead and nine subagents, all Opus 5.6 (medium effort for the subagents), 22 and 23 December 2026. Exact counts from the session transcripts (<code>scripts/agentcost.py</code>).</p>
@@ -1321,11 +1333,11 @@ python bench/tasks/run.py --summary
 <td>0</td>
 <td>lead</td>
 <td>direction, server, client, tests, Harbor runs, site</td>
-<td>142</td>
-<td>283,784</td>
-<td>0.97 M</td>
-<td>33.0 M</td>
-<td>$20.04</td>
+<td>151</td>
+<td>290,090</td>
+<td>0.99 M</td>
+<td>35.5 M</td>
+<td>$20.86</td>
 </tr>
 <tr>
 <td>1</td>
@@ -1421,19 +1433,61 @@ python bench/tasks/run.py --summary
 <td></td>
 <td><strong>all</strong>, before the last steps of the lead</td>
 <td></td>
-<td>476</td>
-<td>974,753</td>
-<td>6.26 M</td>
-<td>88.8 M</td>
-<td><strong>$71.49</strong></td>
+<td>485</td>
+<td>981,059</td>
+<td>6.29 M</td>
+<td>91.4 M</td>
+<td><strong>$72.32</strong></td>
 </tr>
 </tbody>
 </table>
 <ul>
-<li><strong>List price</strong> is what the API would charge. The work ran on a subscription: it took about 5 points of its weekly quota (23% → 28%).</li>
+<li><strong>List price</strong> is what the API would charge. The work ran on a subscription: it took about 4 points of its weekly quota (23% → 27%).</li>
 <li>Agent 5 cost as much as the lead because it waited for long Jobs: each wake-up after more than 5 minutes sent its whole context again. For such waits, let the lead wait and resume the agent once.</li>
-<li><strong>Jobs:</strong> see the end of this file (<code>scripts/jobcost.py</code>).</li>
-</ul></article>
+<li><strong>Jobs</strong> (<code>scripts/jobcost.py</code>), at the prices of <code>hf jobs hardware</code>: 741 Jobs, 34 hours, <strong>$2.26</strong>.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Flavor</th>
+<th>Jobs</th>
+<th>Hours</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>cpu-upgrade</td>
+<td>481</td>
+<td>30.0</td>
+<td>$0.90</td>
+</tr>
+<tr>
+<td>cpu-basic</td>
+<td>235</td>
+<td>3.2</td>
+<td>$0.03</td>
+</tr>
+<tr>
+<td>cpu-performance</td>
+<td>7</td>
+<td>0.7</td>
+<td>$1.26</td>
+</tr>
+<tr>
+<td>t4-small</td>
+<td>16</td>
+<td>0.2</td>
+<td>$0.06</td>
+</tr>
+<tr>
+<td>a10g-small</td>
+<td>2</td>
+<td>under 0.1</td>
+<td>$0.01</td>
+</tr>
+</tbody>
+</table></article>
 </main>
 <footer><div class="wrap">Generated from the documents of the repository by site/build.py.</div></footer>
 </body></html>

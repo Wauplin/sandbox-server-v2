@@ -281,3 +281,11 @@ v0.2 on Jobs: 10 of 10 test files pass, GPU included. Product latency is the one
 ## 2026-12-23 · Compatibility report and Docker (`docs/COMPAT.md`)
 - 79 of 89 in the hardened build with our own runner, 81 natively. No failure for lack of a right. Median 1.37x the native time, p90 1.91x.
 - Docker Compose works inside a sandbox with `--allow-packet-socket-write` (`experiments/docker_compose.py`, through `sbxd` v0.2), and containers follow live network rules. It stays off by default: raw packets only reach our gateway, but nobody attacked it with them.
+
+## 2026-12-23 · terminal-bench 2 through Harbor, final runs (plug-in with its own threads)
+89 tasks, 32 at once, 4 per cpu-upgrade Job, reference solutions, about 40 minutes each, nearly all of them waiting for `compile-compcert`.
+- **v0.1: 77 of 89. v0.2: 78 of 89** (`bench/harbor/results/`). The same 8 fail as on a plain Job.
+- `compile-compcert` (limit 2400 s): stopped on v0.1, passed on v0.2 in 2381 s, once its host was nearly empty. gVisor is the same in both, so it is at the edge, not fixed.
+- Lost on time in both: `query-optimize` (900 s for the verifier, which takes 868 s natively), `schemelike-metacircular-eval` (60 s per program).
+- Lost once each: `bn-fit-modify` on v0.1 (its test compares random samples: 17.6% of failures in a simulation), `portfolio-optimization` on v0.2 (compares two speeds, at the edge; four sandboxes share the machine).
+- So the plug-in's lack of threads was not what cost those tasks. It did cost time: 54 tasks took 7 minutes before, 46 took less than 2 after.

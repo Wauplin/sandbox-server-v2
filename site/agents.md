@@ -35,12 +35,15 @@ Read this first. The rest of this file set is the evidence.
 
 ## Traps for the next agent
 - `--allow-suid` must be on, or `sudo` fails inside.
-- `/etc/hosts`, `hostname` and `resolv.conf` are platform mounts, hidden from the sandbox: the server binds its own.
+- `/etc/hosts`, `hostname` and `resolv.conf` are platform mounts, hidden from the sandbox: the helper writes the sandbox's own.
 - `--nested-hide` paths must exist at start and must not be replaced later.
 - Never replace files under a `SBX_DIST` prefix in use: new hosts of a running pool would mix builds.
 - The first process of a sandbox must reap children, or zombies fill its process limit.
 - Results in `bench/tasks`: use the `pass` field. `reward` is a string, and `"0"` is true in Python.
 - `schemelike-metacircular-eval` prints a mismatch when it in fact timed out.
+- A write to the root of a sandbox goes to its private layer: anything of the Job that it must change needs a mount in `writeBundle`, as volumes have.
+- Docker inside needs `--allow-packet-socket-write` (`docs/COMPAT.md`).
+- Give each helper agent its own clone. One ran `cp -r` on a symlink and edited the real tree.
 - Job start time changes by a factor of 3 within an evening. Compare in the same minute, or do not compare.
 
 ## If you continue
@@ -343,7 +346,7 @@ The runner starts gVisor itself: it does not go through `sbxd`, its client or Ha
 
 | Task | `gvisor` | `sbx` | Cause |
 |---|---|---|---|
-| `compile-compcert` | fail | fail | **Time.** Native 1654 s, limit 2400 s; both sandboxes were stopped at 2400 s while still compiling Coq files. A repeat with a tripled limit was cut after about 44 minutes, still running, so the real duration is unknown. |
+| `compile-compcert` | fail | fail | **Time.** Native 1654 s, limit 2400 s; both sandboxes were stopped at 2400 s while still compiling Coq files. A repeat with a tripled limit was cut after about 44 minutes, still running, so the real duration is unknown. Through Harbor it passed once, on v0.2, in 2381 s. |
 | `schemelike-metacircular-eval` | fail | fail | **Time**, slow `mmap`/`munmap`, see below |
 | `portfolio-optimization` | fail | pass | **Edge.** It wants C at least 1.2x faster than Python. `native` 5 of 5 runs, `sbx` 3 of 5, build v0.1 4 of 4. The misses are 1.05x to 1.16x. |
 | `install-windows-3.11` | fail | pass | **`--network=host` only**, see below |
@@ -707,6 +710,14 @@ v0.2 on Jobs: 10 of 10 test files pass, GPU included. Product latency is the one
 - 79 of 89 in the hardened build with our own runner, 81 natively. No failure for lack of a right. Median 1.37x the native time, p90 1.91x.
 - Docker Compose works inside a sandbox with `--allow-packet-socket-write` (`experiments/docker_compose.py`, through `sbxd` v0.2), and containers follow live network rules. It stays off by default: raw packets only reach our gateway, but nobody attacked it with them.
 
+## 2026-12-23 · terminal-bench 2 through Harbor, final runs (plug-in with its own threads)
+89 tasks, 32 at once, 4 per cpu-upgrade Job, reference solutions, about 40 minutes each, nearly all of them waiting for `compile-compcert`.
+- **v0.1: 77 of 89. v0.2: 78 of 89** (`bench/harbor/results/`). The same 8 fail as on a plain Job.
+- `compile-compcert` (limit 2400 s): stopped on v0.1, passed on v0.2 in 2381 s, once its host was nearly empty. gVisor is the same in both, so it is at the edge, not fixed.
+- Lost on time in both: `query-optimize` (900 s for the verifier, which takes 868 s natively), `schemelike-metacircular-eval` (60 s per program).
+- Lost once each: `bn-fit-modify` on v0.1 (its test compares random samples: 17.6% of failures in a simulation), `portfolio-optimization` on v0.2 (compares two speeds, at the edge; four sandboxes share the machine).
+- So the plug-in's lack of threads was not what cost those tasks. It did cost time: 54 tasks took 7 minutes before, 46 took less than 2 after.
+
 ---
 
 <!-- docs/LEDGER.md -->
@@ -716,7 +727,7 @@ One lead and nine subagents, all Opus 5.6 (medium effort for the subagents), 22 
 
 | # | Agent | Task | Model calls | Tokens written | New input | Read from cache | List price |
 |---|---|---|---|---|---|---|---|
-| 0 | lead | direction, server, client, tests, Harbor runs, site | 142 | 283,784 | 0.97 M | 33.0 M | $20.04 |
+| 0 | lead | direction, server, client, tests, Harbor runs, site | 151 | 290,090 | 0.99 M | 35.5 M | $20.86 |
 | 1 | images | registry → rootfs, cache, benchmarks | 30 | 99,114 | 0.21 M | 3.8 M | $3.76 |
 | 2 | network gateway | userspace gateway, policy, link patch | 37 | 96,089 | 0.29 M | 7.0 M | $4.76 |
 | 3 | hardening, limits, GPU | patches 0003 and 0004, SECURITY.md, nvproxy | 53 | 122,211 | 0.53 M | 9.5 M | $7.00 |
@@ -726,8 +737,16 @@ One lead and nine subagents, all Opus 5.6 (medium effort for the subagents), 22 
 | 7 | image cache eviction | disk budget, holds | 20 | 48,779 | 0.17 M | 2.6 M | $2.34 |
 | 8 | memory mapping cost | profile, patch 0006, stress test | 43 | 78,458 | 0.31 M | 9.1 M | $4.93 |
 | 9 | second review | check the fixes; images, volumes, races, client | 15 | 42,586 | 0.23 M | 2.5 M | $2.50 |
-| | **all**, before the last steps of the lead | | 476 | 974,753 | 6.26 M | 88.8 M | **$71.49** |
+| | **all**, before the last steps of the lead | | 485 | 981,059 | 6.29 M | 91.4 M | **$72.32** |
 
-- **List price** is what the API would charge. The work ran on a subscription: it took about 5 points of its weekly quota (23% → 28%).
+- **List price** is what the API would charge. The work ran on a subscription: it took about 4 points of its weekly quota (23% → 27%).
 - Agent 5 cost as much as the lead because it waited for long Jobs: each wake-up after more than 5 minutes sent its whole context again. For such waits, let the lead wait and resume the agent once.
-- **Jobs:** see the end of this file (`scripts/jobcost.py`).
+- **Jobs** (`scripts/jobcost.py`), at the prices of `hf jobs hardware`: 741 Jobs, 34 hours, **$2.26**.
+
+| Flavor | Jobs | Hours | Cost |
+|---|---|---|---|
+| cpu-upgrade | 481 | 30.0 | $0.90 |
+| cpu-basic | 235 | 3.2 | $0.03 |
+| cpu-performance | 7 | 0.7 | $1.26 |
+| t4-small | 16 | 0.2 | $0.06 |
+| a10g-small | 2 | under 0.1 | $0.01 |

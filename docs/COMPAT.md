@@ -19,7 +19,7 @@ The runner starts gVisor itself: it does not go through `sbxd`, its client or Ha
 
 | Task | `gvisor` | `sbx` | Cause |
 |---|---|---|---|
-| `compile-compcert` | fail | fail | **Time.** Native 1654 s, limit 2400 s; both sandboxes were stopped at 2400 s while still compiling Coq files. A repeat with a tripled limit was cut after about 44 minutes, still running, so the real duration is unknown. |
+| `compile-compcert` | fail | fail | **Time.** Native 1654 s, limit 2400 s; both sandboxes were stopped at 2400 s while still compiling Coq files. A repeat with a tripled limit was cut after about 44 minutes, still running, so the real duration is unknown. Through Harbor it passed once, on v0.2, in 2381 s. |
 | `schemelike-metacircular-eval` | fail | fail | **Time**, slow `mmap`/`munmap`, see below |
 | `portfolio-optimization` | fail | pass | **Edge.** It wants C at least 1.2x faster than Python. `native` 5 of 5 runs, `sbx` 3 of 5, build v0.1 4 of 4. The misses are 1.05x to 1.16x. |
 | `install-windows-3.11` | fail | pass | **`--network=host` only**, see below |

@@ -36,7 +36,7 @@ guest-in: create 0.2s
 guest-out: create 0.2s REFUSED 500: mkdirat .sbx-guest: statat .sbx-guest: path escapes from parent
 guest-own: create 11.2s REFUSED 500: starting sandbox: setup: signal: killed: 
 Traceback (most recent call last):
-  File "/home/wauplin/.local/share/launchpad-runner/worktrees/bce3a1f4-1ed4-4340-a936-ff484bad3cf5/sandbox-server-v2-launch-sandbox-server-v2-cbabf004/experiments/review2/hostile.py", line 26, in <module>
+  File "./experiments/review2/hostile.py", line 26, in <module>
     for r in ex.map(one, sorted(names)): print(r, flush=True)
              ~~~~~~^^^^^^^^^^^^^^^^^^^^
   File "/usr/lib/python3.14/concurrent/futures/_base.py", line 639, in result_iterator
@@ -54,20 +54,20 @@ Traceback (most recent call last):
     result = ctx.run(self.task)
   File "/usr/lib/python3.14/concurrent/futures/thread.py", line 73, in run
     return fn(*args, **kwargs)
-  File "/home/wauplin/.local/share/launchpad-runner/worktrees/bce3a1f4-1ed4-4340-a936-ff484bad3cf5/sandbox-server-v2-launch-sandbox-server-v2-cbabf004/experiments/review2/hostile.py", line 18, in one
+  File "./experiments/review2/hostile.py", line 18, in one
     try: r = f(); out.append(f"{label} {time.time()-t:.1f}s {getattr(r,'exit_code','')} {getattr(r,'reason','')} {str(getattr(r,'stdout',r))[:260]!r} {getattr(r,'stderr','')[:160]!r}")
              ~^^
-  File "/home/wauplin/.local/share/launchpad-runner/worktrees/bce3a1f4-1ed4-4340-a936-ff484bad3cf5/sandbox-server-v2-launch-sandbox-server-v2-cbabf004/experiments/review2/hostile.py", line 15, in <lambda>
+  File "./experiments/review2/hostile.py", line 15, in <lambda>
     "stat": lambda: b.files._call("GET", "stat", "/bin/busybox", retry=False)}.items():
                     ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/wauplin/.local/share/launchpad-runner/worktrees/bce3a1f4-1ed4-4340-a936-ff484bad3cf5/sandbox-server-v2-launch-sandbox-server-v2-cbabf004/experiments/review2/../../client/sbx/api.py", line 413, in _call
+  File "./experiments/review2/../../client/sbx/api.py", line 413, in _call
     return self._s._http.call(
            ~~~~~~~~~~~~~~~~~~^
         method, f"{self._s._path}/files/{op}", params={"path": path, **params}, body=body, retry=retry
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     )
     ^
-  File "/home/wauplin/.local/share/launchpad-runner/worktrees/bce3a1f4-1ed4-4340-a936-ff484bad3cf5/sandbox-server-v2-launch-sandbox-server-v2-cbabf004/experiments/review2/../../client/sbx/transport.py", line 148, in call
+  File "./experiments/review2/../../client/sbx/transport.py", line 148, in call
     return json.loads(data) if kind.startswith("application/json") and data else data
            ~~~~~~~~~~^^^^^^
   File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
