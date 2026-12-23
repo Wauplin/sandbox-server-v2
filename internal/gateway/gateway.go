@@ -58,6 +58,8 @@ type Gateway struct {
 	local     map[netip.Addr]bool // addresses of the Job itself: its daemon and its ports
 	dial      dialFunc            // to destinations
 	dialDNS   dialFunc            // to resolvers
+	archive   *Archive            // nil: the live package archives
+	ca        *authority          // of the archive
 
 	mu    sync.Mutex
 	rules *rules
@@ -83,10 +85,18 @@ type flow struct {
 //
 // The first connection takes the link, and the socket file goes away. When the
 // sandbox ends, the gateway closes itself.
-func New(p Policy, socketPath string) (*Gateway, error) {
+//
+// A non-zero packages date replaces the package archives, see Archive.
+func New(p Policy, packages time.Time, socketPath string) (*Gateway, error) {
 	g, err := configure(p)
 	if err != nil {
 		return nil, err
+	}
+	if !packages.IsZero() {
+		g.archive = NewArchive(packages)
+		if g.ca, err = newAuthority(); err != nil {
+			return nil, err
+		}
 	}
 	if err := g.listen(socketPath); err != nil {
 		return nil, err
@@ -351,6 +361,12 @@ func (g *Gateway) handleTCP(r *tcp.ForwarderRequest) {
 		}
 	}
 
+	var from net.Conn = client
+	if g.archive != nil && webPort(dst.Port()) {
+		if from, err = g.serveArchive(f, client); from == nil {
+			return
+		}
+	}
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		if err := splice(client, up, f.small); err != nil {
@@ -359,9 +375,9 @@ func (g *Gateway) handleTCP(r *tcp.ForwarderRequest) {
 		client.CloseWrite()
 	})
 	if f.inspected {
-		err = inspectClient(client, up, dst.Port(), func(name string) bool { return g.prove(f, name) })
+		err = inspectClient(from, up, dst.Port(), func(name string) bool { return g.prove(f, name) })
 	} else {
-		err = splice(up, client, f.small)
+		err = splice(up, from, f.small)
 	}
 	switch {
 	case errors.Is(err, errBlocked):

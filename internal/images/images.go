@@ -32,18 +32,19 @@ import (
 
 // Image is a pulled image. The slices and strings come from its config.
 type Image struct {
-	Rootfs     string   `json:"-"`
-	Env        []string `json:"env,omitempty"`
-	WorkingDir string   `json:"working_dir,omitempty"`
-	User       string   `json:"user,omitempty"` // name or id, optionally ":group"
-	Entrypoint []string `json:"entrypoint,omitempty"`
-	Cmd        []string `json:"cmd,omitempty"`
-	Digest     string   `json:"digest"` // of the linux/amd64 manifest
-	Files      int64    `json:"files"`
-	Compressed int64    `json:"compressed"`        // bytes to download without a cache
-	Skipped    int      `json:"skipped,omitempty"` // archive members left out: device nodes
-	Layers     []string `json:"layers"`            // names in the cache, each once
-	Disk       int64    `json:"disk"`              // bytes the rootfs takes besides its layers
+	Rootfs     string    `json:"-"`
+	Env        []string  `json:"env,omitempty"`
+	WorkingDir string    `json:"working_dir,omitempty"`
+	User       string    `json:"user,omitempty"` // name or id, optionally ":group"
+	Entrypoint []string  `json:"entrypoint,omitempty"`
+	Cmd        []string  `json:"cmd,omitempty"`
+	Created    time.Time `json:"created"` // zero: not said
+	Digest     string    `json:"digest"`  // of the linux/amd64 manifest
+	Files      int64     `json:"files"`
+	Compressed int64     `json:"compressed"`        // bytes to download without a cache
+	Skipped    int       `json:"skipped,omitempty"` // archive members left out: device nodes
+	Layers     []string  `json:"layers"`            // names in the cache, each once
+	Disk       int64     `json:"disk"`              // bytes the rootfs takes besides its layers
 
 	held *os.File // see hold
 }
@@ -711,6 +712,7 @@ func (i *Image) setConfig(b []byte) error {
 	var c struct {
 		Architecture string `json:"architecture"`
 		OS           string `json:"os"`
+		Created      string `json:"created"`
 		Config       struct {
 			Env        []string
 			WorkingDir string
@@ -725,6 +727,7 @@ func (i *Image) setConfig(b []byte) error {
 	if c.Architecture != "amd64" || c.OS != "linux" {
 		return fmt.Errorf("image is for %.20q/%.20q, not linux/amd64", c.OS, c.Architecture)
 	}
+	i.Created, _ = time.Parse(time.RFC3339, c.Created)
 	i.Env, i.WorkingDir, i.User, i.Entrypoint, i.Cmd = c.Config.Env, c.Config.WorkingDir, c.Config.User, c.Config.Entrypoint, c.Config.Cmd
 	return nil
 }

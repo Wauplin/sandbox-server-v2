@@ -186,12 +186,17 @@ class Host:
         name: str | None = None,
         snapshot: str | None = None,
         volumes: bool | None = None,
+        packages: str | None = None,
     ) -> "Sandbox":
-        """`image` None: the image of the Job. `volumes` False hides the volumes of the Job from this sandbox."""
+        """`image` None: the image of the Job. `volumes` False hides the volumes of the Job from this sandbox.
+
+        `packages`: serve apt, PyPI and CRAN as they were at a date ("2025-10-31"), or when the image was
+        built ("image"), so that old images keep working.
+        """
         body = {
             "image": image, "env": env, "user": user, "workdir": workdir, "network": network,
             "memory_mb": memory_mb, "cpus": cpus, "disk_mb": disk_mb, "gpu": gpu, "name": name, "snapshot": snapshot,
-            "volumes": volumes,
+            "volumes": volumes, "packages": packages,
             "key": _secrets.token_hex(16),  # makes the request safe to repeat
         }  # fmt: skip
         info = self.http.call("POST", "/v2/sandboxes", body={k: v for k, v in body.items() if v is not None}, retry=True)
@@ -252,11 +257,11 @@ class Sandbox:
         self.files = Files(self)
 
     @classmethod
-    def create(cls, image: str = "python:3.12", *, network=None, user=None, workdir=None, **host_options) -> "Sandbox":
+    def create(cls, image: str = "python:3.12", *, network=None, user=None, workdir=None, packages=None, **host_options) -> "Sandbox":
         """A dedicated sandbox: its own Job, any flavor, running `image`."""
         host = Host.launch(image, capacity=8, **host_options)
         try:
-            sandbox = host.create(network=network, user=user, workdir=workdir)
+            sandbox = host.create(network=network, user=user, workdir=workdir, packages=packages)
         except BaseException:
             host.close()
             raise

@@ -49,7 +49,8 @@ type CreateRequest struct {
 	Env      map[string]string `json:"env,omitempty"`
 	Workdir  string            `json:"workdir,omitempty"`
 	User     string            `json:"user,omitempty"`
-	Network  *gateway.Policy   `json:"network,omitempty"` // default: all
+	Network  *gateway.Policy   `json:"network,omitempty"`  // default: all
+	Packages string            `json:"packages,omitempty"` // a date, or "image": the package archives as of then
 	Snapshot string            `json:"snapshot,omitempty"`
 	Name     string            `json:"name,omitempty"`
 	MemoryMB int               `json:"memory_mb,omitempty"`
@@ -193,13 +194,45 @@ func (b *Sandbox) hostname() string {
 // setup: the platform mounts its own versions of these files in the Job, which
 // the sandbox does not see.
 func (s *Server) setup(b *Sandbox) error {
-	files, _ := json.Marshal(map[string]string{
+	files := map[string]string{
 		"/etc/resolv.conf": gateway.ResolvConf,
 		"/etc/hosts":       "127.0.0.1 localhost\n::1 localhost ip6-localhost ip6-loopback\n192.0.2.2 " + b.hostname() + "\n",
 		"/etc/hostname":    b.hostname() + "\n",
-	})
-	_, err := s.helper(b, files, "setup", b.req.Workdir)
+	}
+	if date := packagesDate(b.req.Packages); !date.IsZero() {
+		if err := gateway.ArchiveFiles(date, files); err != nil {
+			return err
+		}
+	}
+	body, _ := json.Marshal(files)
+	_, err := s.helper(b, body, "setup", b.req.Workdir)
 	return err
+}
+
+// packagesDate reads what create wrote: "", or a time.
+func packagesDate(s string) time.Time {
+	t, _ := time.Parse(time.RFC3339, s)
+	return t
+}
+
+// resolvePackages turns "image" or a day into a time. A day is over at its end.
+func resolvePackages(s string, image time.Time) (string, error) {
+	t, err := time.Parse(time.RFC3339, s)
+	if s == "image" {
+		if image.Year() < 2015 { // reproducible builds say 1970
+			return "", bad("packages: the image does not say when it was built; give a date")
+		}
+		t = image
+	} else if err != nil {
+		if t, err = time.Parse(time.DateOnly, s); err != nil {
+			return "", bad(`packages: %q is neither "image" nor a date like 2025-10-31`, s)
+		}
+		t = t.Add(24*time.Hour - time.Second)
+	}
+	if t.After(time.Now()) {
+		return "", bad("packages: %s is in the future", s)
+	}
+	return t.UTC().Format(time.RFC3339), nil
 }
 
 func (s *Server) writeBundle(b *Sandbox) error {
@@ -431,7 +464,8 @@ func (s *Server) create(ctx context.Context, req CreateRequest) (_ *Sandbox, err
 		if req.CPUs == 0 {
 			b.req.CPUs = snap.Req.CPUs
 		}
-		b.req.Volumes = snap.Req.Volumes // its open files need the same mounts
+		b.req.Packages = snap.Req.Packages // its files say so
+		b.req.Volumes = snap.Req.Volumes   // its open files need the same mounts
 	case req.Image == "" || req.Image == s.cfg.HostImage:
 		b.Image, b.rootfs, b.env = s.cfg.HostImage, "/", mergeEnv(hostEnv(), req.Env)
 		if b.req.Workdir == "" {
@@ -455,6 +489,15 @@ func (s *Server) create(ctx context.Context, req CreateRequest) (_ *Sandbox, err
 		}
 		if b.req.User == "" {
 			b.req.User = img.User
+		}
+	}
+	if req.Packages != "" && snap == nil {
+		var built time.Time
+		if b.image != nil {
+			built = b.image.Created
+		}
+		if b.req.Packages, err = resolvePackages(req.Packages, built); err != nil {
+			return nil, err
 		}
 	}
 	b.PullMS = float64(time.Since(t0).Microseconds()) / 1000
@@ -510,7 +553,7 @@ func (s *Server) create(ctx context.Context, req CreateRequest) (_ *Sandbox, err
 	}
 	b.req.Network = &policy
 	sock := filepath.Join(b.dir, "net.sock")
-	if b.net, err = gateway.New(policy, sock); err != nil {
+	if b.net, err = gateway.New(policy, packagesDate(b.req.Packages), sock); err != nil {
 		return fail(bad("network: %v", err))
 	}
 	args := []string{"run", "-detach", "-bundle", b.dir}

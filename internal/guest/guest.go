@@ -62,6 +62,21 @@ func setup(workdir string) error {
 		return err
 	}
 	for path, content := range files {
+		if p, ok := strings.CutPrefix(path, ">>"); ok { // add to it, if it exists
+			if f, err := os.OpenFile(p, os.O_APPEND|os.O_WRONLY, 0); err == nil {
+				_, err = f.WriteString(content)
+				if err := errors.Join(err, f.Close()); err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		if p, ok := strings.CutPrefix(path, "?"); ok { // keep one that exists
+			if _, err := os.Lstat(p); err == nil {
+				continue
+			}
+			path = p
+		}
 		os.Remove(path) // maybe a link
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err

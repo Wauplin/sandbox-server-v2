@@ -70,6 +70,7 @@ def main() -> None:
     c.add_argument("--on", metavar="JOB", help="create it on this host")
     c.add_argument("--flavor", default="cpu-basic")
     c.add_argument("--network", help='"all", "none" or a comma-separated allowlist')
+    c.add_argument("--packages", metavar="DATE", help='apt, PyPI and CRAN as of a date, or "image": when it was built')
     c.add_argument("--user")
     c.add_argument("--idle-timeout", type=int, default=600)
     c.add_argument("--public", action="store_true", help="skip the Hugging Face login of the Jobs proxy")
@@ -111,14 +112,14 @@ def _run(a) -> int | None:
     if a.cmd == "create":
         if a.on:
             host = _host(a.on)
-            box = host.create(a.image, network=policy(a.network), user=a.user)
+            box = host.create(a.image, network=policy(a.network), user=a.user, packages=a.packages)
         else:
             host = Host.launch(
                 a.image or "python:3.12", flavor=a.flavor, idle_timeout=a.idle_timeout, public=a.public
             )
             saved = {"url": host.url, "token": host.token, "namespace": host.namespace, "public": a.public}
             _update(lambda state: state.update({host.job_id: saved}))
-            box = host.create(network=policy(a.network), user=a.user)
+            box = host.create(network=policy(a.network), user=a.user, packages=a.packages)
         print(f"{host.job_id}/{box.id}")
     elif a.cmd == "ls":
         for job_id in _load():

@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/Wauplin/sandbox-server-v2/internal/gateway"
 )
@@ -26,7 +27,7 @@ func main() {
 	if err := json.Unmarshal([]byte(os.Args[2]), &p); err != nil {
 		log.Fatal(err)
 	}
-	g, err := gateway.New(p, os.Args[1])
+	g, err := gateway.New(p, time.Time{}, os.Args[1])
 	if err != nil {
 		log.Fatal(err)
 	}

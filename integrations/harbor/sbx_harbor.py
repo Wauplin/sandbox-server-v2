@@ -47,12 +47,14 @@ def _pool(**options) -> Pool:
 
 class SbxEnvironment(BaseEnvironment):
     def __init__(self, *args: Any, flavor: str = "cpu-upgrade", per_host: int = 4, max_hosts: int = 10,
-                 public: bool = False, idle_timeout: int = 900, **kwargs: Any) -> None:  # fmt: skip
+                 public: bool = False, idle_timeout: int = 900,
+                 packages: str | None = None, **kwargs: Any) -> None:  # fmt: skip
         super().__init__(*args, **kwargs)
         self._options = dict(
             flavor=flavor, per_host=int(per_host), max_hosts=int(max_hosts), idle_timeout=int(idle_timeout),
             public=str(public).lower() == "true",
         )  # fmt: skip
+        self._packages = packages  # a date, or "image"
         self._box: Sandbox | None = None
 
     @staticmethod
@@ -84,7 +86,7 @@ class SbxEnvironment(BaseEnvironment):
         pool, config = _pool(**self._options), self.task_env_config
         create = functools.partial(
             pool.create, config.docker_image, network=self._policy(self.network_policy), workdir=config.workdir,
-            env=self._startup_env() or None,
+            env=self._startup_env() or None, packages=self._packages,
         )  # fmt: skip
         self._box = await asyncio.get_running_loop().run_in_executor(_creators, create)
         try:
