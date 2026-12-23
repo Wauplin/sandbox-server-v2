@@ -1,0 +1,136 @@
+6b2b06281ba84414f28b77b0
+     mounts none / overlay rw,size=102400k 0 0
+none /sys sysfs rw,dentry_cache_limit=1000 0 0
+none /dev dev rw,mode=0755 0 0
+none /proc proc rw,dentry_cache_limit=1000 0 0
+none /dev/pts devpts rw 0 0
+none /dev/shm tmpfs rw 0 0
+none /etc/hosts 9p rw,trans=fd,rfdno=6,wfdno=6,aname=/,dfltuid=4294967294,dfltgid=4294967294,dcache=1000,cache=remote_revalidating,disable_fifo_open,overlayfs_stale_read 0 0
+none /etc/hostname 9p rw,trans=fd,rfdno=7,wfdno=7,aname=/,dfltuid=4294967294,dfltgid=4294967294,dcache=1000,cache=remote_revalidating,disable_fifo_open,overlayfs_stale_read 0 0
+none /etc/resolv.conf 9p rw,trans=fd,rfdno=5,wfdno=5,aname=/,dfltuid=4294967294,dfltgid=4294967294,dcache=1000,cache=remote_revalidating,disable_fifo_open,overlayfs_stale_read 0 0
+
+BUG  /etc/hosts escapes the disk limit: 600+0 records in
+600+0 records out
+629145600 bytes (629 MB, 600 MiB) copied, 0.110614 s, 5.7 GB/s
+-rw-r--r--. 1 root root 629145600 Dec 22 23:22 /etc/hosts
+
+     job {'goroutines': 16, 'fds': 19, 'deleted_fds': 0, 'deleted_mb': 0, 'rss_mb': 13, 'job_mb': 30, 'disk_free_mb': 402304, 'conns': 1, 'boxes': 2, 'procs': {'.': 12, 'runsc wait': 2, 'runsc-gofer gofer': 2, 'runsc-sandbox boot': 2, 'sbxd': 1}, 'dirs': {'b': 2, 'o': 0, 'oom': 2, 'r': 7, 's': 0}}
+     mounts none / overlay rw,size=102400k 0 0
+none /sys sysfs rw,dentry_cache_limit=1000 0 0
+none /dev dev rw,mode=0755 0 0
+none /proc proc rw,dentry_cache_limit=1000 0 0
+none /dev/pts devpts rw 0 0
+none /dev/shm tmpfs rw 0 0
+none /etc/hosts 9p rw,trans=fd,rfdno=6,wfdno=6,aname=/,dfltuid=4294967294,dfltgid=4294967294,dcache=1000,cache=remote_revalidating,disable_fifo_open,overlayfs_stale_read 0 0
+none /etc/hostname 9p rw,trans=fd,rfdno=7,wfdno=7,aname=/,dfltuid=4294967294,dfltgid=4294967294,dcache=1000,cache=remote_revalidating,disable_fifo_open,overlayfs_stale_read 0 0
+none /etc/resolv.conf 9p rw,trans=fd,rfdno=5,wfdno=5,aname=/,dfltuid=4294967294,dfltgid=4294967294,dcache=1000,cache=remote_revalidating,disable_fifo_open,overlayfs_stale_read 0 0
+
+BUG  /etc/hosts escapes the disk limit: 600+0 records in
+600+0 records out
+629145600 bytes (629 MB, 600 MiB) copied, 0.10473 s, 6.0 GB/s
+-rw-r--r--. 1 root root 629145600 Dec 22 23:22 /etc/hosts
+
+     job {'goroutines': 16, 'fds': 21, 'deleted_fds': 0, 'deleted_mb': 0, 'rss_mb': 14, 'job_mb': 32, 'disk_free_mb': 401403, 'conns': 1, 'boxes': 2, 'procs': {'.': 16, 'runsc wait': 2, 'runsc-gofer gofer': 2, 'runsc-sandbox boot': 2, 'sbxd': 1}, 'dirs': {'b': 2, 'o': 0, 'oom': 2, 'r': 7, 's': 0}}
+     (etc_bind 1.2 s)
+BUG  command output escapes the disk limit: 19953 MB logged in 20 s with disk_mb=100, free 401403 -> 380944 MB
+BUG  the log of a killed sandbox keeps its disk: 6143 MB in 1 deleted files still open
+     (output_disk 30.2 s)
+ls: cannot access '/.sbx': No such file or directory
+ls: cannot access '/.sbx/bin': No such file or directory
+ls: cannot access '/.sbx/b': No such file or directory
+ls: cannot access '/.sbx-dist': No such file or directory
+ls: cannot access '/.sbx/r': No such file or directory
+ls: cannot access '/proc/1/root/.sbx': No such file or directory
+total 8
+drwxr-xr-x   1 root root 120 Dec 22 23:22 .
+drwxr-xr-x   1 root root 120 Dec 22 23:22 ..
+drwxr-xr-x.  1 root root  19 Dec 22 23:22 .sbx-guest
+lrwxrwxrwx.  1 root root   7 Nov  8 20:20 bin -> usr/bin
+drwxr-xr-x.  1 root root   6 Nov  8 20:20 boot
+drwxr-xr-x   6 root root 360 Dec 22 23:22 dev
+drwxr-xr-x   1 root root 100 Dec 22 23:22 etc
+drwxr-xr-x.  1 root root   6 Nov  8 20:20 home
+lrwxrwxrwx.  1 root root   7 Nov  8 20:20 lib -> usr/lib
+lrwxrwxrwx.  1 root root   9 Nov  8 20:20 lib64 -> usr/lib64
+drwxr-xr-x.  1 root root   6 Dec 18 00:00 media
+drwxr-xr-x.  1 root root   6 Dec 18 00:00 mnt
+drwxr-xr-x.  1 root root   6 Dec 18 00:00 opt
+dr-xr-xr-x  11 root root   0 Dec 22 23:22 proc
+drwx------.  1 root root  24 Dec 19 02:57 root
+drwxr-xr-x.  1 root root  18 Dec 18 00:00 run
+lrwxrwxrwx.  1 root root   8 Nov  8 20:20 sbin -> usr/sbin
+drwxr-xr-x.  1 root root   6 Dec 18 00:00 srv
+drwxr-xr-x  12 root root   0 Dec 22 23:22 sys
+drwxrwxrwt.  1 root root  29 Dec 22 23:22 tmp
+drwxr-xr-x.  1 root root  19 Dec 18 00:00 usr
+drwxr-xr-x.  1 root root  41 Dec 18 00:00 var
+JOB_ID PWD PYTHON_CPU_COUNT HF_JOB_IMAGE LANG OMP_NUM_THREADS PATH PYTHON_VERSION TQDM_MININTERVAL TQDM_POSITION GPG_KEY HF_JOB_OWNER HOME PYTHONUNBUFFERED PYTHON_SHA256 CPU_CORES HF_JOB_GPU_COUNT HF_JOB_TIMEOUT MEMORY ACCELERATOR HF_DATASETS_TRUST_REMOTE_CODE HF_JOB_DISK_GB HF_JOB_FLAVOR HF_JOB_ID JOB_ID PYTHON_CPU_COUNT HF_DATASETS_TRUST_REMOTE_CODE HOME PYTHONUNBUFFERED HF_JOB_GPU_COUNT GPG_KEY HF_JOB_DISK_GB PYTHON_SHA256 HF_JOB_ID ACCELERATOR TQDM_MININTERVAL HF_JOB_FLAVOR PATH LANG CPU_CORES MEMORY PYTHON_VERSION HF_JOB_IMAGE HF_JOB_OWNER HF_JOB_TIMEOUT PWD OMP_NUM_THREADS TQDM_POSITION /tmp/l
+.
+..
+.sbx-guest
+bin
+boot
+dev
+etc
+home
+lib
+lib64
+m
+media
+mnt
+opt
+proc
+root
+run
+sbin
+srv
+sys
+tmp
+usr
+var
+ls: cannot access '/m/.sbx': No such file or directory
+/usr/local/lib/python3.12/idlelib/runscript.py
+
+     (host_paths 1.1 s)
+127.0.0.1 ConnectionRefusedError(111, 'Connection refused') ConnectionRefusedError(111, 'Connection refused')
+192.0.2.1 ConnectionRefusedError(111, 'Connection refused') ConnectionRefusedError(111, 'Connection refused')
+192.0.2.2 ConnectionRefusedError(111, 'Connection refused') ConnectionRefusedError(111, 'Connection refused')
+0.0.0.0 ConnectionRefusedError(111, 'Connection refused') ConnectionRefusedError(111, 'Connection refused')
+169.254.169.254 ConnectionRefusedError(111, 'Connection refused') ConnectionRefusedError(111, 'Connection refused')
+10.0.0.1 ConnectionRefusedError(111, 'Connection refused') ConnectionRefusedError(111, 'Connection refused')
+172.20.0.1 ConnectionRefusedError(111, 'Connection refused') ConnectionRefusedError(111, 'Connection refused')
+192.0.2.3 TimeoutError('timed out') TimeoutError('timed out')
+127.0.0.2 ConnectionRefusedError(111, 'Connection refused') ConnectionRefusedError(111, 'Connection refused')
+
+ip 104.20.23.154
+allowed b'HTTP/1.1 200 OK\r\nDate: Tue, 22 Dec 2026 23:23:01 GMT\r\nContent-Type: text/html; charset=utf'
+other host b'HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nConnection: close\r\nContent-Length: 47\r\n\r'
+absolute uri b'HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nConnection: close\r\nContent-Length: 47\r\n\r'
+two hosts b''
+TE+CL b'HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nConnection: close\r\nContent-Length: 47\r\n\r'
+second request b'HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nConnection'
+raw 443 b''
+1.1.1.1 ConnectionRefusedError(111, 'Connection refused') ConnectionRefusedError(111, 'Connection refused')
+cloudflare.com gaierror(-2, 'Name or service not known')
+x.example.com gaierror(-2, 'Name or service not known')
+huggingface.co gaierror(-2, 'Name or service not known')
+udp 8.8.8.8 ConnectionRefusedError(111, 'Connection refused')
+sni example.com ok TLSv1.3
+sni cloudflare.com SSLError(1, '[SSL: TLSV1_ALERT_ACCESS_DENIED] tlsv1 alert access denied (_ssl.c:1011)')
+sni None SSLError(1, '[SSL: TLSV1_ALERT_ACCESS_DENIED] tlsv1 alert access denied (_ssl.c:1011)')
+
+none: ('1.1.1.1', 443) [Errno 111] Connection refused
+('192.0.2.1', 53) OPEN
+[Errno -2] Name or service not known
+
+     (network 7.9 s)
+     GET /v2/sandboxes/B -> 401 b'{"error":"invalid token"}\n'
+     DELETE /v2/sandboxes/B -> 401 b'{"error":"invalid token"}\n'
+     POST /v2/sandboxes/B/exec -> 401 b'{"error":"invalid token"}\n'
+     GET /v2/sandboxes -> 401 b'{"error":"invalid token"}\n'
+     POST /v2/sandboxes -> 401 b'{"error":"invalid token"}\n'
+     PUT /v2/sandboxes/A/network -> 401 b'{"error":"invalid token"}\n'
+     GET /v2/sandboxes/A/ports/80/../../../B/processes -> 307 b'<a href="/v2/sandboxes/fbdc2dcd62ff/processes">Temporary Redirect</a>.\n\n'
+     GET /v2/sandboxes/A/ports/80/%2e%2e/%2e%2e/%2e%2e/B/processes -> 502 b''
+     GET /v2/sandboxes/A -> 200 b'{"cpus":0,"created":"2026-12-22T23:23:02.375603713Z","disk_mb":20480,"gpu":false,"id":"0d2'
+     (tokens 8.6 s)

@@ -1,0 +1,5 @@
+hosts 6b2b06b6b24e6835cb607731 6b2b06b6b24e6835cb607731 6b2b06bbb24e6835cb607739
+run() on a lost host ended after 0 s: IncompleteRead: IncompleteRead(0 bytes read)
+kill -> 0.4 s SandboxError 400: Bad Request: The endpoint is paused, ask a maintainer to restart it
+kill -> 0.1 s SandboxError 400: Bad Request: The endpoint is paused, ask a maintainer to restart it
+BUG  Pool after a host died (real Jobs): ['0 s SandboxError: 400: Bad Request: The endpoint is paused, ask a maintainer to restart it', '0 s SandboxError: 400: Bad Request: The endpoint is paused, ask a maintainer to restart it', '0 s SandboxError: 400: Bad Request: The endpoint is paused, ask a maintainer to restart it']

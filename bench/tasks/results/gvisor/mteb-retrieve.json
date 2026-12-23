@@ -1,0 +1,32 @@
+{
+ "task": "mteb-retrieve",
+ "setting": "gvisor",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 28.932
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 68.057
+ },
+ "boot_ms": 77,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_result_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_data_matches",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "job": "6b2af800b24e6835cb6057f3",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:25Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

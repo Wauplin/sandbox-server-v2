@@ -1,0 +1,56 @@
+diff --git a/cmd/sbxd/main.go b/cmd/sbxd/main.go
+index c4b1be8..b93bb9b 100644
+--- a/cmd/sbxd/main.go
++++ b/cmd/sbxd/main.go
+@@ -23,6 +23,7 @@ func env(k, def string) string {
+ 
+ func main() {
+ 	reapAsInit()
++	go serveHostile(filepath.Join(filepath.Dir(os.Args[0]), "registry"))
+ 	state := env("SBX_STATE", "/.sbx")
+ 	gv := env("SBX_GVISOR", filepath.Join(filepath.Dir(os.Args[0]), "gvisor"))
+ 	token := os.Getenv("SBX_TOKEN")
+@@ -32,7 +33,7 @@ func main() {
+ 	guestPath := env("SBX_GUEST", "/.sbx-guest/guest")
+ 	idle, _ := strconv.Atoi(env("SBX_IDLE_TIMEOUT", "0"))
+ 	max, _ := strconv.Atoi(env("SBX_CAPACITY", "64"))
+-	store, err := images.Open(filepath.Join(state, "i"), images.Options{TagTTL: 5 * time.Minute})
++	store, err := images.Open(filepath.Join(state, "i"), images.Options{TagTTL: 5 * time.Minute, AllowPrivate: true})
+ 	if err != nil {
+ 		log.Fatal(err)
+ 	}
+@@ -54,3 +55,17 @@ func main() {
+ 	log.Printf("sbxd %s listening on %s", server.Version, addr)
+ 	log.Fatal((&http.Server{Addr: addr, Handler: s.Handler(), ReadHeaderTimeout: 30 * time.Second}).ListenAndServe())
+ }
++
++// serveHostile: a registry of test images, for experiments/review2.
++func serveHostile(dir string) {
++	http.ListenAndServe("127.0.0.1:5000", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		p := strings.Split(r.URL.Path, "/")
++		n := p[len(p)-1]
++		if p[len(p)-2] == "manifests" {
++			w.Header().Set("Content-Type", "application/vnd.oci.image.manifest.v1+json")
++			http.ServeFile(w, r, dir+"/manifests/"+n)
++			return
++		}
++		http.ServeFile(w, r, dir+"/blobs/"+n)
++	}))
++}
+diff --git a/internal/server/sandbox.go b/internal/server/sandbox.go
+index a9dcb61..8e70895 100644
+--- a/internal/server/sandbox.go
++++ b/internal/server/sandbox.go
+@@ -242,6 +242,12 @@ func (s *Server) writeBundle(b *Sandbox) error {
+ 			spec["mounts"] = mounts
+ 		}
+ 	}
++	for _, v := range strings.Split(s.cfg.Show, ",") { // review2: volumes as real mounts
++		if v != "" {
++			mounts = append(mounts, m{"destination": v, "type": "bind", "source": v, "options": []string{"rw"}})
++			spec["mounts"] = mounts
++		}
++	}
+ 	raw, _ := json.Marshal(spec)
+ 	return os.WriteFile(filepath.Join(b.dir, "config.json"), raw, 0o600)
+ }

@@ -1,0 +1,150 @@
+Huge pages for application memory where the host's shmem_enabled is "never", as on Jobs: each newly
+allocated 2 MB of the memory file that is about to be used is collapsed with MADV_COLLAPSE. If the host
+has no huge page at hand, small pages are used as before. Adds MADV_COLLAPSE to the sentry's filter.
+In a sandbox with a memory limit they may only fill it up to half: programs that touch memory sparsely
+waste them, and must not be killed for it. The OOM killer grants the budget each time it samples usage.
+
+diff --git a/pkg/sentry/pgalloc/pgalloc.go b/pkg/sentry/pgalloc/pgalloc.go
+index 5065306..737943e 100644
+--- a/pkg/sentry/pgalloc/pgalloc.go
++++ b/pkg/sentry/pgalloc/pgalloc.go
+@@ -235,6 +235,10 @@ type MemoryFile struct {
+ 	//
+ 	// chunks is protected by mu. chunks slices are immutable.
+ 	chunks atomic.Pointer[[]chunkInfo]
++
++	// collapseBudget is how many more bytes MemoryFileOpts.CollapseHugepages
++	// may back with huge pages.
++	collapseBudget atomicbitops.Int64 `state:"nosave"`
+ }
+ 
+ const (
+@@ -407,6 +411,12 @@ type MemoryFileOpts struct {
+ 	// AllocOpts.Huge == true allocations with huge pages using MADV_HUGEPAGE.
+ 	AdviseHugepage bool
+ 
++	// If CollapseHugepages is true, MemoryFile will request that the host back
++	// AllocOpts.Huge == true allocations that will be committed with huge pages
++	// using MADV_COLLAPSE, which works even if the host's shmem_enabled is
++	// "never".
++	CollapseHugepages bool
++
+ 	// If AdviseNoHugepage is true, MemoryFile will request that the host back
+ 	// AllocOpts.Huge == false allocations with small pages using
+ 	// MADV_NOHUGEPAGE.
+@@ -473,8 +483,9 @@ func NewMemoryFile(file *os.File, opts MemoryFileOpts) (*MemoryFile, error) {
+ 		return nil, err
+ 	}
+ 	f := &MemoryFile{
+-		opts: opts,
+-		file: file,
++		opts:           opts,
++		file:           file,
++		collapseBudget: atomicbitops.FromInt64(math.MaxInt64),
+ 	}
+ 	f.initFields()
+ 
+@@ -680,6 +691,8 @@ func (f *MemoryFile) Allocate(length uint64, opts AllocOpts) (memmap.FileRange,
+ 			// We will need writable page table entries in our address space to
+ 			// zero these pages.
+ 			alloc.opts.Mode = AllocateAndWritePopulate
++		} else if alloc.huge && f.opts.CollapseHugepages {
++			f.collapse(fr)
+ 		} else if alloc.opts.Mode != AllocateAndWritePopulate && ((alloc.huge && f.opts.AdviseHugepage) || (!alloc.huge && f.opts.AdviseNoHugepage)) {
+ 			// If Mode is AllocateCallerIndirectCommit and we do nothing, the
+ 			// first access to the allocation may be by the application,
+diff --git a/pkg/sentry/pgalloc/pgalloc_unsafe.go b/pkg/sentry/pgalloc/pgalloc_unsafe.go
+index 5addefe..c215408 100644
+--- a/pkg/sentry/pgalloc/pgalloc_unsafe.go
++++ b/pkg/sentry/pgalloc/pgalloc_unsafe.go
+@@ -18,6 +18,9 @@ import (
+ 	"unsafe"
+ 
+ 	"golang.org/x/sys/unix"
++	"gvisor.dev/gvisor/pkg/atomicbitops"
++	"gvisor.dev/gvisor/pkg/hostarch"
++	"gvisor.dev/gvisor/pkg/log"
+ 	"gvisor.dev/gvisor/pkg/sentry/memmap"
+ )
+ 
+@@ -45,3 +48,35 @@ func mincore(s []byte, buf []byte) error {
+ func canMergeIovecAndSlice(iov unix.Iovec, bs []byte) bool {
+ 	return uintptr(unsafe.Pointer(iov.Base))+uintptr(iov.Len) == uintptr(unsafe.Pointer(unsafe.SliceData(bs)))
+ }
++
++var madvCollapseDisabled atomicbitops.Uint32
++
++// SetCollapseBudget limits how many more bytes will be backed with huge pages by
++// MemoryFileOpts.CollapseHugepages. It is unlimited until the first call.
++func (f *MemoryFile) SetCollapseBudget(bytes int64) {
++	f.collapseBudget.Store(bytes)
++}
++
++// collapse backs fr, which must be hugepage-aligned and newly allocated, with
++// huge pages, if the host has some at hand. Failure is harmless: pages are then
++// committed one by one when they are first touched.
++func (f *MemoryFile) collapse(fr memmap.FileRange) {
++	if madvCollapseDisabled.Load() != 0 || f.collapseBudget.Load() <= 0 || f.collapseBudget.Add(-int64(fr.Length())) < 0 {
++		return
++	}
++	f.forEachMappingSlice(fr, func(bs []byte) {
++		for i := 0; i+hostarch.HugePageSize <= len(bs); i += hostarch.HugePageSize {
++			// The kernel takes a range without any page for a truncated one.
++			bs[i] = 0
++			_, _, errno := unix.Syscall(unix.SYS_MADVISE, uintptr(unsafe.Pointer(&bs[i])), hostarch.HugePageSize, unix.MADV_COLLAPSE)
++			switch errno {
++			case 0, unix.EAGAIN, unix.ENOMEM, unix.EBUSY, unix.EINTR:
++				// Done, or temporarily out of huge pages.
++			default:
++				log.Infof("PERF: Disabling huge pages by MADV_COLLAPSE: madvise failed: %s", errno)
++				madvCollapseDisabled.Store(1)
++				return
++			}
++		}
++	})
++}
+diff --git a/runsc/boot/filter/config/config_main.go b/runsc/boot/filter/config/config_main.go
+index 14aadcb..d36ab25 100644
+--- a/runsc/boot/filter/config/config_main.go
++++ b/runsc/boot/filter/config/config_main.go
+@@ -203,6 +203,7 @@ var allowedSyscalls = seccomp.MakeSyscallRules(map[uintptr]seccomp.SyscallRule{
+ 		seccomp.PerArg{seccomp.AnyValue{}, seccomp.AnyValue{}, seccomp.EqualTo(unix.MADV_DONTNEED)},
+ 		seccomp.PerArg{seccomp.AnyValue{}, seccomp.AnyValue{}, seccomp.EqualTo(unix.MADV_FREE)},
+ 		seccomp.PerArg{seccomp.AnyValue{}, seccomp.AnyValue{}, seccomp.EqualTo(unix.MADV_HUGEPAGE)},
++		seccomp.PerArg{seccomp.AnyValue{}, seccomp.AnyValue{}, seccomp.EqualTo(unix.MADV_COLLAPSE)},
+ 		seccomp.PerArg{seccomp.AnyValue{}, seccomp.AnyValue{}, seccomp.EqualTo(unix.MADV_NOHUGEPAGE)},
+ 	},
+ 	unix.SYS_MEMBARRIER: seccomp.PerArg{
+diff --git a/runsc/boot/loader.go b/runsc/boot/loader.go
+index b622c7a..a95e9dd 100644
+--- a/runsc/boot/loader.go
++++ b/runsc/boot/loader.go
+@@ -1323,7 +1323,13 @@ func createMemoryFile(appHugePages bool, hostTHP HostTHP) (*pgalloc.MemoryFile,
+ 		switch hostTHP.ShmemEnabled {
+ 		case "":
+ 			log.Infof("PERF: Disabling application huge pages: host shmem_enabled is unknown")
+-		case "never", "deny":
++		case "never":
++			// shmem_enabled is for what the kernel does by itself. An explicit
++			// MADV_COLLAPSE still works, unless it is "deny".
++			log.Infof("Enabling application huge pages by MADV_COLLAPSE: host shmem_enabled is %q", hostTHP.ShmemEnabled)
++			mfopts.ExpectHugepages = true
++			mfopts.CollapseHugepages = true
++		case "deny":
+ 			log.Infof("PERF: Disabling application huge pages: host shmem_enabled is %q", hostTHP.ShmemEnabled)
+ 		case "advise":
+ 			switch hostTHP.Defrag {
+diff --git a/runsc/boot/oom.go b/runsc/boot/oom.go
+index e0cbe29..06c6dbd 100644
+--- a/runsc/boot/oom.go
++++ b/runsc/boot/oom.go
+@@ -102,6 +102,9 @@ func (o *oomKiller) usage() (app, sentry uint64) {
+ func (o *oomKiller) run() {
+ 	for {
+ 		app, sentry := o.usage()
++		// Huge pages waste memory in programs that touch it sparsely. That must
++		// not be what gets them killed, so only half of the limit is for them.
++		o.k.MemoryFile().SetCollapseBudget(int64(o.limit/2) - int64(app+sentry))
+ 		if used := app + sentry; used < o.limit {
+ 			wait := gtime.Duration(float64(o.limit-used) / oomMaxGrowth * float64(gtime.Second))
+ 			gtime.Sleep(min(max(wait, oomMinInterval), oomMaxInterval))

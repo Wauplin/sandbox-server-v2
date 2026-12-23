@@ -1,0 +1,33 @@
+{
+ "task": "sanitize-git-repo",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.417
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 7.396
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_removal_of_secret_information",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_correct_replacement_of_secret_information",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_no_other_files_changed",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af90d1ba84414f28b5dbb",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:26Z",
+ "workdir": "/app/dclm"
+}

@@ -1,0 +1,1 @@
+BUG  one abandoned download disables the idle shutdown: 50 s later, idle_timeout=15: with it RUNNING, without COMPLETED

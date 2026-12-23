@@ -1,0 +1,33 @@
+{
+ "task": "write-compressor",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 37.58
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 13.825
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_compressed_file_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_decompression_produces_original",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_compression_size",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af9e61ba84414f28b5fb9",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:31Z",
+ "workdir": "/app"
+}

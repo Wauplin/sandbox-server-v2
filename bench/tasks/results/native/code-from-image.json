@@ -1,0 +1,29 @@
+{
+ "task": "code-from-image",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.072
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 10.392
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_output_file_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_output_is_correct",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af7001ba84414f28b593a",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:18Z",
+ "workdir": "/app"
+}

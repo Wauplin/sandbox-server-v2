@@ -1,0 +1,105 @@
+{
+ "runs": [
+  {
+   "label": "native",
+   "ncpu": 32,
+   "samples": {
+    "sys_fault_65536": [0.12287,0.12117,0.12362],
+    "sys_fork_500": [0.07009,0.07141,0.07321],
+    "sys_exec_300": [0.21679,0.21383,0.21064],
+    "pip_install": [1.53849,1.52013,1.53516],
+    "c_compile_lua_j2": [1.77703,1.64195,1.63421],
+    "c_compile_lua_jN": [0.49803,0.49112,0.51315]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-old",
+   "ncpu": 32,
+   "samples": {
+    "sys_fault_65536": [0.23854,0.21493,0.19964],
+    "sys_fork_500": [0.49024,0.49612,0.47926],
+    "sys_exec_300": [0.69412,0.74512,0.757],
+    "pip_install": [3.11114,2.49219,2.47967],
+    "c_compile_lua_j2": [2.4528,2.35242,2.34948],
+    "c_compile_lua_jN": [0.98361,0.99791,0.96687]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-new",
+   "ncpu": 32,
+   "samples": {
+    "sys_fault_65536": [0.19152,0.18922,0.2016],
+    "sys_fork_500": [0.47261,0.45957,0.45709],
+    "sys_exec_300": [0.68838,0.68743,0.71004],
+    "pip_install": [3.05408,2.44928,2.43815],
+    "c_compile_lua_j2": [2.53427,2.29472,2.33936],
+    "c_compile_lua_jN": [0.96312,1.00489,0.94018]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-old#2",
+   "ncpu": 32,
+   "samples": {
+    "sys_fault_65536": [0.19619,0.19175,0.20003],
+    "sys_fork_500": [0.49847,0.50209,0.47462],
+    "sys_exec_300": [0.73185,0.74134,0.74536],
+    "pip_install": [3.22098,2.53873,2.52179],
+    "c_compile_lua_j2": [2.39437,2.37722,2.35686],
+    "c_compile_lua_jN": [0.99989,0.97456,0.9498]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-new#2",
+   "ncpu": 32,
+   "samples": {
+    "sys_fault_65536": [0.21561,0.19613,0.1934],
+    "sys_fork_500": [0.46869,0.46485,0.45276],
+    "sys_exec_300": [0.71522,0.72627,0.73013],
+    "pip_install": [3.08996,2.4388,2.3833],
+    "c_compile_lua_j2": [2.40785,2.33046,2.31426],
+    "c_compile_lua_jN": [0.9631,0.94655,0.95989]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-old#3",
+   "ncpu": 32,
+   "samples": {
+    "sys_fault_65536": [0.24653,0.21477,0.19359],
+    "sys_fork_500": [0.50421,0.51089,0.47192],
+    "sys_exec_300": [0.73487,0.74613,0.75597],
+    "pip_install": [2.92981,2.50427,2.54054],
+    "c_compile_lua_j2": [2.43007,2.3446,2.30649],
+    "c_compile_lua_jN": [0.96652,0.99947,0.95684]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-new#3",
+   "ncpu": 32,
+   "samples": {
+    "sys_fault_65536": [0.19055,0.19267,0.19178],
+    "sys_fork_500": [0.45983,0.44452,0.45642],
+    "sys_exec_300": [0.69617,0.71601,0.71766],
+    "pip_install": [3.08106,2.47295,2.42558],
+    "c_compile_lua_j2": [2.45491,2.35169,2.33156],
+    "c_compile_lua_jN": [0.97032,0.96353,0.96816]
+   },
+   "errors": {}
+  }
+ ],
+ "walls": [
+  "native 12911ms before: usage_usec=3599910 nr_throttled=0 throttled_usec=0  after: usage_usec=32077159 nr_throttled=0 throttled_usec=0",
+  "gv-systrap-file-old 23324ms before: usage_usec=32081879 nr_throttled=0 throttled_usec=0  after: usage_usec=100157823 nr_throttled=0 throttled_usec=0",
+  "gv-systrap-file-new 22878ms before: usage_usec=100163424 nr_throttled=0 throttled_usec=0  after: usage_usec=166897997 nr_throttled=0 throttled_usec=0",
+  "gv-systrap-file-old 23459ms before: usage_usec=166903272 nr_throttled=0 throttled_usec=0  after: usage_usec=235559467 nr_throttled=0 throttled_usec=0",
+  "gv-systrap-file-new 22785ms before: usage_usec=235564422 nr_throttled=0 throttled_usec=0  after: usage_usec=301492287 nr_throttled=0 throttled_usec=0",
+  "gv-systrap-file-old 23203ms before: usage_usec=301497214 nr_throttled=0 throttled_usec=0  after: usage_usec=368690294 nr_throttled=0 throttled_usec=0",
+  "gv-systrap-file-new 22960ms before: usage_usec=368695752 nr_throttled=0 throttled_usec=0  after: usage_usec=435581702 nr_throttled=0 throttled_usec=0"
+ ],
+ "host": "nproc=32 cpu.max=3200000/100000 ncpu=32 model name\t: AMD EPYC 7R13 Processor thp=always [madvise] never always within_size advise [never] deny force  overlay         1.1T   18G  1.1T   2% /"
+}

@@ -1,0 +1,657 @@
+// Written by build.py from bench/*/results.
+const DATA = {
+ "numbers": {
+  "rtt": 116,
+  "create": "0.16",
+  "twenty": "0.7 to 1.4"
+ },
+ "proof": [
+  [
+   "87 of 89",
+   "tasks pass through Harbor on v2"
+  ],
+  [
+   "81 of 89",
+   "pass on a plain Job, without Harbor"
+  ],
+  [
+   "1.4×",
+   "median duration of a task, compared with a plain Job"
+  ]
+ ],
+ "text": {
+  "proof-text": "Through Harbor, 87 of 89 tasks pass — a plain Job, without these options, passes 81. The sandbox can serve each package as it was on the day the benchmark shipped, so tasks whose pinned versions have since left the web still build; a plain Job can no longer run them. Only two tasks never pass, and neither is about a missing right: <code>protein-assembly</code>, whose own reference solution is broken and fails on a plain machine too, and <code>schemelike-metacircular-eval</code>, which sits on a 60-second limit written inside its own test. Root, <code>apt-get</code>, users and <code>sshd</code> all work — the thing that sank v1.",
+  "costs": "<li><b>Speed.</b> Computing runs at full speed, or close to it when it uses every core. Work with many small programs or files is slower: installing packages takes about 1.8 times as long. A typical benchmark task takes 1.4 times as long, and a few that sit near their own time limit need a faster flavor or a raised limit.</li><li><b>One more part to maintain.</b> We depend on gVisor, with our own changes.</li><li><b>Memory.</b> At most about 50 MB per idle sandbox.</li><li><b>GPU separation is weaker.</b> The graphics driver is shared with the machine.</li><li><b>A sandbox lives as long as its Job.</b> If the Job is lost, so are its files and copies.</li>",
+  "tasks-text": "We ran the reference solution of each task in a sandbox. The median takes 1.4 times as long as a plain Job, and one in ten more than 1.9 times. Through Harbor, 87 of 89 pass with every option on; with every option off the sandbox passes 80 — the package-drift and broken tasks a plain Job also loses, and one slow one it does not. The options are plain settings that touch no task and no test: serve packages as of the benchmark's release (this alone recovers seven tasks a plain Job also fails), a faster flavor for the three speed-bound tasks, a retry for a node's bad luck, and a raised time limit where a task's own verifier already runs near its ceiling. The two that never pass are <code>protein-assembly</code> (broken at its source) and <code>schemelike-metacircular-eval</code> (a 60-second limit inside its own test, which only raw speed can meet)."
+ },
+ "latency": {
+  "type": "bars",
+  "unit": " ms",
+  "max": 260,
+  "ticks": [
+   0,
+   50,
+   100,
+   150,
+   200,
+   250
+  ],
+  "stacked": [
+   "Round trip to the Job",
+   "Work on the Job"
+  ],
+  "head": [
+   "Call",
+   "Round trip",
+   "Work"
+  ],
+  "label": "Median latency of calls",
+  "rows": [
+   [
+    "Run a command",
+    116,
+    42
+   ],
+   [
+    "New sandbox, image on the host",
+    116,
+    45
+   ],
+   [
+    "Snapshot",
+    116,
+    7
+   ],
+   [
+    "Sandbox from a snapshot",
+    116,
+    46
+   ]
+  ]
+ },
+ "slowdown": {
+  "type": "bars",
+  "unit": "×",
+  "max": 8,
+  "ticks": [
+   0,
+   2,
+   4,
+   6,
+   8
+  ],
+  "ref": [
+   1,
+   "same as without a sandbox"
+  ],
+  "head": [
+   "Work",
+   "Time, relative"
+  ],
+  "label": "Slowdown by kind of work",
+  "rows": [
+   [
+    "Reading a large file",
+    0.9
+   ],
+   [
+    "Computing, one core (Python)",
+    1.0
+   ],
+   [
+    "Computing, all cores (Python)",
+    1.2
+   ],
+   [
+    "Import pandas",
+    1.3
+   ],
+   [
+    "Start Python",
+    1.6
+   ],
+   [
+    "Compile C, 2 at once",
+    1.6
+   ],
+   [
+    "pip install",
+    1.8
+   ],
+   [
+    "Compile C, all cores",
+    1.8
+   ],
+   [
+    "git clone",
+    1.9
+   ],
+   [
+    "git status",
+    3.4
+   ],
+   [
+    "Start a program (exec)",
+    3.9
+   ],
+   [
+    "Copy a process (fork)",
+    5.5
+   ]
+  ]
+ },
+ "tasks": {
+  "type": "scatter",
+  "min": 1,
+  "max": 5000,
+  "ticks": [
+   [
+    1,
+    "1"
+   ],
+   [
+    10,
+    "10"
+   ],
+   [
+    100,
+    "100"
+   ],
+   [
+    1000,
+    "1000"
+   ]
+  ],
+  "x": "without a sandbox, seconds",
+  "y": "in a sandbox, seconds",
+  "label": "Task duration, native against sandbox",
+  "rows": [
+   [
+    "adaptive-rejection-sampler",
+    48.2,
+    56.7,
+    true
+   ],
+   [
+    "bn-fit-modify",
+    69.2,
+    82.6,
+    true
+   ],
+   [
+    "break-filter-js-from-html",
+    8.6,
+    12.1,
+    true
+   ],
+   [
+    "build-pov-ray",
+    47.9,
+    62.3,
+    true
+   ],
+   [
+    "caffe-cifar-10",
+    917.8,
+    633.9,
+    true
+   ],
+   [
+    "cancel-async-tasks",
+    25.1,
+    25.9,
+    true
+   ],
+   [
+    "chess-best-move",
+    16.5,
+    32.1,
+    true
+   ],
+   [
+    "circuit-fibsqrt",
+    74.1,
+    61.2,
+    true
+   ],
+   [
+    "cobol-modernization",
+    8.2,
+    15.3,
+    true
+   ],
+   [
+    "code-from-image",
+    10.5,
+    11.1,
+    true
+   ],
+   [
+    "compile-compcert",
+    1660.1,
+    2413.3,
+    false
+   ],
+   [
+    "configure-git-webserver",
+    45.1,
+    78.8,
+    true
+   ],
+   [
+    "constraints-scheduling",
+    10.1,
+    17.4,
+    true
+   ],
+   [
+    "count-dataset-tokens",
+    54.2,
+    62.5,
+    true
+   ],
+   [
+    "crack-7z-hash",
+    136.1,
+    119.5,
+    true
+   ],
+   [
+    "custom-memory-heap-crash",
+    26.2,
+    33.8,
+    true
+   ],
+   [
+    "db-wal-recovery",
+    12.1,
+    17.6,
+    true
+   ],
+   [
+    "distribution-search",
+    7.7,
+    11.8,
+    true
+   ],
+   [
+    "dna-assembly",
+    34.6,
+    52.3,
+    true
+   ],
+   [
+    "dna-insert",
+    25.6,
+    47.2,
+    true
+   ],
+   [
+    "extract-elf",
+    11.7,
+    16.3,
+    true
+   ],
+   [
+    "extract-moves-from-video",
+    12.2,
+    23.4,
+    true
+   ],
+   [
+    "feal-differential-cryptanalysis",
+    18.4,
+    28.9,
+    true
+   ],
+   [
+    "feal-linear-cryptanalysis",
+    6.6,
+    13.9,
+    true
+   ],
+   [
+    "filter-js-from-html",
+    204.4,
+    235.2,
+    true
+   ],
+   [
+    "financial-document-processor",
+    46.4,
+    73.4,
+    true
+   ],
+   [
+    "fix-code-vulnerability",
+    4.9,
+    5.8,
+    true
+   ],
+   [
+    "fix-git",
+    6.5,
+    10.3,
+    true
+   ],
+   [
+    "fix-ocaml-gc",
+    262.3,
+    420.0,
+    true
+   ],
+   [
+    "gcode-to-text",
+    124.7,
+    126.5,
+    true
+   ],
+   [
+    "git-leak-recovery",
+    11.2,
+    13.5,
+    true
+   ],
+   [
+    "git-multibranch",
+    22.0,
+    36.2,
+    true
+   ],
+   [
+    "gpt2-codegolf",
+    18.9,
+    24.7,
+    true
+   ],
+   [
+    "headless-terminal",
+    25.7,
+    28.4,
+    true
+   ],
+   [
+    "hf-model-inference",
+    21.0,
+    36.6,
+    true
+   ],
+   [
+    "install-windows-3.11",
+    182.7,
+    433.5,
+    true
+   ],
+   [
+    "kv-store-grpc",
+    12.7,
+    11.5,
+    true
+   ],
+   [
+    "large-scale-text-editing",
+    109.2,
+    157.9,
+    true
+   ],
+   [
+    "largest-eigenval",
+    8.7,
+    12.2,
+    true
+   ],
+   [
+    "llm-inference-batching-scheduler",
+    10.7,
+    17.3,
+    true
+   ],
+   [
+    "log-summary-date-ranges",
+    18.0,
+    61.8,
+    true
+   ],
+   [
+    "mailman",
+    50.5,
+    69.9,
+    true
+   ],
+   [
+    "make-mips-interpreter",
+    21.2,
+    15.7,
+    true
+   ],
+   [
+    "merge-diff-arc-agi-task",
+    28.8,
+    33.4,
+    true
+   ],
+   [
+    "model-extraction-relu-logits",
+    19.4,
+    20.1,
+    true
+   ],
+   [
+    "modernize-scientific-stack",
+    10.5,
+    13.3,
+    true
+   ],
+   [
+    "mteb-leaderboard",
+    115.0,
+    220.1,
+    true
+   ],
+   [
+    "mteb-retrieve",
+    42.5,
+    100.4,
+    true
+   ],
+   [
+    "multi-source-data-merger",
+    9.2,
+    21.3,
+    true
+   ],
+   [
+    "nginx-request-logging",
+    14.8,
+    17.2,
+    true
+   ],
+   [
+    "openssl-selfsigned-cert",
+    6.8,
+    10.5,
+    true
+   ],
+   [
+    "overfull-hbox",
+    64.6,
+    91.6,
+    true
+   ],
+   [
+    "password-recovery",
+    13.7,
+    13.7,
+    true
+   ],
+   [
+    "path-tracing-reverse",
+    14.1,
+    16.8,
+    true
+   ],
+   [
+    "path-tracing",
+    33.5,
+    30.3,
+    true
+   ],
+   [
+    "polyglot-c-py",
+    14.7,
+    19.1,
+    true
+   ],
+   [
+    "polyglot-rust-c",
+    16.6,
+    22.7,
+    true
+   ],
+   [
+    "portfolio-optimization",
+    181.2,
+    224.6,
+    true
+   ],
+   [
+    "prove-plus-comm",
+    10.9,
+    13.8,
+    true
+   ],
+   [
+    "pypi-server",
+    54.9,
+    67.9,
+    true
+   ],
+   [
+    "pytorch-model-cli",
+    114.9,
+    133.1,
+    true
+   ],
+   [
+    "pytorch-model-recovery",
+    40.7,
+    69.6,
+    true
+   ],
+   [
+    "query-optimize",
+    867.7,
+    1082.1,
+    true
+   ],
+   [
+    "raman-fitting",
+    16.5,
+    25.9,
+    true
+   ],
+   [
+    "regex-chess",
+    368.1,
+    461.9,
+    true
+   ],
+   [
+    "regex-log",
+    12.7,
+    22.7,
+    true
+   ],
+   [
+    "reshard-c4-data",
+    135.3,
+    182.0,
+    true
+   ],
+   [
+    "sam-cell-seg",
+    116.9,
+    109.2,
+    true
+   ],
+   [
+    "sanitize-git-repo",
+    7.8,
+    11.5,
+    true
+   ],
+   [
+    "schemelike-metacircular-eval",
+    170.3,
+    509.2,
+    false
+   ],
+   [
+    "sparql-university",
+    13.8,
+    23.0,
+    true
+   ],
+   [
+    "sqlite-db-truncate",
+    8.3,
+    11.8,
+    true
+   ],
+   [
+    "sqlite-with-gcov",
+    49.5,
+    67.7,
+    true
+   ],
+   [
+    "torch-pipeline-parallelism",
+    72.3,
+    126.9,
+    true
+   ],
+   [
+    "torch-tensor-parallelism",
+    80.0,
+    106.9,
+    true
+   ],
+   [
+    "train-fasttext",
+    120.4,
+    121.4,
+    true
+   ],
+   [
+    "tune-mjcf",
+    26.8,
+    27.3,
+    true
+   ],
+   [
+    "video-processing",
+    20.5,
+    17.9,
+    true
+   ],
+   [
+    "vulnerable-secret",
+    6.1,
+    8.8,
+    true
+   ],
+   [
+    "winning-avg-corewars",
+    8.7,
+    19.1,
+    true
+   ],
+   [
+    "write-compressor",
+    51.4,
+    93.7,
+    true
+   ]
+  ]
+ }
+};

@@ -1,0 +1,60 @@
+{
+ "task": "sam-cell-seg",
+ "setting": "sbx",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 63.667
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 45.519
+ },
+ "boot_ms": 259,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_python_file_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_run_script",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_csv_output_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_csv_shape_cols",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_masks_are_no_longer_rect",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_mask_alignment",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_no_polyline_overlaps",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_single_contiguous_mask_per_cell",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_coords_are_flat_lists",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "job": "6b2b05e1b24e6835cb60753a",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:23Z",
+ "workdir": "/app",
+ "build": "dev/gvisor, uploaded 2026-12-22 22:50 UTC"
+}

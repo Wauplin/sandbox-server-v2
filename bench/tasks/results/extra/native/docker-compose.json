@@ -1,0 +1,21 @@
+{
+ "task": "docker-compose",
+ "setting": "native",
+ "pass": false,
+ "reward": "0",
+ "solve": {
+  "rc": 0,
+  "seconds": 66.886
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 0.535
+ },
+ "solve_tail": "ids: mount point is not a directory.\n       dmesg(1) may have more information after failed mount system call.\nCannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\n Version:    29.1.3\n    Version:  0.30.1\n    Version:  2.40.3+ds1-0ubuntu1~24.04.1\n    Version:  29.1.3\nunable to get image 'nginx:alpine': Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\n\nreal\t0m0.105s\nuser\t0m0.059s\nsys\t0m0.078s\nCannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\ncgroup on /sys/fs/cgroup type cgroup2 (ro,nosuid,nodev,noexec,relatime,seclabel)\ntime=\"2026-12-22T23:46:01.468416835Z\" level=warning msg=\"Error while setting daemon root propagation, this is not generally critical but may cause some functionality to not work or fallback to less desirable behavior\" dir=/var/lib/docker error=\"could not setup daemon root propagation to shared: moun\ntime=\"2026-12-22T23:46:01.499755479Z\" level=warning msg=\"Configuration migrated from version 2, use `containerd config migrate` to avoid migration\" t=\"4.2\u00b5s\"\nfailed to start daemon: Error initializing network controller: error obtaining controller instance: failed to register \"bridge\" driver: failed to create NAT chain DOCKER: iptables failed: iptables --wait -t nat -N DOCKER: iptables v1.8.10 (legacy): can't initialize iptables table `nat': Permission d\nPerhaps iptables or your kernel needs to be upgraded.\n (exit status 3)\n",
+ "verify_tail": "== container by name, other image\nCannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\nFAILED\n== postgres sidecar\nCannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\nFAILED\n== published port\nFAILED\n== https out of a container\nCannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\nFAILED\n== non-root in a container\nCannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\nFAILED\n== copy in and out\nCannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\nFAILED\n== stop a sidecar\nCannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\nFAILED\n",
+ "job": "6b2b0b901ba84414f28b825b",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:46Z",
+ "workdir": "/"
+}

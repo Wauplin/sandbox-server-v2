@@ -1,0 +1,52 @@
+{
+ "task": "db-wal-recovery",
+ "setting": "gvisor",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.635
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 26.478
+ },
+ "boot_ms": 108,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_recovered_json_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_recovered_json_is_valid",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_recovered_data_structure",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_recovered_data_sorted",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_recovered_data_completeness",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_no_duplicate_ids",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_wal_was_decrypted",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "job": "6b2af720b24e6835cb6055d4",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:18Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

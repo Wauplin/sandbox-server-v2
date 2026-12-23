@@ -1,0 +1,48 @@
+{
+ "task": "openssl-selfsigned-cert",
+ "setting": "gvisor",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.835
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 9.236
+ },
+ "boot_ms": 59,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_directory_structure",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_key_file",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_certificate_file",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_combined_pem_file",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_verification_file",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_python_verification_script",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "job": "6b2af644b24e6835cb60530e",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:14Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

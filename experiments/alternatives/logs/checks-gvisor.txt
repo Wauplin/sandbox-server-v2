@@ -1,0 +1,35 @@
+=== gvisor 
+ok   kernel: 4.19.0-gvisor
+ok   id: uid=0(root) gid=0(root) groups=0(root)
+ok   useradd: uid=1000(bob) gid=1000(bob) groups=1000(bob)
+ok   su: 
+ok   su isolates: cat: /etc/shadow: Permission denied
+ok   chown: 
+ok   chown persists for bob: 
+ok   apt-get update: 
+ok   apt-get install: Processing triggers for systemd (257.13-1~deb13u1) ...
+ok   sudo -u bob: sudo: unable to resolve host sbx: Name or service not known
+FAIL bob sudo root (setuid): sudo: effective uid is not 0, is /usr/bin/sudo on a file system with the 'nosuid' option set or an NFS file system without root privileges? 
+ok   sshd login: Warning: Permanently added '[127.0.0.1]:2222' (ED25519) to the list of known hosts.
+ok   mount tmpfs: 
+ok   unshare user+net: 
+ok   gdb-like ptrace: 
+ok   outside network: ('1.1.1.1', 443)
+=== gvisor --allow-suid
+ok   kernel: 4.19.0-gvisor
+ok   id: uid=0(root) gid=0(root) groups=0(root)
+ok   useradd: uid=1000(bob) gid=1000(bob) groups=1000(bob)
+ok   su: 
+ok   su isolates: cat: /etc/shadow: Permission denied
+ok   chown: 
+ok   chown persists for bob: 
+ok   apt-get update: 
+ok   apt-get install: Processing triggers for systemd (257.13-1~deb13u1) ...
+ok   sudo -u bob: sudo: unable to resolve host sbx: Name or service not known
+ok   bob sudo root (setuid): sudo: unable to resolve host sbx: Name or service not known
+ok   sshd login: Warning: Permanently added '[127.0.0.1]:2222' (ED25519) to the list of known hosts.
+ok   mount tmpfs: 
+ok   unshare user+net: 
+ok   gdb-like ptrace: 
+ok   outside network: ('1.1.1.1', 443)
+Job 6b2afa71b24e6835cb605d6b completed

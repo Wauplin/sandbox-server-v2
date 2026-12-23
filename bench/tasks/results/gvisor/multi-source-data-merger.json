@@ -1,0 +1,36 @@
+{
+ "task": "multi-source-data-merger",
+ "setting": "gvisor",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 2.167
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 18.041
+ },
+ "boot_ms": 81,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_output_files_exist",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_merged_data_exact_values",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_conflict_report_values",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "job": "6b2af80ab24e6835cb60580f",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:22Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

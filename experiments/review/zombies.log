@@ -1,0 +1,20 @@
+6b2b07d4b24e6835cb60791f pids 4 of 152022
+     fork 0 keeps the edit of /etc/hosts: False
+     fork 1 keeps the edit of /etc/hosts: False
+     fork 2 keeps the edit of /etc/hosts: False
+     fork 3 keeps the edit of /etc/hosts: False
+     (hosts 5.5 s)
+     pids 2684 zombies 80 job 6160 slab 86 boxes 4 []
+     box died: out of memory: over the sandbox's limit of 2500 MB
+     box died: out of memory: over the sandbox's limit of 2500 MB
+     pids 4535 zombies 4114 job 797 slab 88 boxes 2 []
+     pids 4805 zombies 4791 job 7 slab 87 boxes 4 []
+     box died: the sandbox kernel exited: waiting on container "bc2db63b193d": sandbox no longer running and its exit status is unavail
+     box died: the sandbox kernel exited: waiting on container "957829d57341": sandbox no longer running and its exit status is unavail
+     box died: the sandbox kernel exited: waiting on container "01edc2cca5ae": sandbox no longer running and its exit status is unavail
+     box died: the sandbox kernel exited: waiting on container "55ffcc70511c": sandbox no longer running and its exit status is unavail
+     pids 4959 zombies 4908 job 20 slab 90 boxes 2 ['500: starting sandbox: fork/exec /.sbx/bin/gvisor/runsc: resource temporarily unavailable: ']
+     pids 4959 zombies 4908 job 21 slab 90 boxes 2 ['500: starting sandbox: fork/exec /.sbx/bin/gvisor/runsc: resource temporarily unavailable: ']
+     box died: the sandbox kernel exited: waiting on container "64a96d9198ce": sandbox no longer running and its exit status is unavail
+     pids 4959 zombies 4908 job 20 slab 90 boxes 0 ['500: starting sandbox: fork/exec /.sbx/bin/gvisor/runsc: resource temporarily unavailable: ']
+     all killed: 0 boxes, pids 4959 of 152022 slab MB 90

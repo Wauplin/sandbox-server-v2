@@ -1,0 +1,36 @@
+{
+ "task": "write-compressor",
+ "setting": "gvisor",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 47.038
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 21.636
+ },
+ "boot_ms": 57,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_compressed_file_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_decompression_produces_original",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_compression_size",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "job": "6b2af9e91ba84414f28b5fcb",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:31Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

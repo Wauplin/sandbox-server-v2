@@ -1,0 +1,25 @@
+{
+ "task": "sqlite-db-truncate",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.141
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 8.202
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_json_data",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af92cb24e6835cb605aa6",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:27Z",
+ "workdir": "/app"
+}

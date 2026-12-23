@@ -1,0 +1,99 @@
+none on / type overlay (rw,size=20971520k)
+none on /sys type sysfs (rw,dentry_cache_limit=1000)
+none on /dev type dev (rw,mode=0755)
+none on /proc type proc (rw,dentry_cache_limit=1000)
+none on /dev/pts type devpts (rw)
+none on /dev/shm type tmpfs (rw)
+
+none / overlay rw,size=20971520k 0 0
+none /sys sysfs rw,dentry_cache_limit=1000 0 0
+none /dev dev rw,mode=0755 0 0
+none /proc proc rw,dentry_cache_limit=1000 0 0
+none /dev/pts devpts rw 0 0
+none /dev/shm tmpfs rw 0 0
+ls: cannot access '/.sbx-dist': No such file or directory
+ls: cannot access '/.sbx': No such file or directory
+/:
+total 8
+drwxr-xr-x   1 root   root    120 Dec 23 00:06 .
+drwxr-xr-x   1 root   root    120 Dec 23 00:06 ..
+drwxr-xr-x.  1 root   root     19 Dec 23 00:06 .sbx-guest
+lrwxrwxrwx.  1 root   root      7 Nov  8 20:20 bin -> usr/bin
+drwxr-xr-x.  1 root   root      6 Nov  8 20:20 boot
+drwxrwxrwx   1 nobody nogroup   0 Dec 23 00:06 data
+drwxr-xr-x   6 root   root    360 Dec 23 00:06 dev
+drwxr-xr-x   1 root   root    100 Dec 23 00:06 etc
+drwxr-xr-x.  1 root   root      6 Nov  8 20:20 home
+lrwxrwxrwx.  1 root   root      7 Nov  8 20:20 lib -> usr/lib
+lrwxrwxrwx.  1 root   root      9 Nov  8 20:20 lib64 -> usr/lib64
+drwxr-xr-x.  1 root   root      6 Dec 18 00:00 media
+drwxr-xr-x.  1 root   root      6 Dec 18 00:00 mnt
+drwxr-xr-x.  1 root   root      6 Dec 18 00:00 opt
+dr-xr-xr-x  10 root   root      0 Dec 23 00:06 proc
+drwx------.  1 root   root     24 Dec 19 02:57 root
+drwxr-xr-x.  1 root   root     18 Dec 18 00:00 run
+lrwxrwxrwx.  1 root   root      8 Nov  8 20:20 sbin -> usr/sbin
+drwxr-xr-x.  1 root   root      6 Dec 18 00:00 srv
+drwxr-xr-x  12 root   root      0 Dec 23 00:06 sys
+drwxrwxrwt.  1 root   root     29 Dec 23 00:06 tmp
+drwxr-xr-x.  1 root   root     19 Dec 18 00:00 usr
+drwxr-xr-x.  1 root   root     41 Dec 18 00:00 var
+
+/.sbx-guest:
+total 3629
+drwxr-xr-x. 1 root root      19 Dec 23 00:06 .
+drwxr-xr-x  1 root root     120 Dec 23 00:06 ..
+-rwxr-xr-x. 1 root root 3715232 Dec 23 00:06 guest
+
+/data:
+total 1
+drwxrwxrwx 1 nobody nogroup   0 Dec 23 00:06 .
+drwxr-xr-x 1 root   root    120 Dec 23 00:06 ..
+-rw-rw-rw- 1 nobody nogroup   5 Dec 23 00:06 seed.txt
+orig
+
+total 8
+drwxrwxrwx 1 nobody nogroup  80 Dec 23 00:06 .
+drwxr-xr-x 1 root   root    140 Dec 23 00:06 ..
+-rw-rw-rw- 1 nobody nogroup   8 Dec 23 00:06 seed.txt
+-rw-r--r-- 1 root   root     13 Dec 23 00:06 written.txt
+changed
+from-sandbox
+ 
+second sandbox sees: total 1
+drwxrwxrwx 1 nobody nogroup   0 Dec 23 00:06 .
+drwxr-xr-x 1 root   root    120 Dec 23 00:06 ..
+-rw-rw-rw- 1 nobody nogroup   5 Dec 23 00:06 seed.txt
+orig
+
+symlink/other mounts: ExecResult(exit_code=0, stdout="ls: cannot access '/data/l/': No such file or directory\nls: cannot access '/proc/1/root/.sbx-dist': No such file or directory\n['sys', 'dev', 'proc', 'etc', 'bin', 'boot', 'home', 'lib', 'lib64', 'media', 'mnt', 'opt', 'root', 'run', 'sbin', 'srv', 'tmp', 'usr', 'var', 'data', '.sbx-guest']\ncat: /.sbx-dist/v0.1/sbxd: No such file or directototal 0\ndrwxr-xr-x 1 root root  40 Dec 23 00:06 .\ndrwxr-xr-x 1 root root 180 Dec 23 00:06 ..\nmade\n", stderr='', reason='exited', detail='')
+pooled image: ls: /data: No such file or directory
+/:
+total 38
+drwxr-xr-x    1 root     root            60 Dec 23 00:06 .
+drwxr-xr-x    1 root     root            60 Dec 23 00:06 ..
+drwxr-xr-x    1 root     root            19 Dec 23 00:06 .sbx-guest
+drwxr-xr-x    1 root     root         16384 Dec 16 02:52 bin
+drwxr-xr-x    6 root     root           360 Dec 23 00:06 dev
+drwxr-xr-x    1 root     root           100 Dec 23 00:06 etc
+drwxr-xr-x    1 root     root             6 Dec 15 11:44 home
+drwxr-xr-x    1 root     root           127 Dec 15 11:44 lib
+drwxr-xr-x    1 root     root            44 Dec 15 11:44 media
+drwxr-xr-x    1 root     root             6 Dec 15 11:44 mnt
+drwxr-xr-x    1 root     root             6 Dec 15 11:44 opt
+dr-xr-xr-x   10 root     root             0 Dec 23 00:06 proc
+drwx------    1 root     root             6 Dec 15 11:44 root
+drwxr-xr-x    1 root     root            18 Dec 15 11:44 run
+drwxr-xr-x    1 root     root         16384 Dec 15 11:44 sbin
+drwxr-xr-x    1 root     root             6 Dec 15 11:44 srv
+drwxr-xr-x   12 root     root             0 Dec 23 00:06 sys
+drwxrwxrwt    1 root     root             6 Dec 15 11:44 tmp
+drwxr-xr-x    1 root     root            77 Dec 16 02:52 usr
+drwxr-xr-x    1 root     root           137 Dec 15 11:44 var
+none on / type overlay (rw,size=20971520k)
+none on /sys type sysfs (rw,dentry_cache_limit=1000)
+none on /dev type dev (rw,mode=0755)
+none on /proc type proc (rw,dentry_cache_limit=1000)
+none on /dev/pts type devpts (rw)
+none on /dev/shm type tmpfs (rw)
+

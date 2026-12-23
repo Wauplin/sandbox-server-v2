@@ -1,0 +1,43 @@
+{
+ "task": "portfolio-optimization",
+ "setting": "gvisor",
+ "pass": false,
+ "reward": "0",
+ "solve": {
+  "rc": 0,
+  "seconds": 130.206
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 212.554
+ },
+ "boot_ms": 157,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_c_extension_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_baseline_functionality",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_correctness_small",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_performance_and_scalability",
+   "status": "failed",
+   "message": "     from portfolio_optimized import portfolio_return_c, portfolio_risk_c\n    \n        weights, cov, returns = generate_test_data(n)\n    \n        # Test correctness first using protected baseline\n        risk_python = portfolio_risk_python(weights, cov)\n        return_python = portfolio_return_python(weights, returns)\n    \n        risk_c = portfolio_risk_c(weights, cov)\n        return_c = portfolio_return_c(weights, returns)\n    \n        assert abs(risk_python - risk_c) < 1e-10, f\"Risk mismatch at N={n}\"\n        assert abs(return_python - return_c) < 1e-10, f\"Return mismatch at N={n}\"\n    \n        # Test performance against protected baseline\n        python_time, _ = time_function(portfolio_risk_python, weights, cov)\n        c_time, _ = time_function(portfolio_risk_c, weights, cov)\n        speedup = python_time / c_time\n    \n        required_speedup = 1.2\n>       assert speedup >= required_speedup, (\n            f\"Performance requirement not met: {speedup:.2f}x < {required_speedup}x \"\n            f\"for N={n}\"\n        )\nE       AssertionError: Performance requirement not met: 1.05x < 1.2x for N=6000\nE       assert 1.0544546263166794 >= 1.2\n\n/tests/test_outputs.py:129: AssertionError"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "solve_tail": "folio_optimized.o -O3 -ffast-math -funroll-loops\ncreating build/lib.linux-x86_64-cpython-313\ngcc -shared build/temp.linux-x86_64-cpython-313/portfolio_optimized.o -L/usr/local/lib -o build/lib.linux-x86_64-cpython-313/portfolio_optimized_c.cpython-313-x86_64-linux-gnu.so\ncopying build/lib.linux-x86_64-cpython-313/portfolio_optimized_c.cpython-313-x86_64-linux-gnu.so -> \nPortfolio Optimization Benchmark\n========================================\n\nTesting portfolio size: 5000 assets\n------------------------------\nPython baseline time: 3659.6 ms\nRisk - Python: 0.022532625110, C: 0.022532625110, diff: 1.39e-17\nReturn - Python: 0.100448895074, C: 0.100448895074, diff: 5.55e-17\nCorrectness test PASSED\nC optimized time: 2826.0 ms\nSpeedup: 1.3x\nPerformance requirement met! (1.3x >= 1.2x)\n\nTesting portfolio size: 8000 assets\n------------------------------\nPython baseline time: 7629.8 ms\nRisk - Python: 0.022465880336, C: 0.022465880336, diff: 1.39e-17\nReturn - Python: 0.099218237386, C: 0.099218237386, diff: 3.33e-16\nCorrectness test PASSED\nC optimized time: 8439.3 ms\nSpeedup: 0.9x\nPerformance requirement NOT met (0.9x < 1.2x)\n\n========================================\nBENCHMARK SUMMARY\n========================================\nSOME TESTS FAILED\n   - Performance requirement not met (need 1.2x+ for N\u22655000)\n\nReview the requirements:\n1. Results must match Python baseline (1e-10 tolerance)\n2. Must be 1.2x+ faster for portfolios with 5000+ assets\n3. Should handle portfolios up to 8000 assets\n",
+ "verify_tail": "risk_c(weights, cov)\n        return_c = portfolio_return_c(weights, returns)\n    \n        assert abs(risk_python - risk_c) < 1e-10, f\"Risk mismatch at N={n}\"\n        assert abs(return_python - return_c) < 1e-10, f\"Return mismatch at N={n}\"\n    \n        # Test performance against protected baseline\n        python_time, _ = time_function(portfolio_risk_python, weights, cov)\n        c_time, _ = time_function(portfolio_risk_c, weights, cov)\n        speedup = python_time / c_time\n    \n        required_speedup = 1.2\n>       assert speedup >= required_speedup, (\n            f\"Performance requirement not met: {speedup:.2f}x < {required_speedup}x \"\n            f\"for N={n}\"\n        )\nE       AssertionError: Performance requirement not met: 1.05x < 1.2x for N=6000\nE       assert 1.0544546263166794 >= 1.2\n\n/tests/test_outputs.py:129: AssertionError\n==================================== PASSES ====================================\n=========================== short test summary info ============================\nPASSED ../tests/test_outputs.py::test_c_extension_exists\nPASSED ../tests/test_outputs.py::test_baseline_functionality\nPASSED ../tests/test_outputs.py::test_correctness_small\nPASSED ../tests/test_outputs.py::test_performance_and_scalability[8000]\nFAILED ../tests/test_outputs.py::test_performance_and_scalability[5000] - Ass...\nFAILED ../tests/test_outputs.py::test_performance_and_scalability[6000] - Ass...\n=================== 2 failed, 4 passed in 196.94s (0:03:16) ====================\n",
+ "job": "6b2af851b24e6835cb6058bc",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:29Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

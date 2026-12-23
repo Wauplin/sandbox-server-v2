@@ -1,0 +1,28 @@
+{
+ "task": "polyglot-c-py",
+ "setting": "sbx",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.028
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 19.05
+ },
+ "boot_ms": 259,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_fibonacci_polyglot",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "job": "6b2b058b1ba84414f28b762e",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:20Z",
+ "workdir": "/app",
+ "build": "dev/gvisor, uploaded 2026-12-22 22:50 UTC"
+}

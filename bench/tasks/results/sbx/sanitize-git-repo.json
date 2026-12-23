@@ -1,0 +1,36 @@
+{
+ "task": "sanitize-git-repo",
+ "setting": "sbx",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 1.557
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 9.906
+ },
+ "boot_ms": 262,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_removal_of_secret_information",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_correct_replacement_of_secret_information",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_no_other_files_changed",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "job": "6b2b05e81ba84414f28b76ee",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:21Z",
+ "workdir": "/app/dclm",
+ "build": "dev/gvisor, uploaded 2026-12-22 22:50 UTC"
+}

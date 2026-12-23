@@ -1,0 +1,681 @@
+diff --git a/pkg/sentry/devices/nvproxy/version.go b/pkg/sentry/devices/nvproxy/version.go
+index e430bf9..fcf1d11 100644
+--- a/pkg/sentry/devices/nvproxy/version.go
++++ b/pkg/sentry/devices/nvproxy/version.go
+@@ -1639,6 +1639,9 @@ func Init() {
+ 			return abi
+ 		})
+ 		_ = addDriverABI(620, 70, 10, "bbb776fd040c92504af9dfd286f1f7c4dca50740ce1b60042985b7251a099154", "69f650a209aa0358b63691875b58e2f98d00843c6ee1be57b64020758b08488c", v620_70_06)
++		// The headers of the ABI (src/common/sdk, uvm_ioctl.h, nv-ioctl.h) are the
++		// same files as in 620.70.10.
++		_ = addDriverABI(620, 73, 04, "b5f2e2d5da8435b32539304015b89bf7eb22fe0aec8cd6905b7a6e8a9f9b8f1b", "e39419152dc7b3d84de2d291adf9ab8a9003569650aa4b01ee900465a4be5e40", v620_70_06)
+ 	})
+ }
+ 
+diff --git a/pkg/sentry/kernel/task_clone.go b/pkg/sentry/kernel/task_clone.go
+index 74754dc..4f43151 100644
+--- a/pkg/sentry/kernel/task_clone.go
++++ b/pkg/sentry/kernel/task_clone.go
+@@ -56,6 +56,20 @@ func failCloneAfterTaskCreation(nt *Task) {
+ 	nt.runState = (*runExitMain)(nil)
+ }
+ 
++// CloneTasksLimit is the number of tasks in the sandbox from which clone(2)
++// fails, or 0. It does not apply to processes started from outside, so that a
++// fork bomb does not lock the owner of the sandbox out.
++var CloneTasksLimit atomicbitops.Int64
++
++// numTasks returns the number of tasks in ts, including zombies.
++//
++// +checklocksexclude:ts.mu
++func (ts *TaskSet) numTasks() int64 {
++	ts.mu.RLock()
++	defer ts.mu.RUnlock()
++	return int64(len(ts.Root.tasks))
++}
++
+ // Clone implements the clone(2) syscall and returns the thread ID of the new
+ // task in t's PID namespace. Clone may return both a non-zero thread ID and a
+ // non-nil error.
+@@ -118,6 +132,10 @@ func (t *Task) Clone(args *linux.CloneArgs) (ThreadID, *SyscallControl, error) {
+ 		return 0, nil, linuxerr.EINVAL
+ 	}
+ 
++	if limit := CloneTasksLimit.Load(); limit > 0 && t.k.tasks.numTasks() >= limit {
++		return 0, nil, linuxerr.EAGAIN
++	}
++
+ 	// Pull task registers and FPU state, a cloned task will inherit the
+ 	// state of the current task.
+ 	if err := t.p.PullFullState(t.MemoryManager().AddressSpace(), t.Arch()); err != nil {
+diff --git a/runsc/boot/loader.go b/runsc/boot/loader.go
+index bfc9908..b622c7a 100644
+--- a/runsc/boot/loader.go
++++ b/runsc/boot/loader.go
+@@ -206,6 +206,11 @@ type Loader struct {
+ 	// k is the kernel.
+ 	k *kernel.Kernel
+ 
++	// memoryLimit is the memory limit that the Sentry enforces itself, or 0.
++	// oomLogFD is Args.OOMLogFD. Both are immutable.
++	memoryLimit uint64
++	oomLogFD    int
++
+ 	// ctrl is the control server.
+ 	ctrl *controller
+ 
+@@ -544,6 +549,8 @@ type Args struct {
+ 	TotalMem uint64
+ 	// UserLogFD is the file descriptor to write user logs to.
+ 	UserLogFD int
++	// OOMLogFD is the file descriptor to write OOM kills to, or -1.
++	OOMLogFD int
+ 	// ProductName is the value to show in
+ 	// /sys/devices/virtual/dmi/id/product_name.
+ 	ProductName string
+@@ -901,6 +908,17 @@ func New(args Args) (*Loader, error) {
+ 		usage.MaximumTotalMemoryBytes = args.TotalMem
+ 		log.Infof("Setting total memory to %.2f GB", float64(args.TotalMem)/(1<<30))
+ 	}
++	l.oomLogFD = args.OOMLogFD
++	if args.Conf.Nested && args.Spec.Linux != nil && args.Spec.Linux.Resources != nil {
++		// No host cgroup enforces these.
++		res := args.Spec.Linux.Resources
++		if res.Memory != nil && res.Memory.Limit != nil && *res.Memory.Limit > 0 {
++			l.memoryLimit = uint64(*res.Memory.Limit)
++		}
++		if res.Pids != nil && res.Pids.Limit > 0 {
++			kernel.CloneTasksLimit.Store(res.Pids.Limit)
++		}
++	}
+ 
+ 	// Create root network namespace/stack.
+ 	netns, err := newRootNetworkNamespace(args.Conf, tk, rootUserNs, l.k)
+@@ -1758,6 +1776,9 @@ func (l *Loader) run() error {
+ 	if err := l.k.Start(); err != nil {
+ 		return err
+ 	}
++	if l.memoryLimit > 0 {
++		go newOOMKiller(l.k, l.memoryLimit, l.oomLogFD).run() // S/R-SAFE: not part of the kernel state.
++	}
+ 	// LINT.IfChange
+ 	l.startupTimer.Reached("kernel started")
+ 	// LINT.ThenChange(../../tools/bootprofile/bootoutput/bootoutput.go)
+diff --git a/runsc/boot/oom.go b/runsc/boot/oom.go
+new file mode 100644
+index 0000000..e0cbe29
+--- /dev/null
++++ b/runsc/boot/oom.go
+@@ -0,0 +1,203 @@
++// Copyright 2026 The gVisor Authors.
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++package boot
++
++import (
++	"encoding/json"
++	"math"
++	"os"
++	"runtime/metrics"
++	gtime "time"
++
++	"gvisor.dev/gvisor/pkg/abi/linux"
++	"gvisor.dev/gvisor/pkg/log"
++	"gvisor.dev/gvisor/pkg/sentry/kernel"
++	"gvisor.dev/gvisor/pkg/sentry/mm"
++)
++
++const (
++	// oomMaxGrowth is an upper bound of how fast a sandbox commits memory, in
++	// bytes per second. Usage is measured again before it could reach the
++	// limit at this rate, so that an idle sandbox costs few wakeups.
++	oomMaxGrowth = 10 << 30
++
++	oomMinInterval = 5 * gtime.Millisecond
++	oomMaxInterval = 250 * gtime.Millisecond
++
++	// oomKillTimeout is how long the memory of a killed process may take to be
++	// released before another process is killed.
++	oomKillTimeout = gtime.Second
++
++	// oomScoreAdjMin is OOM_SCORE_ADJ_MIN: such a process is never killed.
++	oomScoreAdjMin = -1000
++)
++
++// oomEvent is a line of --oom-log.
++type oomEvent struct {
++	Time string `json:"time"`
++	// PID, Process and RSS describe the killed process. PID is its ID in the
++	// root PID namespace of the sandbox.
++	PID     int32  `json:"pid"`
++	Process string `json:"process"`
++	RSS     uint64 `json:"rss"`
++	// Init is true if the killed process is the init process of the container:
++	// the sandbox exits.
++	Init bool `json:"init"`
++	// Usage is what the sandbox used when it exceeded Limit, of which Sentry is
++	// the memory of the Sentry itself.
++	Usage  uint64 `json:"usage"`
++	Sentry uint64 `json:"sentry"`
++	Limit  uint64 `json:"limit"`
++}
++
++// oomKiller enforces the memory limit of a sandbox that has no host cgroup of
++// its own (--nested). Like Linux for a memory cgroup, it kills the largest
++// process when the sandbox exceeds the limit.
++type oomKiller struct {
++	k     *kernel.Kernel
++	limit uint64
++	log   *os.File
++
++	sentryMem []metrics.Sample
++}
++
++func newOOMKiller(k *kernel.Kernel, limit uint64, logFD int) *oomKiller {
++	o := &oomKiller{
++		k:     k,
++		limit: limit,
++		sentryMem: []metrics.Sample{
++			{Name: "/memory/classes/total:bytes"},
++			{Name: "/memory/classes/heap/released:bytes"},
++		},
++	}
++	if logFD >= 0 {
++		o.log = os.NewFile(uintptr(logFD), "OOM log")
++	}
++	return o
++}
++
++// usage returns the committed memory of the applications, including tmpfs, and
++// of the Sentry.
++func (o *oomKiller) usage() (app, sentry uint64) {
++	app, err := o.k.MemoryFile().TotalUsage()
++	if err != nil {
++		log.Warningf("OOM killer: reading memory usage: %v", err)
++	}
++	metrics.Read(o.sentryMem)
++	return app, o.sentryMem[0].Value.Uint64() - o.sentryMem[1].Value.Uint64()
++}
++
++// run never returns.
++func (o *oomKiller) run() {
++	for {
++		app, sentry := o.usage()
++		if used := app + sentry; used < o.limit {
++			wait := gtime.Duration(float64(o.limit-used) / oomMaxGrowth * float64(gtime.Second))
++			gtime.Sleep(min(max(wait, oomMinInterval), oomMaxInterval))
++			continue
++		}
++		if o.k.IsPaused() {
++			// Nothing can grow, and nothing can exit.
++			gtime.Sleep(oomMaxInterval)
++			continue
++		}
++		// Caches go first.
++		o.k.MemoryFile().StartEvictions()
++		gtime.Sleep(oomMinInterval)
++		if app, sentry = o.usage(); app+sentry >= o.limit {
++			o.kill(app, sentry)
++		}
++	}
++}
++
++// kill kills the process with the highest score, as mm/oom_kill.c:oom_badness()
++// computes it, and waits for its memory.
++func (o *oomKiller) kill(app, sentry uint64) {
++	var (
++		victim    *kernel.ThreadGroup
++		victimRSS uint64
++		best      = int64(math.MinInt64)
++	)
++	root := o.k.RootPIDNamespace()
++	for _, tg := range root.ThreadGroups() {
++		leader := tg.Leader()
++		if leader == nil || leader.ExitState() != kernel.TaskExitNone {
++			continue
++		}
++		adj := int64(leader.OOMScoreAdj())
++		if adj == oomScoreAdjMin {
++			continue
++		}
++		rss, ok := residentSetSize(leader)
++		if !ok {
++			continue
++		}
++		if score := int64(rss) + adj*int64(o.limit/1000); score > best {
++			victim, victimRSS, best = tg, rss, score
++		}
++	}
++	if victim == nil {
++		log.Warningf("OOM killer: out of memory (%d + %d bytes of %d) and no process can be killed: exiting", app, sentry, o.limit)
++		o.report(oomEvent{Init: true, Usage: app + sentry, Sentry: sentry})
++		o.k.Kill(linux.WaitStatusTerminationSignal(linux.SIGKILL))
++		gtime.Sleep(oomKillTimeout)
++		return
++	}
++	o.report(oomEvent{
++		PID:     int32(root.IDOfThreadGroup(victim)),
++		Process: victim.Leader().Name(),
++		RSS:     victimRSS,
++		Init:    victim.IsContainerInit(),
++		Usage:   app + sentry,
++		Sentry:  sentry,
++	})
++	if err := o.k.SendExternalSignalThreadGroup(victim, &linux.SignalInfo{Signo: int32(linux.SIGKILL), Code: linux.SI_KERNEL}); err != nil {
++		log.Warningf("OOM killer: killing process: %v", err)
++	}
++	for deadline := gtime.Now().Add(oomKillTimeout); gtime.Now().Before(deadline); {
++		gtime.Sleep(oomMinInterval)
++		app, sentry := o.usage()
++		if used := app + sentry; used < o.limit || used > o.limit+o.limit/4 {
++			return
++		}
++	}
++}
++
++func (o *oomKiller) report(e oomEvent) {
++	e.Time = gtime.Now().UTC().Format(gtime.RFC3339Nano)
++	e.Limit = o.limit
++	line, err := json.Marshal(e)
++	if err != nil {
++		log.Warningf("OOM killer: %v", err)
++		return
++	}
++	log.Warningf("OOM killer: %s", line)
++	if o.log != nil {
++		if _, err := o.log.Write(append(line, '\n')); err != nil {
++			log.Warningf("OOM killer: writing log: %v", err)
++		}
++	}
++}
++
++func residentSetSize(t *kernel.Task) (uint64, bool) {
++	var m *mm.MemoryManager
++	t.WithMuLocked(func(t *kernel.Task) {
++		m = t.MemoryManager()
++	})
++	if m == nil || !m.IncUsers() {
++		return 0, false
++	}
++	defer m.DecUsers(t.Kernel().SupervisorContext())
++	return m.ResidentSetSize(), true
++}
+diff --git a/runsc/cmd/gofer_nested.go b/runsc/cmd/gofer_nested.go
+index 618a37b..8575afc 100644
+--- a/runsc/cmd/gofer_nested.go
++++ b/runsc/cmd/gofer_nested.go
+@@ -18,6 +18,7 @@ import (
+ 	"fmt"
+ 
+ 	specs "github.com/opencontainers/runtime-spec/specs-go"
++	"gvisor.dev/gvisor/runsc/cmd/sandboxsetup"
+ 	"gvisor.dev/gvisor/runsc/cmd/util"
+ 	"gvisor.dev/gvisor/runsc/config"
+ 	fsgofer "gvisor.dev/gvisor/runsc/gofer/fs"
+@@ -76,9 +77,24 @@ func (g *Gofer) openNestedMounts(spec *specs.Spec, conf *config.Config) error {
+ 		}
+ 	}
+ 	if g.devIoFD >= 0 {
+-		if g.nestedDev, err = view.OpenDev(); err != nil {
++		if g.nestedDev, err = view.OpenDev(exposedDevices(spec, conf)); err != nil {
+ 			return err
+ 		}
+ 	}
+ 	return nil
+ }
++
++// exposedDevices returns the paths of the host devices that the device proxies
++// of the Sentry may open.
++func exposedDevices(spec *specs.Spec, conf *config.Config) []string {
++	var paths []string
++	if spec.Linux == nil {
++		return nil
++	}
++	for _, dev := range spec.Linux.Devices {
++		if sandboxsetup.ShouldExposeDevice(dev.Path, specutils.NVProxyEnabled(spec, conf), specutils.TPUProxyEnabled(spec, conf), specutils.RDMAEnabled(spec, conf)) {
++			paths = append(paths, dev.Path)
++		}
++	}
++	return paths
++}
+diff --git a/runsc/cmd/sentry/sentrycmd/boot.go b/runsc/cmd/sentry/sentrycmd/boot.go
+index 5f83d42..76aff1e 100644
+--- a/runsc/cmd/sentry/sentrycmd/boot.go
++++ b/runsc/cmd/sentry/sentrycmd/boot.go
+@@ -152,6 +152,9 @@ type Boot struct {
+ 	// userLogFD is the file descriptor to write user logs to.
+ 	userLogFD int
+ 
++	// oomLogFD is the file descriptor to write OOM kills to, or -1.
++	oomLogFD int
++
+ 	// mountsFD is the file descriptor to read list of mounts after they have
+ 	// been resolved (direct paths, no symlinks). They are resolved outside the
+ 	// sandbox (e.g. gofer) and sent through this FD. When mountsFD is not
+@@ -298,6 +301,7 @@ func (b *Boot) SetFlags(f *flag.FlagSet) {
+ 	f.IntVar(&b.execFD, "exec-fd", -1, "host file descriptor used for program execution.")
+ 	f.Var(&b.goferFilestoreFDs, "gofer-filestore-fds", "FDs to the regular files that will back the overlayfs or tmpfs mount if a gofer mount is to be overlaid.")
+ 	f.Var(&b.goferMountConfs, "gofer-mount-confs", "information about how the gofer mounts have been configured.")
++	f.IntVar(&b.oomLogFD, "oom-log-fd", -1, "file descriptor to write OOM kills to. -1 means no logging.")
+ 	f.IntVar(&b.userLogFD, "user-log-fd", 0, "file descriptor to write user logs to. 0 means no logging.")
+ 	f.IntVar(&b.mountsFD, "mounts-fd", -1, "mountsFD is an optional file descriptor to read list of mounts after they have been resolved (direct paths, no symlinks).")
+ 	f.IntVar(&b.podInitConfigFD, "pod-init-config-fd", -1, "file descriptor to the pod init configuration file.")
+@@ -746,6 +750,7 @@ func (b *Boot) Execute(_ context.Context, f *flag.FlagSet, args ...any) subcomma
+ 		CPUPeriod:           b.cpuPeriod,
+ 		TotalMem:            b.totalMem,
+ 		UserLogFD:           b.userLogFD,
++		OOMLogFD:            b.oomLogFD,
+ 		RDMASysfs:           rdmaSnap,
+ 		ProductName:         b.productName,
+ 		PodInitConfigFD:     b.podInitConfigFD,
+diff --git a/runsc/config/config.go b/runsc/config/config.go
+index 5a0487a..35beaa9 100644
+--- a/runsc/config/config.go
++++ b/runsc/config/config.go
+@@ -575,6 +575,11 @@ type Config struct {
+ 	// rootfs are hidden, unless they are at or below one of these paths.
+ 	// Requires Nested.
+ 	NestedShow string `flag:"nested-show"`
++
++	// OOMLog is the file to which a sandbox appends a JSON line for each
++	// process that it kills to stay below its memory limit. %ID% is replaced
++	// with the sandbox ID. Requires Nested.
++	OOMLog string `flag:"oom-log"`
+ }
+ 
+ // UseNetworkProxy reports whether --netgofer or --network-proxy-path attaches
+@@ -757,8 +762,8 @@ func (c *Config) Validate() error {
+ // it implies.
+ func (c *Config) validateNested() error {
+ 	if !c.Nested {
+-		if c.NestedHide != "" || c.NestedShow != "" {
+-			return fmt.Errorf("--nested-hide and --nested-show require --nested")
++		if c.NestedHide != "" || c.NestedShow != "" || c.OOMLog != "" {
++			return fmt.Errorf("--nested-hide, --nested-show and --oom-log require --nested")
+ 		}
+ 		return nil
+ 	}
+diff --git a/runsc/config/flags.go b/runsc/config/flags.go
+index bfa73b9..511a5a8 100644
+--- a/runsc/config/flags.go
++++ b/runsc/config/flags.go
+@@ -126,6 +126,7 @@ func RegisterFlags(flagSet *flag.FlagSet) {
+ 	flagSet.Bool("nested", false, "run inside a container that refuses new namespaces and mounts. The Sentry and the gofer each run with their own unprivileged host uid, dropped capabilities, chroot, Landlock and seccomp.")
+ 	flagSet.String("nested-hide", "", "comma-separated list of host paths to hide from sandboxes when the rootfs contains them. Requires --nested.")
+ 	flagSet.String("nested-show", "", "comma-separated list of host paths at or below which the mounts of the host stay visible in the rootfs (all are hidden by default). Requires --nested.")
++	flagSet.String("oom-log", "", "file to which the sandbox appends a JSON line for each process that it kills to stay below its memory limit (linux.resources.memory.limit). %ID% is replaced with the sandbox ID. Requires --nested.")
+ 	flagSet.Var(leakModePtr(refs.NoLeakChecking), "ref-leak-mode", "sets reference leak check mode: disabled (default), log-names, log-traces.")
+ 	flagSet.Bool("cpu-num-from-quota", true, "set cpu number to cpu quota (least integer greater or equal to quota value, but not less than 2)")
+ 	flagSet.Bool(flagOCISeccomp, true, "Enables loading OCI seccomp filters inside the sandbox.")
+diff --git a/runsc/container/container.go b/runsc/container/container.go
+index b04d873..1a6be6d 100644
+--- a/runsc/container/container.go
++++ b/runsc/container/container.go
+@@ -499,6 +499,9 @@ func (c *Container) createRoot(conf *config.Config, args Args, sandboxID string)
+ 				return err
+ 			}
+ 			defer c.nestedUIDs.Lock.Close()
++			if c.nestedUIDs.CPUs, err = specutils.NestedCPUs(args.Spec); err != nil {
++				return err
++			}
+ 		}
+ 		if !args.NoRootContainer {
+ 			ioFiles, goferFilestores, devIOFile, mountsFile, err = c.createGoferProcess(conf, specFile, mountHints, args.Attached, cloneIntoCgroupFD, containerCgroup, cpuLimits)
+@@ -2200,7 +2203,7 @@ func (c *Container) createGoferProcess(conf *config.Config, specFile *os.File, m
+ 	log.Debugf("Starting gofer: %s %v", cmd.Path, cmd.Args)
+ 	if conf.Nested {
+ 		pinGoferNetNS = false
+-		if err := specutils.StartNested(cmd, specutils.NestedWritablePaths(c.Spec, conf, mountConfs)); err != nil {
++		if err := specutils.StartNested(cmd, specutils.NestedWritablePaths(c.Spec, conf, mountConfs), c.nestedUIDs.CPUs); err != nil {
+ 			return nil, nil, nil, nil, fmt.Errorf("gofer: %v", err)
+ 		}
+ 	} else if err := specutils.StartInNS(cmd, nss); err != nil {
+diff --git a/runsc/gofer/fs/nested.go b/runsc/gofer/fs/nested.go
+index a6989b2..64fc1cc 100644
+--- a/runsc/gofer/fs/nested.go
++++ b/runsc/gofer/fs/nested.go
+@@ -178,6 +178,10 @@ type NestedMount struct {
+ 	mountID uint64
+ 	// mountPath is the path of the connection for lisafs.
+ 	mountPath string
++	// only, if not nil, has the only names that are served in the root, whose
++	// file is root.
++	only map[string]struct{}
++	root fileKey
+ }
+ 
+ // Open opens the host path source, which is served as mountPath.
+@@ -199,24 +203,38 @@ func (v *NestedView) Open(source, mountPath string) (*NestedMount, error) {
+ 	if err != nil {
+ 		return nil, &os.PathError{Op: "open", Path: real, Err: err}
+ 	}
+-	return &NestedMount{view: v, rootFD: rootFD, mountID: mountID, mountPath: path.Clean(mountPath)}, nil
++	return &NestedMount{view: v, rootFD: rootFD, mountID: mountID, mountPath: path.Clean(mountPath), root: key}, nil
+ }
+ 
+-// OpenDev opens /dev for the device proxies. The devices of a container are
+-// often mounts of their own.
+-func (v *NestedView) OpenDev() (*NestedMount, error) {
++// OpenDev opens /dev for the device proxies, and serves only devices from it.
++// The devices of a container are often mounts of their own.
++func (v *NestedView) OpenDev(devices []string) (*NestedMount, error) {
+ 	m, err := v.Open("/dev", "/dev")
+ 	if err != nil {
+ 		return nil, err
+ 	}
+ 	m.view = nil
++	m.only = make(map[string]struct{})
++	for _, d := range devices {
++		if rel, ok := strings.CutPrefix(d, "/dev/"); ok {
++			name, _, _ := strings.Cut(rel, "/")
++			m.only[name] = struct{}{}
++		}
++	}
+ 	return m, nil
+ }
+ 
+ // hidesName returns true if the file called name in the directory dir must not
+ // be served. m may be nil.
+ func (m *NestedMount) hidesName(dir fileKey, name string) bool {
+-	if m == nil || m.view == nil {
++	if m == nil {
++		return false
++	}
++	if m.only != nil {
++		_, ok := m.only[name]
++		return dir == m.root && !ok
++	}
++	if m.view == nil {
+ 		return false
+ 	}
+ 	_, ok := m.view.names[dir][name]
+diff --git a/runsc/sandbox/sandbox.go b/runsc/sandbox/sandbox.go
+index ef3b758..5e55726 100644
+--- a/runsc/sandbox/sandbox.go
++++ b/runsc/sandbox/sandbox.go
+@@ -1398,6 +1398,9 @@ func (s *Sandbox) createSandboxProcess(conf *config.Config, args *Args) error {
+ 	if err := donations.DonateLogFile("user-log-fd", args.UserLog, os.O_CREATE|os.O_WRONLY|os.O_APPEND, lfOpts); err != nil {
+ 		return err
+ 	}
++	if err := donations.DonateLogFile("oom-log-fd", conf.OOMLog, os.O_CREATE|os.O_WRONLY|os.O_APPEND, lfOpts); err != nil {
++		return fmt.Errorf("donating OOM log file: %w", err)
++	}
+ 	if err := profile.DonateProfileFDs(conf, &donations, false /* isGofer */, lfOpts); err != nil {
+ 		return fmt.Errorf("donating profile FDs: %w", err)
+ 	}
+@@ -1737,6 +1740,19 @@ func (s *Sandbox) createSandboxProcess(conf *config.Config, args *Args) error {
+ 			cpuCgroup = nil
+ 		}
+ 	}
++	if conf.Nested && len(args.NestedUIDs.CPUs) > 0 {
++		// The host cgroup is that of the outer container. The limits of the
++		// sandbox are in the spec.
++		cpuCgroup = nil
++		bootstrapProcs = min(len(args.NestedUIDs.CPUs), sentryBootstrapGOMAXPROCS)
++		cmd.Args = append(cmd.Args, "--cpu-num", strconv.Itoa(len(args.NestedUIDs.CPUs)))
++		if cpu := args.Spec.Linux.Resources.CPU; cpu.Quota != nil && *cpu.Quota > 0 {
++			cmd.Args = append(cmd.Args, "--cpu-quota", strconv.FormatInt(*cpu.Quota, 10))
++			if cpu.Period != nil {
++				cmd.Args = append(cmd.Args, "--cpu-period", strconv.FormatUint(*cpu.Period, 10))
++			}
++		}
++	}
+ 	if cpuCgroup != nil {
+ 		cgCPUNum := runtime.NumCPU()
+ 		if s.CgroupJSON.Cgroup != nil {
+@@ -1813,7 +1829,7 @@ func (s *Sandbox) createSandboxProcess(conf *config.Config, args *Args) error {
+ 	cmd.Env = starttime.SpawnEnviron(cmd.Env)
+ 	start := func() error { return specutils.StartInNS(cmd, nss) }
+ 	if conf.Nested {
+-		start = func() error { return specutils.StartNested(cmd, nil /* writable */) }
++		start = func() error { return specutils.StartNested(cmd, nil /* writable */, args.NestedUIDs.CPUs) }
+ 	}
+ 	if err := start(); err != nil {
+ 		err := fmt.Errorf("starting sandbox: %v", err)
+diff --git a/runsc/specutils/nested.go b/runsc/specutils/nested.go
+index 2afa6f1..4aa65f1 100644
+--- a/runsc/specutils/nested.go
++++ b/runsc/specutils/nested.go
+@@ -147,13 +147,16 @@ func NestedWritablePaths(spec *specs.Spec, conf *config.Config, mountConfs []*Go
+ }
+ 
+ // StartNested starts cmd in the current namespaces (--nested), confined as
+-// described in restrictThread.
+-func StartNested(cmd *exec.Cmd, writable []string) error {
++// described in restrictThread, on the host CPUs cpus (nil for all).
++func StartNested(cmd *exec.Cmd, writable []string, cpus []int) error {
+ 	errChan := make(chan error)
+ 	go func() {
+ 		// Never unlocked: the thread is confined for good.
+ 		runtime.LockOSThread()
+-		err := restrictThread(writable)
++		err := setAffinity(cpus)
++		if err == nil {
++			err = restrictThread(writable)
++		}
+ 		if err == nil {
+ 			err = cmd.Start()
+ 		}
+@@ -182,6 +185,9 @@ type NestedUIDs struct {
+ 	// Lock reserves the uids in the shared root directory of runsc for as long
+ 	// as one of the processes that inherited it lives: nothing to clean up.
+ 	Lock *os.File
++
++	// CPUs are the host CPUs of both processes, see NestedCPUs.
++	CPUs []int
+ }
+ 
+ // ReserveNestedUIDs reserves two uids that no other sandbox uses. The caller
+diff --git a/runsc/specutils/nested_cpu.go b/runsc/specutils/nested_cpu.go
+new file mode 100644
+index 0000000..713edba
+--- /dev/null
++++ b/runsc/specutils/nested_cpu.go
+@@ -0,0 +1,97 @@
++// Copyright 2026 The gVisor Authors.
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++package specutils
++
++import (
++	"fmt"
++	"math/rand/v2"
++	"strconv"
++	"strings"
++
++	specs "github.com/opencontainers/runtime-spec/specs-go"
++	"golang.org/x/sys/unix"
++)
++
++// NestedCPUs returns the host CPUs that a --nested sandbox runs on, or nil if
++// it has no CPU limit. Without cgroups, CPU affinity is the only hard limit, so
++// a quota is rounded up to whole CPUs. They are chosen at random among those of
++// this process, unless the spec has a list (linux.resources.cpu.cpus).
++func NestedCPUs(spec *specs.Spec) ([]int, error) {
++	if spec.Linux == nil || spec.Linux.Resources == nil || spec.Linux.Resources.CPU == nil {
++		return nil, nil
++	}
++	cpu := spec.Linux.Resources.CPU
++	if cpu.Cpus != "" {
++		return parseCPUList(cpu.Cpus)
++	}
++	if cpu.Quota == nil || *cpu.Quota <= 0 {
++		return nil, nil
++	}
++	period := uint64(100000)
++	if cpu.Period != nil && *cpu.Period > 0 {
++		period = *cpu.Period
++	}
++	want := int((uint64(*cpu.Quota) + period - 1) / period)
++	var set unix.CPUSet
++	if err := unix.SchedGetaffinity(0, &set); err != nil {
++		return nil, fmt.Errorf("reading CPU affinity: %w", err)
++	}
++	var cpus []int
++	for i := 0; i < len(set)*64; i++ {
++		if set.IsSet(i) {
++			cpus = append(cpus, i)
++		}
++	}
++	rand.Shuffle(len(cpus), func(i, j int) { cpus[i], cpus[j] = cpus[j], cpus[i] })
++	return cpus[:min(want, len(cpus))], nil
++}
++
++// parseCPUList parses a list in the format of cpuset(7), such as "0-2,7".
++func parseCPUList(list string) ([]int, error) {
++	var cpus []int
++	for _, part := range strings.Split(list, ",") {
++		first, last, isRange := strings.Cut(strings.TrimSpace(part), "-")
++		if !isRange {
++			last = first
++		}
++		lo, err := strconv.ParseUint(first, 10, 10)
++		if err != nil {
++			return nil, fmt.Errorf("invalid CPU list %q: %w", list, err)
++		}
++		hi, err := strconv.ParseUint(last, 10, 10)
++		if err != nil || hi < lo {
++			return nil, fmt.Errorf("invalid CPU list %q", list)
++		}
++		for i := lo; i <= hi; i++ {
++			cpus = append(cpus, int(i))
++		}
++	}
++	return cpus, nil
++}
++
++// setAffinity limits the calling thread, and the processes that it starts, to
++// cpus. It does nothing if cpus is empty.
++func setAffinity(cpus []int) error {
++	if len(cpus) == 0 {
++		return nil
++	}
++	var set unix.CPUSet
++	for _, c := range cpus {
++		set.Set(c)
++	}
++	if err := unix.SchedSetaffinity(0, &set); err != nil {
++		return fmt.Errorf("setting CPU affinity to %v: %w", cpus, err)
++	}
++	return nil
++}

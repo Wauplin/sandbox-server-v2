@@ -1,0 +1,60 @@
+{
+ "task": "bn-fit-modify",
+ "setting": "gvisor",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 62.991
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 27.08
+ },
+ "boot_ms": 73,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_bn_sample_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_learned_dag_structure_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_learned_dag_structure_csv_col_names",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_learned_dag_structure",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_intervened_dag_structure_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_intervened_dag_structure_csv_col_names",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_intervened__data_structure",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_sampled_csv_col_names",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_sampled_data",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "job": "6b2af7001ba84414f28b5933",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:19Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

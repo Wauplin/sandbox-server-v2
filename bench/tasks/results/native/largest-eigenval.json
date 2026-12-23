@@ -1,0 +1,33 @@
+{
+ "task": "largest-eigenval",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 5.724
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 3.019
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_eigen_pair",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_dominance_eigenvalue",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_speedup",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af78a1ba84414f28b5a81",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:20Z",
+ "workdir": "/app"
+}

@@ -1,0 +1,86 @@
+package gateway
+
+import (
+	"math/rand"
+	"net"
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+	"time"
+)
+
+func sum(b []byte) uint16 {
+	s := uint32(0)
+	for i := 0; i+1 < len(b); i += 2 {
+		s += uint32(b[i])<<8 | uint32(b[i+1])
+	}
+	for s>>16 != 0 {
+		s = s&0xffff + s>>16
+	}
+	return ^uint16(s)
+}
+
+// Random and half-valid packets from a hostile sandbox must not end the daemon.
+func TestReviewFuzz(t *testing.T) {
+	for w := 0; w < 4; w++ {
+		w := w
+		t.Run("", func(t *testing.T) {
+			t.Parallel()
+			sock := filepath.Join(t.TempDir(), "s")
+			g, err := New(Policy{Mode: "all"}, sock)
+			if err != nil {
+				t.Fatal(err)
+			}
+			g.dial = func(ctx ctxT, n string, d addrT) (net.Conn, error) { a, b := net.Pipe(); go func() { buf := make([]byte, 999); for { if _, e := b.Read(buf); e != nil { return }; b.Write(buf) } }(); return a, nil }
+			g.dialDNS = g.dial
+			c, err := net.DialUnix("unixpacket", nil, &net.UnixAddr{Name: sock, Net: "unixpacket"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			go func() { b := make([]byte, 1<<16); for { if _, e := c.Read(b); e != nil { return } } }()
+			r := rand.New(rand.NewSource(int64(w) + time.Now().UnixNano()))
+			end := time.Now().Add(35 * time.Second)
+			n := 0
+			for ; time.Now().Before(end); n++ {
+				opt := r.Intn(11) * 4
+				if r.Intn(2) == 0 { opt = 0 }
+				l := 20 + opt + r.Intn(100)
+				if r.Intn(50) == 0 { l = 20 + opt + r.Intn(60000) }
+				p := make([]byte, l)
+				r.Read(p)
+				p[0] = 0x40 | byte(5+opt/4)
+				p[2], p[3] = byte(l>>8), byte(l)
+				if r.Intn(20) == 0 { p[2] = byte(r.Int()) }
+				p[4], p[5] = 0, byte(r.Intn(4))
+				switch r.Intn(3) {
+				case 0: p[6], p[7] = 0, 0
+				case 1: p[6], p[7] = 0x20, byte(r.Intn(8))
+				default: p[6] &= 0x3f
+				}
+				p[9] = []byte{6, 6, 17, 17, 1, 2, 4, byte(r.Int())}[r.Intn(8)]
+				copy(p[12:], []byte{192, 0, 2, 2})
+				d := []byte{192, 0, 2, 1}
+				if r.Intn(2) == 0 { d = []byte{8, 8, 8, byte(r.Int())} }
+				copy(p[16:], d)
+				q := p[20+opt:]
+				if len(q) >= 20 {
+					q[0], q[2] = 0x30, 0
+					q[1], q[3] = byte(r.Intn(4)), []byte{53, 80, 7, 9}[r.Intn(4)]
+					if p[9] == 6 { q[12] = byte(5+r.Intn(11)) << 4; q[13] = []byte{2, 0x10, 0x18, 0x11, 4, byte(r.Int())}[r.Intn(6)] }
+					if p[9] == 17 { q[4], q[5] = byte(len(q)>>8), byte(len(q)) }
+					if p[9] == 1 { q[0] = []byte{8, 0, 3, 11, 12, 13, byte(r.Int())}[r.Intn(7)]; q[1] = byte(r.Intn(5)) }
+				}
+				p[10], p[11] = 0, 0
+				s := sum(p[:20+opt]); p[10], p[11] = byte(s>>8), byte(s)
+				if _, err := c.Write(p); err != nil { t.Fatal("link closed", err) }
+			}
+			var m runtime.MemStats
+			runtime.ReadMemStats(&m)
+			t.Log(n, "packets", "goroutines", runtime.NumGoroutine(), "heap MB", m.HeapAlloc>>20, "flows", len(g.flows))
+			c.Close(); time.Sleep(3 * time.Second)
+			t.Log("after close: goroutines", runtime.NumGoroutine())
+		})
+	}
+	_ = os.Args
+}

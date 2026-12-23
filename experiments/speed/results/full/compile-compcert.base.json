@@ -1,0 +1,36 @@
+{
+ "task": "compile-compcert",
+ "setting": "sbx",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 3593.857
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 18.301
+ },
+ "boot_ms": 464,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_compcert_exists_and_executable",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_compcert_valid_and_functional",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_compcert_rejects_unsupported_feature",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "build": "speed/base",
+ "job": "6b2b44061ba84414f28bda15",
+ "flavor": "cpu-upgrade",
+ "multiplier": 2.0,
+ "date": "2026-12-23T04:46Z",
+ "workdir": "/app"
+}

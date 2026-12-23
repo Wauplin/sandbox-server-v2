@@ -1,0 +1,40 @@
+{
+ "task": "prove-plus-comm",
+ "setting": "sbx",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 1.073
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 12.711
+ },
+ "boot_ms": 274,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_proof_file_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_compiled_proof_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_proof_contents",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_compiled_proof_content",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "job": "6b2b05961ba84414f28b7648",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:20Z",
+ "workdir": "/workspace",
+ "build": "dev/gvisor, uploaded 2026-12-22 22:50 UTC"
+}

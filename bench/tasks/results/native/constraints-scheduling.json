@@ -1,0 +1,33 @@
+{
+ "task": "constraints-scheduling",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.042
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 10.099
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_structure_event_title_attendees_duration_window",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_constraints_conflicts_business_hours",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_earliest_tiebreakers_and_carol_buffer",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af700b24e6835cb605583",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:18Z",
+ "workdir": "/app"
+}

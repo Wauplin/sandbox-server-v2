@@ -1,0 +1,24 @@
+{
+ "task": "qemu-startup",
+ "setting": "sbx",
+ "pass": false,
+ "reward": "0",
+ "solve": {
+  "rc": 0,
+  "seconds": 152.158
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 3.577
+ },
+ "boot_ms": 231,
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "solve_tail": "spawn telnet 127.0.0.1 6665\r\nTrying 127.0.0.1...\r\nConnected to 127.0.0.1.\r\nEscape character is '^]'.\r\n\r\r\nWelcome to Alpine Linux 3.19\r\n\rKernel 6.6.4-1-lts on an x86_64 (/dev/ttyS0)\r\n\r\r\n\rlocalhost login: System is booted and ready\n",
+ "verify_tail": "y bullseye-security/main amd64 libnghttp2-14 amd64 1.43.0-1+deb11u3\n  404  Not Found [IP: 140.248.150.132 80]\nGet:3 http://deb.debian.org/debian bullseye/main amd64 librtmp1 amd64 2.4+20151223.gitfa8646d.1-2+b2 [60.8 kB]\nGet:4 http://deb.debian.org/debian bullseye/main amd64 libssh2-1 amd64 1.9.0-2+deb11u1 [156 kB]\nErr:5 http://deb.debian.org/debian-security bullseye-security/main amd64 libcurl4 amd64 7.74.0-1.3+deb11u16\n  404  Not Found [IP: 140.248.150.132 80]\nErr:6 http://deb.debian.org/debian-security bullseye-security/main amd64 curl amd64 7.74.0-1.3+deb11u16\n  404  Not Found [IP: 140.248.150.132 80]\nGet:7 http://deb.debian.org/debian bullseye/main amd64 libldap-common all 2.4.57+dfsg-3+deb11u1 [95.8 kB]\nFetched 544 kB in 0s (11.1 MB/s)\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/n/nghttp2/libnghttp2-14_1.43.0-1%2bdeb11u3_amd64.deb  404  Not Found [IP: 140.248.150.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/c/curl/libcurl4_7.74.0-1.3%2bdeb11u16_amd64.deb  404  Not Found [IP: 140.248.150.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/c/curl/curl_7.74.0-1.3%2bdeb11u16_amd64.deb  404  Not Found [IP: 140.248.150.132 80]\nE: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?\n/tests/test.sh: line 8: curl: command not found\n/tests/test.sh: line 10: /root/.local/bin/env: No such file or directory\n/tests/test.sh: line 19: uvx: command not found\n",
+ "job": "6b2b059e1ba84414f28b7661",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:22Z",
+ "workdir": "/app",
+ "build": "dev/gvisor, uploaded 2026-12-22 22:50 UTC"
+}

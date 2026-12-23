@@ -1,0 +1,53 @@
+{
+ "host_ready_s": 6.2,
+ "health_rtt_ms": {
+  "n": 20,
+  "p50": 116.0,
+  "min": 115.4,
+  "max": 157.6
+ },
+ "create_warm_ms": {
+  "n": 20,
+  "p50": 160.6,
+  "min": 154.8,
+  "max": 340.6
+ },
+ "create_warm_on_host_ms": {
+  "n": 20,
+  "p50": 43.8,
+  "min": 38.0,
+  "max": 170.0
+ },
+ "exec_ms": {
+  "n": 30,
+  "p50": 158.0,
+  "min": 147.0,
+  "max": 251.0
+ },
+ "snapshot_ms": {
+  "n": 5,
+  "p50": 123.2,
+  "min": 123.1,
+  "max": 150.3
+ },
+ "restore_ms": {
+  "n": 10,
+  "p50": 162.1,
+  "min": 159.8,
+  "max": 177.5
+ },
+ "20_at_once_ms": 1450,
+ "20_exec_at_once_ms": 224,
+ "upload_MBps": {
+  "n": 3,
+  "p50": 18.5,
+  "min": 15.4,
+  "max": 20.2
+ },
+ "download_MBps": {
+  "n": 3,
+  "p50": 12.0,
+  "min": 6.7,
+  "max": 12.1
+ }
+}

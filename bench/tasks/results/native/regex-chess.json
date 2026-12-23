@@ -1,0 +1,37 @@
+{
+ "task": "regex-chess",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.044
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 368.071
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_immortal_game",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_game_of_century",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_naroditsky_ivanchuk",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_not_long",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af8d3b24e6835cb6059e4",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:31Z",
+ "workdir": "/app"
+}

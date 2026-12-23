@@ -1,0 +1,52 @@
+{
+ "task": "kv-store-grpc",
+ "setting": "gvisor",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 7.776
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 4.755
+ },
+ "boot_ms": 59,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_proto_file_creation",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_grpc_tools_installation",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_protobuf_generation",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_server_file_creation",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_real_grpc_server_running",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_grpc_protocol_handshake",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_grpc_server_functionality",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "job": "6b2af77d1ba84414f28b5a53",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:20Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

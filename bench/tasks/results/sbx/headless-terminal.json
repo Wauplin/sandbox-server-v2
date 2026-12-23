@@ -1,0 +1,52 @@
+{
+ "task": "headless-terminal",
+ "setting": "sbx",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.041
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 28.398
+ },
+ "boot_ms": 225,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_import",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_send_non_interactive_command",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_send_interactive_command",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_cancel_command",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_startup_files",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_shell_state_persists_between_commands",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_background_commands",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "job": "6b2b04931ba84414f28b74a9",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:16Z",
+ "workdir": "/app",
+ "build": "dev/gvisor, uploaded 2026-12-22 22:50 UTC"
+}

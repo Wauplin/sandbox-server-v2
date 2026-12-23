@@ -1,0 +1,36 @@
+{
+ "task": "torch-tensor-parallelism",
+ "setting": "sbx",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.033
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 106.82
+ },
+ "boot_ms": 474,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_parallel_linear_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_column_parallel_linear",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_row_parallel_linear",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "job": "6b2b06141ba84414f28b776e",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:24Z",
+ "workdir": "/app",
+ "build": "dev/gvisor, uploaded 2026-12-22 22:50 UTC"
+}

@@ -1,0 +1,13 @@
+HOST 6.12.116-143.222.amzn2023.x86_64 nproc=8 model name	: AMD EPYC 7R13 Processor 800000 100000 load 5.74 12.61 19.38 2/2845 26
+cd1 68782ms coq-small=8057 coq-big=57442 ocaml=12(exit 2) configure=1292 gcc=1736 
+native 72950ms coq-small=7429 coq-big=63717 ocaml=3(exit 2) configure=672 gcc=1108 
+base 90346ms coq-small=11998 coq-big=74524 ocaml=19(exit 2) configure=1471 gcc=2076 
+c1 67908ms coq-small=7893 coq-big=56577 ocaml=13(exit 2) configure=1320 gcc=1884 
+native 69863ms coq-small=7283 coq-big=61121 ocaml=3(exit 2) configure=394 gcc=1043 
+base 88616ms coq-small=11520 coq-big=73260 ocaml=14(exit 2) configure=1502 gcc=2015 
+c1 68031ms coq-small=7925 coq-big=56738 ocaml=12(exit 2) configure=1288 gcc=1827 
+native 70240ms coq-small=7336 coq-big=61447 ocaml=3(exit 2) configure=393 gcc=1041 
+base 89114ms coq-small=11931 coq-big=73553 ocaml=16(exit 2) configure=1442 gcc=1905 
+c1 68180ms coq-small=7763 coq-big=56918 ocaml=14(exit 2) configure=1360 gcc=1882 
+Error: Job 6b2b4222b24e6835cb60dec7 finished with stage 'ERROR': Job failed with exit code: 1. Reason: Error
+Hint: set HF_DEBUG=1 as environment variable for full traceback.

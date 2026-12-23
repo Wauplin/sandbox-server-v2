@@ -1,0 +1,8 @@
+=== dcache 400000
+files (326999, 32576) stat ms: 3709 3140 3833 read ms: 59083 18839 17382
+      2 gvisor_sentry 1728 28  fds=324067
+      1 exe 240500 230364  fds=663860
+      1 gvisor_sentry 838452 810048  fds=324067
+cgroup anon=1016MB cgroup shmem=0MB cgroup slab=3026MB 
+still alive x 
+Job 6b2b00511ba84414f28b6b71 completed

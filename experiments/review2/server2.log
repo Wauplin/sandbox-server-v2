@@ -1,0 +1,3 @@
+held kill() just after start(), 1 at once: 0 of 24 still running 6 s after kill() returned; 0 errors set()
+BUG  kill() just after start(), 24 at once: 0 of 24 still running 6 s after kill() returned; 1 errors {'500: exit status 128'}
+     (early_kill 35.9 s)

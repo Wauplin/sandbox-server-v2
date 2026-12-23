@@ -1,0 +1,14 @@
+HOST 6.12.116-143.222.amzn2023.x86_64 nproc=8 model name	: AMD EPYC 7R13 Processor 800000 100000 load 36.13 35.75 29.15 39/3496 24
+slow native 23109ms slow 23.03s 500M steps, interrupted
+slow base 35903ms slow 35.52s 500M steps, interrupted
+slow rc3g 33903ms slow 33.47s 500M steps, interrupted
+slow native 24050ms slow 24.01s 500M steps, interrupted
+slow base 38158ms slow 37.80s 500M steps, interrupted
+slow rc3g 35118ms slow 34.73s 500M steps, interrupted
+slow native 23614ms slow 23.58s 500M steps, interrupted
+slow base 39551ms slow 39.21s 500M steps, interrupted
+slow rc3g 24124ms slow 23.75s 500M steps, interrupted
+slow native 19812ms slow 19.78s 500M steps, interrupted
+slow base 31670ms slow 31.30s 500M steps, interrupted
+slow rc3g 31359ms slow 31.00s 500M steps, interrupted
+Job 6b2b498fb24e6835cb60ea6f completed

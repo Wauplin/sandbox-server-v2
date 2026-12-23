@@ -1,0 +1,24 @@
+{
+ "task": "qemu-alpine-ssh",
+ "setting": "gvisor",
+ "pass": false,
+ "reward": "0",
+ "solve": {
+  "rc": 1,
+  "seconds": 8.454
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 4.128
+ },
+ "boot_ms": 53,
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "solve_tail": "spawn telnet 127.0.0.1 6665\r\nTrying 127.0.0.1...\r\nConnected to 127.0.0.1.\r\nEscape character is '^]'.\r\nConnection closed by foreign host.\r\n\r\nspawn stty -echo\r\nspawn telnet localhost 6665\r\nTrying ::1...\r\nTrying 127.0.0.1...\r\nConnected to localhost.\r\nEscape character is '^]'.\r\nConnection closed by foreign host.\r\n\r\nsend: spawn id exp4 not open\n    while executing\n\"send \"$username\\r\"\"\n    (file \"connect\" line 20)\r\n",
+ "verify_tail": "t Found [IP: 146.75.38.132 80]\nGet:3 http://deb.debian.org/debian bullseye/main amd64 librtmp1 amd64 2.4+20151223.gitfa8646d.1-2+b2 [60.8 kB]\nGet:4 http://deb.debian.org/debian bullseye/main amd64 libssh2-1 amd64 1.9.0-2+deb11u1 [156 kB]\nErr:5 http://deb.debian.org/debian-security bullseye-security/main amd64 libcurl4 amd64 7.74.0-1.3+deb11u16\n  404  Not Found [IP: 146.75.38.132 80]\nErr:6 http://deb.debian.org/debian-security bullseye-security/main amd64 curl amd64 7.74.0-1.3+deb11u16\n  404  Not Found [IP: 146.75.38.132 80]\nGet:7 http://deb.debian.org/debian bullseye/main amd64 libldap-common all 2.4.57+dfsg-3+deb11u1 [95.8 kB]\nGet:8 http://deb.debian.org/debian bullseye/main amd64 sshpass amd64 1.09-1+b1 [13.0 kB]\nFetched 557 kB in 0s (8648 kB/s)\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/n/nghttp2/libnghttp2-14_1.43.0-1%2bdeb11u3_amd64.deb  404  Not Found [IP: 146.75.38.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/c/curl/libcurl4_7.74.0-1.3%2bdeb11u16_amd64.deb  404  Not Found [IP: 146.75.38.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/c/curl/curl_7.74.0-1.3%2bdeb11u16_amd64.deb  404  Not Found [IP: 146.75.38.132 80]\nE: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?\n/tests/test.sh: line 8: curl: command not found\n/tests/test.sh: line 10: /root/.local/bin/env: No such file or directory\n/tests/test.sh: line 19: uvx: command not found\n",
+ "job": "6b2af8801ba84414f28b5c7e",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:24Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

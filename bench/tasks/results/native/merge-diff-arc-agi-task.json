@@ -1,0 +1,41 @@
+{
+ "task": "merge-diff-arc-agi-task",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 17.788
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 10.962
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_git_repo_init",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_both_bundles_fetched",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_algo_py_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_algo_py_has_map_function",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_algo_map_function_with_test_input",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af7ce1ba84414f28b5b00",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:21Z",
+ "workdir": "/app"
+}

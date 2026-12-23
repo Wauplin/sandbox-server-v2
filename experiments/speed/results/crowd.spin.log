@@ -1,0 +1,16 @@
+HOST 6.12.120-145.218.amzn2023.x86_64 nproc=8 model name	: AMD EPYC 7R13 Processor 800000 100000 load 14.50 27.02 28.05 16/3658 24
+n=1 base 8018ms cpu 10665ms
+n=1 c1 7224ms cpu 10823ms
+n=8 base 13703ms cpu 103401ms
+n=8 c1 14256ms cpu 108588ms
+n=24 base 46571ms cpu 372099ms
+n=24 c1 50320ms cpu 395771ms
+n=1 base 11884ms cpu 15233ms
+n=1 c1 10292ms cpu 15223ms
+n=8 base 16578ms cpu 119429ms
+n=8 c1 18397ms cpu 136193ms
+n=24 base 45849ms cpu 357670ms
+n=24 c1 51410ms cpu 402616ms
+idle x8 base: 6ms of CPU in 10 s
+idle x8 c1: 6ms of CPU in 10 s
+Job 6b2b42391ba84414f28bd758 completed

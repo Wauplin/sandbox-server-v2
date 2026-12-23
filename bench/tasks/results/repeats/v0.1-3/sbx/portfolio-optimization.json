@@ -1,0 +1,40 @@
+{
+ "task": "portfolio-optimization",
+ "setting": "sbx",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 84.848
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 116.568
+ },
+ "boot_ms": 263,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_c_extension_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_baseline_functionality",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_correctness_small",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_performance_and_scalability",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "job": "6b2b127b1ba84414f28b8d5a",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-23T00:18Z",
+ "workdir": "/app",
+ "build": "v0.1/gvisor"
+}

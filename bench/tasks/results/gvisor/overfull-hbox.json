@@ -1,0 +1,40 @@
+{
+ "task": "overfull-hbox",
+ "setting": "gvisor",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 43.398
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 55.941
+ },
+ "boot_ms": 58,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_main_synonyms_not_modified",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_compilation_successful",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_no_overfull_hboxes",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_input_file_matches",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "job": "6b2af644b24e6835cb605318",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:16Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

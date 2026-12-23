@@ -1,0 +1,12 @@
+HOST 6.12.120-145.218.amzn2023.x86_64 nproc=8 model name	: AMD EPYC 7R13 Processor 800000 100000 load 37.11 43.16 41.91 33/3605 22
+native: OK
+rc3g /stress 10 4 1: cow: 2366 forks;watch: 15250 unmaps, 79484 faults and 39512 accesses as expected;OK;
+rc3g /stress 10 16 2: cow: 363 forks;cow: 360 forks;watch: 620 unmaps, 1808 faults and 4965 accesses as expected;watch: 617 unmaps, 1923 faults and 4908 accesses as expected;OK;
+rc3g /stress 8 2 4: watch: 5250 unmaps, 1016 faults and 286 accesses as expected;watch: 5248 unmaps, 874 faults and 294 accesses as expected;watch: 5234 unmaps, 866 faults and 260 accesses as expected;watch: 5265 unmaps, 1021 faults and 320 accesses as expected;cow: 575 forks;cow: 572 forks;cow: 574 forks;cow: 578 forks;OK;
+rc3g /hstress 15 1 /data.bin: OK;
+rc3g /hstress 15 6 /data.bin: OK;
+ShmemHugePages:        0 kB
+rc3g checkpoint /o.a: OK;
+rc3g checkpoint /o.b: OK;
+rc3g checkpoint /o.orig: OK;
+Job 6b2b498f1ba84414f28be215 completed

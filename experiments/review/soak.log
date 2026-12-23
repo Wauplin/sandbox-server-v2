@@ -1,0 +1,12 @@
+6b2b0628b24e6835cb6075e4 start {'goroutines': 28, 'fds': 22, 'deleted_fds': 0, 'deleted_mb': 0, 'rss_mb': 61, 'job_mb': 49, 'disk_free_mb': 429945, 'conns': 1, 'boxes': 0, 'procs': {'sbxd': 1, 'zombie': 6}, 'dirs': {'b': 0, 'o': 0, 'oom': 0, 'r': 1, 's': 0}}
+40 {'goroutines': 25, 'fds': 160, 'deleted_fds': 136, 'deleted_mb': 696, 'rss_mb': 25, 'job_mb': 14, 'disk_free_mb': 429245, 'conns': 1, 'boxes': 0, 'procs': {'sbxd': 1, 'zombie': 576}, 'dirs': {'b': 0, 'o': 0, 'oom': 0, 'r': 1, 's': 0}}
+80 {'goroutines': 27, 'fds': 298, 'deleted_fds': 272, 'deleted_mb': 1872, 'rss_mb': 24, 'job_mb': 13, 'disk_free_mb': 428138, 'conns': 1, 'boxes': 0, 'procs': {'sbxd': 1, 'zombie': 1142}, 'dirs': {'b': 0, 'o': 0, 'oom': 0, 'r': 1, 's': 0}}
+120 {'goroutines': 26, 'fds': 433, 'deleted_fds': 408, 'deleted_mb': 2920, 'rss_mb': 32, 'job_mb': 21, 'disk_free_mb': 427084, 'conns': 1, 'boxes': 0, 'procs': {'sbxd': 1, 'zombie': 1702}, 'dirs': {'b': 0, 'o': 0, 'oom': 0, 'r': 1, 's': 0}}
+160 {'goroutines': 17, 'fds': 564, 'deleted_fds': 542, 'deleted_mb': 3761, 'rss_mb': 31, 'job_mb': 20, 'disk_free_mb': 426235, 'conns': 1, 'boxes': 0, 'procs': {'sbxd': 1, 'zombie': 2266}, 'dirs': {'b': 0, 'o': 0, 'oom': 0, 'r': 1, 's': 0}}
+200 {'goroutines': 16, 'fds': 699, 'deleted_fds': 678, 'deleted_mb': 4425, 'rss_mb': 30, 'job_mb': 20, 'disk_free_mb': 425576, 'conns': 1, 'boxes': 0, 'procs': {'sbxd': 1, 'zombie': 2828}, 'dirs': {'b': 0, 'o': 0, 'oom': 0, 'r': 1, 's': 0}}
+errors 0 []
+lost output 0 []
+create p50/p95/max 0.296689510345459 0.541346549987793 0.6964635848999023
+after gc {'goroutines': 10, 'fds': 693, 'deleted_fds': 678, 'deleted_mb': 4425, 'rss_mb': 30, 'job_mb': 19, 'disk_free_mb': 425582, 'conns': 1, 'boxes': 0, 'procs': {'sbxd': 1, 'zombie': 2828}, 'dirs': {'b': 0, 'o': 0, 'oom': 0, 'r': 1, 's': 0}} creations 201
+BUG  each finished command keeps a descriptor: (692, 801)
+BUG  snapshots of fork() are never removed: {'b': 1, 'o': 0, 'oom': 1, 'r': 4, 's': 3}

@@ -1,0 +1,29 @@
+{
+ "task": "gcode-to-text",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 119.4
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 5.305
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_hello_file_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_hello_file_content",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af769b24e6835cb60566d",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:21Z",
+ "workdir": "/app"
+}

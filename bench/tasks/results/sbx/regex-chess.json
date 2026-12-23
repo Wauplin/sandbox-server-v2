@@ -1,0 +1,40 @@
+{
+ "task": "regex-chess",
+ "setting": "sbx",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.24
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 461.653
+ },
+ "boot_ms": 274,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_immortal_game",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_game_of_century",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_naroditsky_ivanchuk",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_not_long",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "job": "6b2b05b71ba84414f28b769e",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:28Z",
+ "workdir": "/app",
+ "build": "dev/gvisor, uploaded 2026-12-22 22:50 UTC"
+}

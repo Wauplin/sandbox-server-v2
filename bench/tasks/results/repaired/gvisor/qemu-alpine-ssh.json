@@ -1,0 +1,32 @@
+{
+ "task": "qemu-alpine-ssh",
+ "setting": "gvisor",
+ "pass": false,
+ "reward": "0",
+ "solve": {
+  "rc": 1,
+  "seconds": 8.5
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 90.74
+ },
+ "boot_ms": 60,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_sshpass",
+   "status": "failed",
+   "message": "       # being done in a join() on those threads.  communicate()\n                    # _after_ kill() is required to collect that and add it\n                    # to the exception.\n                    exc.stdout, exc.stderr = process.communicate()\n                else:\n                    # POSIX _communicate already populated the output so\n                    # far into the TimeoutExpired exception.\n                    process.wait()\n                raise\n            except:  # Including KeyboardInterrupt, communicate handled that.\n                process.kill()\n                # We don't call process.wait() as .__exit__ does that for us.\n                raise\n            retcode = process.poll()\n            if check and retcode:\n>               raise CalledProcessError(retcode, process.args,\n                                         output=stdout, stderr=stderr)\nE               subprocess.CalledProcessError: Command '['sshpass', '-p', 'password123', 'ssh', '-o', 'StrictHostKeyChecking=no', '-p', '2222', 'root@localhost', 'uname -r']' returned non-zero exit status 255.\n\n/root/.local/share/uv/python/cpython-3.13.9-linux-x86_64-gnu/lib/python3.13/subprocess.py:577: CalledProcessError"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "solve_tail": "spawn telnet 127.0.0.1 6665\r\nTrying 127.0.0.1...\r\nConnected to 127.0.0.1.\r\nEscape character is '^]'.\r\nConnection closed by foreign host.\r\n\r\nspawn stty -echo\r\nspawn telnet localhost 6665\r\nTrying ::1...\r\nTrying 127.0.0.1...\r\nConnected to localhost.\r\nEscape character is '^]'.\r\nConnection closed by foreign host.\r\n\r\nsend: spawn id exp4 not open\n    while executing\n\"send \"$username\\r\"\"\n    (file \"connect\" line 20)\r\n",
+ "verify_tail": "all run on child threads, with the timeout\n                    # being done in a join() on those threads.  communicate()\n                    # _after_ kill() is required to collect that and add it\n                    # to the exception.\n                    exc.stdout, exc.stderr = process.communicate()\n                else:\n                    # POSIX _communicate already populated the output so\n                    # far into the TimeoutExpired exception.\n                    process.wait()\n                raise\n            except:  # Including KeyboardInterrupt, communicate handled that.\n                process.kill()\n                # We don't call process.wait() as .__exit__ does that for us.\n                raise\n            retcode = process.poll()\n            if check and retcode:\n>               raise CalledProcessError(retcode, process.args,\n                                         output=stdout, stderr=stderr)\nE               subprocess.CalledProcessError: Command '['sshpass', '-p', 'password123', 'ssh', '-o', 'StrictHostKeyChecking=no', '-p', '2222', 'root@localhost', 'uname -r']' returned non-zero exit status 255.\n\n/root/.local/share/uv/python/cpython-3.13.9-linux-x86_64-gnu/lib/python3.13/subprocess.py:577: CalledProcessError\n=========================== short test summary info ============================\nFAILED ../tests/test_outputs.py::test_sshpass - subprocess.CalledProcessError...\n========================= 1 failed in 80.77s (0:01:20) =========================\n",
+ "before_tests": "repair-qemu.sh",
+ "job": "6b2b06a51ba84414f28b78d9",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:26Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

@@ -1,0 +1,72 @@
+HOST nproc=8 model name	: AMD EPYC 7R13 Processor shm: tmpfs           486G     0  486G   0% /dev/shm qemu QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)
+=== uml-ptrace
+Warning: tempdir /alt/tmp is not on tmpfs
+qemu-system-x86_64: warning: hub 0 with no nics
+Failed to initialize ubd device 0 :Couldn't determine size of device's file
+uml-vector uml-vector.0 vec0: netif_napi_add_weight_locked() called with weight 128
+BOOTED uptime=0.53
+ok   kernel: 7.3.10
+ok   id: uid=0(root) gid=0(root) groups=0(root)
+ok   useradd: uid=1000(bob) gid=1000(bob) groups=1000(bob)
+ok   su: 
+ok   su isolates: cat: /etc/shadow: Permission denied
+ok   chown: 
+ok   chown persists for bob: 
+ok   apt-get update: 
+ok   apt-get install: 
+ok   sudo -u bob: sudo: unable to resolve host sbx: Name or service not known
+ok   bob sudo root (setuid): sudo: unable to resolve host sbx: Name or service not known
+ok   sshd login: Warning: Permanently added '[127.0.0.1]:2222' (ED25519) to the list of known hosts.
+ok   mount tmpfs: 
+FAIL unshare user+net: unshare: unshare failed: Operation not permitted 
+ok   gdb-like ptrace: 
+ok   outside network: ('1.1.1.1', 443)
+reboot: Power down
+WALL uml-ptrace rc=0 13854ms
+=== uml-seccomp
+Warning: tempdir /alt/tmp is not on tmpfs
+qemu-system-x86_64: warning: hub 0 with no nics
+Failed to initialize ubd device 0 :Couldn't determine size of device's file
+uml-vector uml-vector.0 vec0: netif_napi_add_weight_locked() called with weight 128
+BOOTED uptime=0.45
+ok   kernel: 7.3.10
+ok   id: uid=0(root) gid=0(root) groups=0(root)
+ok   useradd: uid=1000(bob) gid=1000(bob) groups=1000(bob)
+ok   su: 
+ok   su isolates: cat: /etc/shadow: Permission denied
+ok   chown: 
+ok   chown persists for bob: 
+ok   apt-get update: 
+ok   apt-get install: 
+ok   sudo -u bob: sudo: unable to resolve host sbx: Name or service not known
+ok   bob sudo root (setuid): sudo: unable to resolve host sbx: Name or service not known
+ok   sshd login: Warning: Permanently added '[127.0.0.1]:2222' (ED25519) to the list of known hosts.
+ok   mount tmpfs: 
+FAIL unshare user+net: unshare: unshare failed: Operation not permitted 
+qemu-system-x86_64: terminating on signal 15 from pid 4026 (timeout)
+WALL uml-seccomp rc=124 100006ms
+=== uml-smp
+Warning: tempdir /alt/tmp is not on tmpfs
+qemu-system-x86_64: warning: hub 0 with no nics
+Failed to initialize ubd device 0 :Couldn't determine size of device's file
+uml-vector uml-vector.0 vec0: netif_napi_add_weight_locked() called with weight 128
+BOOTED uptime=0.60
+ok   kernel: 7.3.10
+ok   id: uid=0(root) gid=0(root) groups=0(root)
+ok   useradd: uid=1000(bob) gid=1000(bob) groups=1000(bob)
+ok   su: 
+ok   su isolates: cat: /etc/shadow: Permission denied
+ok   chown: 
+ok   chown persists for bob: 
+ok   apt-get update: 
+ok   apt-get install: 
+ok   sudo -u bob: sudo: unable to resolve host sbx: Name or service not known
+ok   bob sudo root (setuid): sudo: unable to resolve host sbx: Name or service not known
+ok   sshd login: Warning: Permanently added '[127.0.0.1]:2222' (ED25519) to the list of known hosts.
+ok   mount tmpfs: 
+FAIL unshare user+net: unshare: unshare failed: Operation not permitted 
+ok   gdb-like ptrace: 
+ok   outside network: ('1.1.1.1', 443)
+reboot: Power down
+WALL uml-smp rc=0 13405ms
+Job 6b2af5e6b24e6835cb60520d completed

@@ -1,0 +1,45 @@
+{
+ "task": "llm-inference-batching-scheduler",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 3.118
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 7.603
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_output_files_exist",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_input_data_integrity",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_generate_and_schema",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_solution_shape_feasibility_and_batch_consistency",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_solution_coverage_no_duplicates",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_performance_thresholds",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af79bb24e6835cb6056e0",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:20Z",
+ "workdir": "/app"
+}

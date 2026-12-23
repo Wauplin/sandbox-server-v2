@@ -1,0 +1,77 @@
+{
+ "runs": [
+  {
+   "label": "native",
+   "ncpu": 2,
+   "samples": {
+    "cpu_python": [0.34475],
+    "cpu_openssl_sha256_512M": [0.40779],
+    "cpu_python_all_cores": [0.55923],
+    "sys_getppid_200000": [0.02453],
+    "sys_read1_200000": [0.03981],
+    "sys_statmany_30000": [0.02478],
+    "sys_openclose_20000": [0.05689],
+    "sys_pipe_20000": [0.29453],
+    "sys_fault_65536": [0.09171],
+    "sys_fork_500": [0.04459],
+    "sys_exec_300": [0.12335],
+    "sys_pread4k_100000": [0.06673],
+    "files_create_5000": [0.13254],
+    "files_stat_5000": [0.00601],
+    "files_readf_5000": [0.02538],
+    "files_unlink_5000": [0.05803],
+    "walk_stat_usr_lib": [0.61847],
+    "python_startup_x10": [0.47776],
+    "git_clone": [0.16322],
+    "git_status_x10": [0.02628],
+    "pip_install": [1.39656],
+    "import_pandas": [1.31521],
+    "c_compile_lua_j2": [1.63698],
+    "c_compile_lua_jN": [1.64536],
+    "seq_write_512M": [0.28856],
+    "seq_read_512M": [0.06264],
+    "seq_read_image_512M": [0.06296]
+   },
+   "errors": {}
+  },
+  {
+   "label": "qemu",
+   "ncpu": 2,
+   "samples": {
+    "cpu_python": [6.49425],
+    "cpu_openssl_sha256_512M": [4.43221],
+    "cpu_python_all_cores": [10.82629],
+    "sys_getppid_200000": [0.10524],
+    "sys_read1_200000": [0.16503],
+    "sys_statmany_30000": [0.28133],
+    "sys_openclose_20000": [7.60246],
+    "sys_pipe_20000": [1.0423],
+    "sys_fault_65536": [0.9522],
+    "sys_fork_500": [0.51764],
+    "sys_exec_300": [1.69536],
+    "sys_pread4k_100000": [1.50661],
+    "files_create_5000": [0.61661],
+    "files_stat_5000": [0.03788],
+    "files_readf_5000": [0.17519],
+    "files_unlink_5000": [0.24189],
+    "walk_stat_usr_lib": [6.48557],
+    "python_startup_x10": [7.347],
+    "git_clone": [1.87056],
+    "git_status_x10": [0.34514],
+    "pip_install": [23.16046],
+    "import_pandas": [20.30429],
+    "c_compile_lua_j2": [28.34761],
+    "c_compile_lua_jN": [23.66298],
+    "seq_write_512M": [2.09291],
+    "seq_read_512M": [1.67163],
+    "seq_read_image_512M": [2.28497]
+   },
+   "errors": {}
+  }
+ ],
+ "walls": [
+  "native rc=0 11286ms",
+  "qemu rc=0 160506ms"
+ ],
+ "host": "nproc=2 model name\t: Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz shm: tmpfs           121G     0  121G   0% /dev/shm qemu QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)"
+}

@@ -1,0 +1,36 @@
+{
+ "task": "largest-eigenval",
+ "setting": "gvisor",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 10.973
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 6.126
+ },
+ "boot_ms": 97,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_eigen_pair",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_dominance_eigenvalue",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_speedup",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "job": "6b2af7901ba84414f28b5a92",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:20Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

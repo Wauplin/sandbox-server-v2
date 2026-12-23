@@ -1,0 +1,41 @@
+{
+ "task": "git-leak-recovery",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.109
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 11.097
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_flag_file_exists_and_correct",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_no_secrets_in_commits",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_good_commits_preserved",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_no_secrets_in_unreachable_objects",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_repository_contents_checksum",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af76a1ba84414f28b5a2f",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:19Z",
+ "workdir": "/app"
+}

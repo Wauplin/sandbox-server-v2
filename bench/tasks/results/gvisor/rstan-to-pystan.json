@@ -1,0 +1,55 @@
+{
+ "task": "rstan-to-pystan",
+ "setting": "gvisor",
+ "pass": false,
+ "reward": "0",
+ "solve": {
+  "rc": 1,
+  "seconds": 352.606
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 14.181
+ },
+ "boot_ms": 63,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_r_rstan_not_installed",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_output_files_exist",
+   "status": "failed",
+   "message": "The test failed in the call phase due to an assertion error def test_output_files_exist():\n        \"\"\"Test that all required output CSV files exist.\"\"\"\n        required_files = [\n            \"/app/alpha_est.csv\",\n            \"/app/sigma_est.csv\",\n            \"/app/rho_est.csv\",\n            \"/app/beta_est.csv\",\n        ]\n    \n        for file_path in required_files:\n>           assert os.path.exists(file_path), f\"Required output file not found: {file_path}\"\nE           AssertionError: Required output file not found: /app/alpha_est.csv\nE           assert False\nE            +  where False = <function exists at 0x7eb59845b240>('/app/alpha_est.csv')\nE            +    where <function exists at 0x7eb59845b240> = <module 'posixpath' (frozen)>.exists\nE            +      where <module 'posixpath' (frozen)> = os.path\n\ntest_outputs.py:56: AssertionError"
+  },
+  {
+   "name": "test_outputs.py::test_alpha_estimation_accuracy",
+   "status": "failed",
+   "message": "The test failed in the call phase due to an assertion error def test_alpha_estimation_accuracy():\n        \"\"\"Test that alpha posterior mean is within expected range [1.08, 1.1].\"\"\"\n        file_path = \"/app/alpha_est.csv\"\n        if not os.path.exists(file_path):\n>           assert False, f\"alpha estimation file not found: {file_path}\"\nE           AssertionError: alpha estimation file not found: /app/alpha_est.csv\nE           assert False\n\ntest_outputs.py:72: AssertionError"
+  },
+  {
+   "name": "test_outputs.py::test_sigma_estimation_accuracy",
+   "status": "failed",
+   "message": "The test failed in the call phase due to an assertion error def test_sigma_estimation_accuracy():\n        \"\"\"Test that sigma posterior mean is within expected range [0.133, 0.136].\"\"\"\n        file_path = \"/app/sigma_est.csv\"\n        if not os.path.exists(file_path):\n>           assert False, f\"sigma estimation file not found: {file_path}\"\nE           AssertionError: sigma estimation file not found: /app/sigma_est.csv\nE           assert False\n\ntest_outputs.py:97: AssertionError"
+  },
+  {
+   "name": "test_outputs.py::test_rho_estimation_accuracy",
+   "status": "failed",
+   "message": "The test failed in the call phase due to an assertion error def test_rho_estimation_accuracy():\n        \"\"\"Test that rho posterior means are within expected ranges.\"\"\"\n        file_path = \"/app/rho_est.csv\"\n        if not os.path.exists(file_path):\n>           assert False, f\"rho estimation file not found: {file_path}\"\nE           AssertionError: rho estimation file not found: /app/rho_est.csv\nE           assert False\n\ntest_outputs.py:122: AssertionError"
+  },
+  {
+   "name": "test_outputs.py::test_beta_estimation_accuracy",
+   "status": "failed",
+   "message": "The test failed in the call phase due to an assertion error def test_beta_estimation_accuracy():\n        \"\"\"Test that beta posterior means are within expected ranges.\"\"\"\n        file_path = \"/app/beta_est.csv\"\n        if not os.path.exists(file_path):\n>           assert False, f\"beta estimation file not found: {file_path}\"\nE           AssertionError: beta estimation file not found: /app/beta_est.csv\nE           assert False\n\ntest_outputs.py:154: AssertionError"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "solve_tail": "umpy\n    Found existing installation: numpy 2.2.6\n    Uninstalling numpy-2.2.6:\n      Successfully uninstalled numpy-2.2.6\n  Attempting uninstall: crashtest\n    Found existing installation: crashtest 0.4.1\n    Uninstalling crashtest-0.4.1:\n      Successfully uninstalled crashtest-0.4.1\n\nERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.\ncleo 2.1.0 requires crashtest<0.5.0,>=0.4.1, but you have crashtest 0.3.1 which is incompatible.\npoetry 1.8.5 requires crashtest<0.5.0,>=0.4.1, but you have crashtest 0.3.1 which is incompatible.\nSuccessfully installed clikit-0.6.2 crashtest-0.3.1 nest_asyncio-1.6.0 numpy-1.26.4 pandas-2.2.2 pastel-0.2.1 pylev-1.4.0 pysimdjson-6.0.2 pystan-3.10.0 python-dateutil-3.0.0 pytz-2026.6 six-1.17.0 tzdata-2026.6\n+ echo '=== Solution: PyStan script ==='\n=== Solution: PyStan script ===\n+ cat\n+ cd /app\n+ python3 /app/pystan_analysis.py\nTraceback (most recent call last):\n  File \"/app/pystan_analysis.py\", line 4, in <module>\n    import stan\n  File \"/opt/py310/lib/python3.10/site-packages/stan/__init__.py\", line 1, in <module>\n    from stan.model import build  # noqa\n  File \"/opt/py310/lib/python3.10/site-packages/stan/model.py\", line 18, in <module>\n    import stan.plugins\n  File \"/opt/py310/lib/python3.10/site-packages/stan/plugins.py\", line 4, in <module>\n    import pkg_resources\nModuleNotFoundError: No module named 'pkg_resources'\n",
+ "verify_tail": "xpected ranges.\"\"\"\n        file_path = \"/app/rho_est.csv\"\n        if not os.path.exists(file_path):\n>           assert False, f\"rho estimation file not found: {file_path}\"\nE           AssertionError: rho estimation file not found: /app/rho_est.csv\nE           assert False\n\ntest_outputs.py:122: AssertionError\n________________________ test_beta_estimation_accuracy _________________________\n\n    def test_beta_estimation_accuracy():\n        \"\"\"Test that beta posterior means are within expected ranges.\"\"\"\n        file_path = \"/app/beta_est.csv\"\n        if not os.path.exists(file_path):\n>           assert False, f\"beta estimation file not found: {file_path}\"\nE           AssertionError: beta estimation file not found: /app/beta_est.csv\nE           assert False\n\ntest_outputs.py:154: AssertionError\n==================================== PASSES ====================================\n=========================== short test summary info ============================\nPASSED test_outputs.py::test_r_rstan_not_installed\nFAILED test_outputs.py::test_output_files_exist - AssertionError: Required ou...\nFAILED test_outputs.py::test_alpha_estimation_accuracy - AssertionError: alph...\nFAILED test_outputs.py::test_sigma_estimation_accuracy - AssertionError: sigm...\nFAILED test_outputs.py::test_rho_estimation_accuracy - AssertionError: rho es...\nFAILED test_outputs.py::test_beta_estimation_accuracy - AssertionError: beta ...\n========================= 5 failed, 1 passed in 0.12s ==========================\n",
+ "job": "6b2af905b24e6835cb605a34",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:32Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

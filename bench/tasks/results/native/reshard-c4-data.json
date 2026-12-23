@@ -1,0 +1,25 @@
+{
+ "task": "reshard-c4-data",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.009
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 135.292
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_compress_decompress_workflow",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af8f3b24e6835cb605a0d",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:28Z",
+ "workdir": "/app"
+}

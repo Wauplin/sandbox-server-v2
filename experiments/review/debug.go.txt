@@ -1,0 +1,102 @@
+package server
+
+import (
+	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"syscall"
+)
+
+func (s *Server) debug(w http.ResponseWriter, r *http.Request) error {
+	if r.URL.Query().Get("gc") != "" {
+		runtime.GC()
+		runtime.GC()
+	}
+	fds, _ := os.ReadDir("/proc/self/fd")
+	del, delBytes := 0, int64(0)
+	for _, f := range fds {
+		l, _ := os.Readlink("/proc/self/fd/" + f.Name())
+		if strings.HasSuffix(l, "(deleted)") {
+			del++
+			if st, err := os.Stat("/proc/self/fd/" + f.Name()); err == nil {
+				delBytes += st.Sys().(*syscall.Stat_t).Blocks * 512
+			}
+		}
+	}
+	kinds := map[string]int{}
+	ds, _ := os.ReadDir("/proc")
+	for _, d := range ds {
+		if d.Name()[0] < '0' || d.Name()[0] > '9' {
+			continue
+		}
+		raw, _ := os.ReadFile("/proc/" + d.Name() + "/cmdline")
+		st, _ := os.ReadFile("/proc/" + d.Name() + "/stat")
+		a := strings.Split(string(raw), "\x00")
+		k := filepath.Base(a[0])
+		if strings.HasPrefix(k, "runsc") {
+			for _, x := range a[1:] {
+				if x != "" && x[0] != '-' {
+					k += " " + x
+					break
+				}
+			}
+			if strings.HasSuffix(k, "exec") {
+				for i, x := range a {
+					if strings.HasSuffix(x, "/guest") && i+1 < len(a) {
+						k += " guest-" + a[i+1]
+						break
+					}
+				}
+			}
+		}
+		if i := strings.LastIndexByte(string(st), ')'); i > 0 && len(st) > i+2 && st[i+2] == 'Z' {
+			k = "zombie"
+		}
+		kinds[k]++
+	}
+	var fs syscall.Statfs_t
+	syscall.Statfs(s.cfg.StateDir, &fs)
+	var lim syscall.Rlimit
+	syscall.Getrlimit(syscall.RLIMIT_NOFILE, &lim)
+	count := map[string]int{}
+	for _, d := range []string{"r", "b", "s", "o", "oom"} {
+		e, _ := os.ReadDir(filepath.Join(s.cfg.StateDir, d))
+		count[d] = len(e)
+	}
+	s.mu.Lock()
+	conns, boxes, cre := s.conns, len(s.boxes), len(s.creations)
+	s.mu.Unlock()
+	reply(w, 200, map[string]any{"goroutines": runtime.NumGoroutine(), "fds": len(fds), "deleted_fds": del, "deleted_mb": delBytes >> 20, "nofile": lim.Cur,
+		"rss_mb": rss(), "procs": kinds, "disk_free_mb": int64(fs.Bavail) * fs.Bsize >> 20, "disk_total_mb": int64(fs.Blocks) * fs.Bsize >> 20,
+		"job_mb": unreclaimable() >> 20, "job_max_mb": jobMemory() >> 20, "sock_mb": readInt(cgroup+"memory.stat", "sock") >> 20, "dirs": count, "conns": conns, "boxes": boxes, "creations": cre, "pids_max": readFile(cgroup + "pids.max"), "pids": readInt(cgroup+"pids.current", ""), "pid_max": readInt("/proc/sys/kernel/pid_max", ""), "bundles_mb": du(filepath.Join(s.cfg.StateDir, "b")), "slab_mb": readInt(cgroup+"memory.stat", "slab") >> 20})
+	return nil
+}
+
+func rss() int64 {
+	raw, _ := os.ReadFile("/proc/self/status")
+	for _, l := range strings.Split(string(raw), "\n") {
+		if strings.HasPrefix(l, "VmRSS:") {
+			f := strings.Fields(l)
+			n := int64(0)
+			for _, c := range f[1] {
+				n = n*10 + int64(c-'0')
+			}
+			return n >> 10
+		}
+	}
+	return 0
+}
+
+func readFile(p string) string { b, _ := os.ReadFile(p); return strings.TrimSpace(string(b)) }
+
+func du(dir string) (n int64) {
+	filepath.Walk(dir, func(_ string, fi os.FileInfo, err error) error {
+		if err == nil {
+			n += fi.Sys().(*syscall.Stat_t).Blocks * 512
+		}
+		return nil
+	})
+	return n >> 20
+}

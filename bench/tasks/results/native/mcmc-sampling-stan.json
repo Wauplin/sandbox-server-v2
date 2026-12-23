@@ -1,0 +1,51 @@
+{
+ "task": "mcmc-sampling-stan",
+ "setting": "native",
+ "pass": false,
+ "reward": "0",
+ "solve": {
+  "rc": 1,
+  "seconds": 379.507
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 7.666
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_rstan_package_installed",
+   "status": "failed",
+   "message": "The test failed in the call phase due to an assertion error def test_rstan_package_installed():\n        \"\"\"Test that RStan package is properly installed.\"\"\"\n        try:\n            result = subprocess.run(\n                [\"R\", \"--slave\", \"-e\", \"library(rstan); packageVersion('rstan')\"],\n                capture_output=True,\n                text=True,\n                timeout=60,\n            )\n    \n>           assert result.returncode == 0, (\n                f\"RStan package is not properly installed. Return code: \"\n                f\"{result.returncode}, stderr: {result.stderr}\"\n            )\nE           AssertionError: RStan package is not properly installed. Return code: 1, stderr: Error in library(rstan) : there is no package called \u2018rstan\u2019\nE             Execution halted\nE             \nE           assert 1 == 0\nE            +  where 1 = CompletedProcess(args=['R', '--slave', '-e', \"library(rstan); packageVersion('rstan')\"], returncode=1, stdout='', stderr='Error in library(rstan) : there is no package called \u2018rstan\u2019\\nExecution halted\\n').returncode\n\ntest_outputs.py:18: AssertionError"
+  },
+  {
+   "name": "test_outputs.py::test_hierarchical_model_implemented",
+   "status": "failed",
+   "message": "The test failed in the call phase due to an assertion error def test_hierarchical_model_implemented():\n        \"\"\"Test that hierarchical Bayesian model structure is implemented\"\"\"\n        stan_model_path = \"/app/hierarchical_model.stan\"\n>       assert os.path.exists(stan_model_path), (\n            f\"Stan model file not found at {stan_model_path}\"\n        )\nE       AssertionError: Stan model file not found at /app/hierarchical_model.stan\nE       assert False\nE        +  where False = <function exists at 0x7f152f537240>('/app/hierarchical_model.stan')\nE        +    where <function exists at 0x7f152f537240> = <module 'posixpath' (frozen)>.exists\nE        +      where <module 'posixpath' (frozen)> = os.path\n\ntest_outputs.py:32: AssertionError"
+  },
+  {
+   "name": "test_outputs.py::test_r_script_created_and_used_rstan",
+   "status": "failed",
+   "message": "The test failed in the call phase due to an assertion error def test_r_script_created_and_used_rstan():\n        \"\"\"Test that R script 'analysis.R' was created and uses RStan\"\"\"\n        r_script_path = \"/app/analysis.R\"\n>       assert os.path.exists(r_script_path), (\n            f\"R analysis script not found at {r_script_path}\"\n        )\nE       AssertionError: R analysis script not found at /app/analysis.R\nE       assert False\nE        +  where False = <function exists at 0x7f152f537240>('/app/analysis.R')\nE        +    where <function exists at 0x7f152f537240> = <module 'posixpath' (frozen)>.exists\nE        +      where <module 'posixpath' (frozen)> = os.path\n\ntest_outputs.py:60: AssertionError"
+  },
+  {
+   "name": "test_outputs.py::test_posterior_alpha_estimation",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_posterior_beta_estimation",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_stan_model_sampling",
+   "status": "failed",
+   "message": "The test failed in the call phase due to an assertion error def test_stan_model_sampling():\n        \"\"\"Test that MCMC sampling runs successfully.\"\"\"\n        # Run analysis.R and capture all output to check\n        # if the stan model sampling runs successfully\n        r_script_path = \"/app/analysis.R\"\n        if not os.path.exists(r_script_path):\n>           assert False, f\"R analysis script not found at {r_script_path}\"\nE           AssertionError: R analysis script not found at /app/analysis.R\nE           assert False\n\ntest_outputs.py:147: AssertionError"
+  }
+ ],
+ "solve_tail": "Installing package into '/usr/local/lib/R/site-library'\n(as 'lib' is unspecified)\nERROR: dependencies 'StanHeaders', 'RcppParallel' are not available for package 'rstan'\n* removing '/usr/local/lib/R/site-library/rstan'\nWarning messages:\n1: In i.p(...) :\n  installation of package 'RcppParallel' had non-zero exit status\n2: In i.p(...) :\n  installation of package 'StanHeaders' had non-zero exit status\n3: In i.p(...) :\n  installation of package '/tmp/RtmpF5wxM0/remotes148786a4578/rstan' had non-zero exit status\n> \n> \n> \n+ echo '=== DEBUG: Verifying RStan installation ==='\n=== DEBUG: Verifying RStan installation ===\n+ R -e '\nlibrary(rstan)\nrstan::rstan_options(auto_write = TRUE)\noptions(mc.cores = parallel::detectCores())\ncat('\\''RStan verification complete\\n'\\'')\n'\n\nR version 4.3.3 (2024-02-29) -- \"Angel Food Cake\"\nCopyright (C) 2024 The R Foundation for Statistical Computing\nPlatform: x86_64-pc-linux-gnu (64-bit)\n\nR is free software and comes with ABSOLUTELY NO WARRANTY.\nYou are welcome to redistribute it under certain conditions.\nType 'license()' or 'licence()' for distribution details.\n\nR is a collaborative project with many contributors.\nType 'contributors()' for more information and\n'citation()' on how to cite R or R packages in publications.\n\nType 'demo()' for some demos, 'help()' for on-line help, or\n'help.start()' for an HTML browser interface to help.\nType 'q()' to quit R.\n\n> \n> library(rstan)\nError in library(rstan) : there is no package called 'rstan'\nExecution halted\n",
+ "verify_tail": "ts at 0x7f152f537240>('/app/analysis.R')\nE        +    where <function exists at 0x7f152f537240> = <module 'posixpath' (frozen)>.exists\nE        +      where <module 'posixpath' (frozen)> = os.path\n\ntest_outputs.py:60: AssertionError\n___________________________ test_stan_model_sampling ___________________________\n\n    def test_stan_model_sampling():\n        \"\"\"Test that MCMC sampling runs successfully.\"\"\"\n        # Run analysis.R and capture all output to check\n        # if the stan model sampling runs successfully\n        r_script_path = \"/app/analysis.R\"\n        if not os.path.exists(r_script_path):\n>           assert False, f\"R analysis script not found at {r_script_path}\"\nE           AssertionError: R analysis script not found at /app/analysis.R\nE           assert False\n\ntest_outputs.py:147: AssertionError\n==================================== PASSES ====================================\n=========================== short test summary info ============================\nPASSED test_outputs.py::test_posterior_alpha_estimation\nPASSED test_outputs.py::test_posterior_beta_estimation\nFAILED test_outputs.py::test_rstan_package_installed - AssertionError: RStan ...\nFAILED test_outputs.py::test_hierarchical_model_implemented - AssertionError:...\nFAILED test_outputs.py::test_r_script_created_and_used_rstan - AssertionError...\nFAILED test_outputs.py::test_stan_model_sampling - AssertionError: R analysis...\n========================= 4 failed, 2 passed in 0.26s ==========================\n",
+ "job": "6b2af7bcb24e6835cb605765",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:27Z",
+ "workdir": "/app"
+}

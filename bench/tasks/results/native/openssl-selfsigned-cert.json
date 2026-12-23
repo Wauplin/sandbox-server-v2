@@ -1,0 +1,45 @@
+{
+ "task": "openssl-selfsigned-cert",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.589
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 6.233
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_directory_structure",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_key_file",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_certificate_file",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_combined_pem_file",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_verification_file",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_python_verification_script",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af60d1ba84414f28b560f",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:13Z",
+ "workdir": "/app"
+}

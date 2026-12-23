@@ -1,0 +1,19 @@
+{
+ "task": "users-tmux",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 24.752
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 4.297
+ },
+ "job": "6b2b0b90b24e6835cb608150",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:46Z",
+ "workdir": "/"
+}

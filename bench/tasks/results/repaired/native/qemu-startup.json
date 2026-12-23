@@ -1,0 +1,26 @@
+{
+ "task": "qemu-startup",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 88.681
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 9.221
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_version",
+   "status": "passed"
+  }
+ ],
+ "before_tests": "repair-qemu.sh",
+ "job": "6b2b06a51ba84414f28b78db",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:26Z",
+ "workdir": "/app"
+}

@@ -1,0 +1,52 @@
+6b2b05f9b24e6835cb607568 {'submitted': 0.17909105500439182, 'ready': 6.00697555700026} {'goroutines': 6, 'fds': 11, 'deleted_fds': 0, 'deleted_mb': 0, 'rss_mb': 11, 'job_mb': 2, 'disk_free_mb': 381369, 'conns': 1, 'boxes': 0, 'procs': {'sbxd': 1}, 'dirs': {'b': 0, 'o': 0, 'oom': 0, 'r': 0, 's': 0}} 1048575 15258 1740723
+held kill just after start: {'code': 137, 'reason': 'killed'}
+     (kill_right_after_start 3.7 s)
+held timeout shorter than the start: 0.4 s ExecResult(exit_code=137, stdout='', stderr='', reason='timeout', detail='')
+     (tiny_timeout 0.4 s)
+     TERM handled, exit 0 -> ExecResult(exit_code=0, stdout='r\n', stderr='', reason='killed', detail='')
+     (term_then_clean 2.5 s)
+BUG  exit reported while a child holds an unread stdin: 15.6 s
+     (stdin_held 15.6 s)
+BUG  OOM of another command blamed on `sleep; false`: ExecResult(exit_code=1, stdout='', stderr='', reason='out_of_memory', detail='python3 was killed using 313 MB; the sandbox may use 300 MB')
+     (oom_blame 6.5 s)
+BUG  a fork loses the limits: 
+MemTotal:         524288 kB
+1
+none                 200     0       200   0% /
+1.2.3.4 mine
+--- fork
+MemTotal:       14842880 kB
+1
+none                 200     0       200   0% /
+14495
+     (fork_limits 1.7 s)
+BUG  download through a symlink is cut: 16777216 of 40000000 bytes
+     (symlink_download 2.9 s)
+ERR  tar_unreadable: CommandError: Command failed (exited, exit code 1): /bin/sh: 1: cannot create /tmp/d/b: Directory nonexistent
+chmod: cannot access '/tmp/d/b': No such file or directory
+/bin/sh: 1: cannot create /tmp/d/c: Directory nonexistent
+chown: cannot access '/tmp/d/b': No such file or directory
+
+     (tar_unreadable 1.0 s)
+BUG  read() of a sandbox that dies returns short data: 52822016
+     (read_cut 4.9 s)
+     kill -9 1 -> exited 0  | state dead the sandbox kernel exited
+     kill -9 -1 -> exited 1  | state running 
+     dd if=/dev/zero of=/dev/shm/x bs=1M -> exited 1  | state running 
+     (kill_init 1.8 s)
+     /a%2Fb?q=%2F -> 200 None /a/b?q=%2F
+Host: localhost:8001
+Accept-Encoding: identity
+X-Amzn-Trace-Id: Root=1-6b2b062b-7832a92b447b2ec3017aad18
+X-Direct-Url: https://6b2b05f9b24e6835cb607568.hf.jobs/--replicas/fb6kn/v2/sandboxes/a97e76930b7d/ports/8001/a%2Fb?q=%2F
+X-Forwarded-Port: 443
+X-Request-Id: Ay-LLy
+X-Request-Id: Ay-LLy
+Connection: close
+
+
+     /a//b -> 307 /v2/sandboxes/a97e76930b7d/ports/8001/a/b b'<a href="/v2/sandbox'
+     /x/../y -> 307 /v2/sandboxes/a97e76930b7d/ports/8001/y b'<a href="/v2/sandbox'
+     (port_paths 2.5 s)
+held output lost at the end under load: []
+     (tail_under_load 20.0 s)

@@ -1,0 +1,151 @@
+Small reads of a host file that is read often come from a mapping in the sentry, without a host system
+call per read: after 64 reads of at most 64 KB, for files that are not open for writing. The end of the
+file, and any access error, still go to the host file descriptor.
+
+diff --git a/pkg/sentry/fsimpl/gofer/gofer.go b/pkg/sentry/fsimpl/gofer/gofer.go
+index 1cecb3b..55db425 100644
+--- a/pkg/sentry/fsimpl/gofer/gofer.go
++++ b/pkg/sentry/fsimpl/gofer/gofer.go
+@@ -1064,6 +1064,9 @@ type inode struct {
+ 	// translations to mmapFile continue to work correctly until invalidated.
+ 	mmapFile fsutil.MmapCachedFile
+ 
++	// readMap maps the host file for small reads.
++	readMap readMap `state:"nosave"`
++
+ 	// If this inode represents a symbolic link, InteropModeShared is not in
+ 	// effect, and haveTarget is true, target is the symlink target. haveTarget
+ 	// and target are protected by dataMu.
+@@ -1158,6 +1161,7 @@ func (i *inode) cachedMetadataAuthoritative() bool {
+ func (i *inode) destroy(ctx context.Context, d *dentry) {
+ 	i.handleMu.Lock()
+ 	defer i.handleMu.Unlock()
++	i.destroyReadMap()
+ 	i.dataMu.Lock()
+ 
+ 	mf := i.fs.mf
+diff --git a/pkg/sentry/fsimpl/gofer/read_map_unsafe.go b/pkg/sentry/fsimpl/gofer/read_map_unsafe.go
+new file mode 100644
+index 0000000..09182a6
+--- /dev/null
++++ b/pkg/sentry/fsimpl/gofer/read_map_unsafe.go
+@@ -0,0 +1,102 @@
++// Copyright 2026 The gVisor Authors.
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++package gofer
++
++import (
++	"unsafe"
++
++	"golang.org/x/sys/unix"
++	"gvisor.dev/gvisor/pkg/atomicbitops"
++	"gvisor.dev/gvisor/pkg/hostarch"
++	"gvisor.dev/gvisor/pkg/safemem"
++)
++
++const (
++	// readMapMinReads is the number of small reads after which a host file is
++	// mapped into the sentry.
++	readMapMinReads = 64
++	// readMapMaxRead is the size of the largest read that uses the mapping.
++	// The host kernel copies larger ones just as fast.
++	readMapMaxRead = 64 << 10
++	// readMapMaxFile limits the sentry address space used per file.
++	readMapMaxFile = 16 << 30
++)
++
++// readMap is a mapping of a whole host file in the sentry. It serves small
++// reads of files that are read often, such as databases, without a host system
++// call per read. It is coherent with the host FD, since both use the host's page
++// cache.
++type readMap struct {
++	reads atomicbitops.Uint32
++	addr  atomicbitops.Uint64
++	size  uint64 // immutable once addr is set
++}
++
++// readMapped tries to serve a read from i.readMap. It returns false if the
++// caller has to read from the host FD instead.
++//
++// Preconditions: i.handleMu is locked (possibly only for reading), and
++// i.mmapFD >= 0.
++func (i *inode) readMapped(dsts safemem.BlockSeq, off uint64) (uint64, bool) {
++	m := &i.readMap
++	addr := m.addr.Load()
++	if addr == 0 {
++		if m.reads.RacyLoad() > readMapMinReads || m.reads.Add(1) != readMapMinReads {
++			return 0, false
++		}
++		// Exactly one caller gets here.
++		if addr = i.mapForRead(); addr == 0 {
++			return 0, false
++		}
++	}
++	n := dsts.NumBytes()
++	// The end of the file is left to the host. So are files that are open for
++	// writing, whose size may change.
++	if n > readMapMaxRead || off >= m.size || n > m.size-off || i.size.Load() != m.size || i.writeFD.RacyLoad() >= 0 {
++		return 0, false
++	}
++	src := safemem.BlockFromUnsafePointer(unsafe.Pointer(uintptr(addr)+uintptr(off)), int(n))
++	done, err := safemem.CopySeq(dsts, safemem.BlockSeqOf(src))
++	if err != nil {
++		// Either the host truncated the file (SIGBUS), or dsts is at fault.
++		// Reading from the host FD tells which.
++		return 0, false
++	}
++	return done, true
++}
++
++func (i *inode) mapForRead() uint64 {
++	size := i.size.Load()
++	if size == 0 || size > readMapMaxFile || i.writeFD.RacyLoad() >= 0 {
++		return 0
++	}
++	addr, _, errno := unix.Syscall6(unix.SYS_MMAP, 0, uintptr(size), unix.PROT_READ, unix.MAP_SHARED, uintptr(i.mmapFD.RacyLoad()), 0)
++	if errno != 0 {
++		return 0
++	}
++	i.readMap.size = size
++	i.readMap.addr.Store(uint64(addr))
++	return uint64(addr)
++}
++
++// destroyReadMap unmaps i.readMap.
++//
++// Preconditions: i.handleMu is locked for writing.
++func (i *inode) destroyReadMap() {
++	if addr := i.readMap.addr.Swap(0); addr != 0 {
++		end, _ := hostarch.PageRoundUp(i.readMap.size)
++		unix.Syscall(unix.SYS_MUNMAP, uintptr(addr), uintptr(end), 0)
++	}
++}
+diff --git a/pkg/sentry/fsimpl/gofer/regular_file.go b/pkg/sentry/fsimpl/gofer/regular_file.go
+index 7d1b10c..cc5eb58 100644
+--- a/pkg/sentry/fsimpl/gofer/regular_file.go
++++ b/pkg/sentry/fsimpl/gofer/regular_file.go
+@@ -375,6 +375,12 @@ func (rw *dentryReadWriter) ReadToBlocks(dsts safemem.BlockSeq) (uint64, error)
+ 	defer rw.d.inode.handleMu.RUnlock()
+ 	h := rw.d.inode.readHandle()
+ 	if (rw.d.inode.mmapFD.RacyLoad() >= 0 && !rw.d.inode.fs.opts.forcePageCache) || rw.d.inode.fs.opts.interop == InteropModeShared || rw.direct {
++		if rw.d.inode.fs.opts.interop != InteropModeShared && !rw.direct && rw.d.inode.mmapFD.RacyLoad() >= 0 {
++			if n, ok := rw.d.inode.readMapped(dsts, rw.off); ok {
++				rw.off += n
++				return n, nil
++			}
++		}
+ 		n, err := h.readToBlocksAt(rw.ctx, dsts, rw.off)
+ 		rw.off += n
+ 		return n, err

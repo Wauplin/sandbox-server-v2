@@ -1,0 +1,43 @@
+HOST 6.12.116-143.222.amzn2023.x86_64 nproc=8 model name	: AMD EPYC 7R13 Processor 800000 100000 load 21.49 27.91 29.68 23/3321 26
+idle native 0 MB
+idle base 16 MB
+idle rc1g 15 MB
+idle rc2g 15 MB
+python native 8 MB
+python base 24 MB
+python rc1g 24 MB
+python rc2g 24 MB
+node4 native 28 MB
+node4 base 46 MB
+node4 rc1g 46 MB
+node4 rc2g 46 MB
+sparse native 7 MB
+sparse base 21 MB
+sparse rc1g 1043 MB
+sparse rc2g 1044 MB
+idle native 1 MB
+idle base 16 MB
+idle rc1g 16 MB
+idle rc2g 15 MB
+python native 8 MB
+python base 25 MB
+python rc1g 24 MB
+python rc2g 25 MB
+node4 native 28 MB
+node4 base 47 MB
+node4 rc1g 47 MB
+node4 rc2g 46 MB
+sparse native 7 MB
+sparse base 22 MB
+sparse rc1g 1043 MB
+sparse rc2g 1044 MB
+base 6495ms survived Mem:            1024           7        1016           0           6        1016 
+rc1g 674ms killed Mem:            1024           7        1016           0           6        1016 
+rc2g 6593ms survived Mem:            1024           7        1016           0           6        1016 
+base 6422ms survived Mem:            1024           7        1016           0           6        1016 
+rc1g 582ms killed Mem:            1024           7        1016           0           6        1016 
+rc2g 6656ms survived Mem:            1024           7        1016           0           6        1016 
+base 6594ms survived Mem:            1024           7        1016           0           6        1016 
+rc1g 645ms killed Mem:            1024           7        1016           0           6        1016 
+rc2g 6639ms survived Mem:            1024           7        1016           0           6        1016 
+Job 6b2b47f61ba84414f28bdfdd completed

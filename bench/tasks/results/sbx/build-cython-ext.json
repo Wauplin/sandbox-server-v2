@@ -1,0 +1,71 @@
+{
+ "task": "build-cython-ext",
+ "setting": "sbx",
+ "pass": false,
+ "reward": "0",
+ "solve": {
+  "rc": 0,
+  "seconds": 115.44
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 8.803
+ },
+ "boot_ms": 273,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_numpy_version",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_repo_cloned",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_pyknotid_core_import",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_chelpers_cython_extension",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_ccomplexity_cython_extension",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_cinvariants_cython_extension",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_chelpers",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_ccomplexity",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_cinvariants_python_vs_cython",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_example_usage",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_pyknotid_repository_tests",
+   "status": "failed",
+   "message": "mp_dir, \"tests\")\n    \n            # Run pytest excluding the problematic test files\n            pytest_cmd = [\n                \"python\",\n                \"-m\",\n                \"pytest\",\n                tests_dir,\n                \"--ignore\",\n                os.path.join(tests_dir, \"test_random_curves.py\"),\n                \"--ignore\",\n                os.path.join(tests_dir, \"test_catalogue.py\"),\n                \"-v\",\n            ]\n    \n            original_cwd = os.getcwd()\n            try:\n                os.chdir(\"/app/pyknotid\")\n                result = subprocess.run(pytest_cmd, capture_output=True, text=True)\n>               assert result.returncode == 0, (\n                    f\"Repository tests failed with return code {result.returncode}\"\n                )\nE               AssertionError: Repository tests failed with return code 1\nE               assert 1 == 0\nE                +  where 1 = CompletedProcess(args=['python', '-m', 'pytest', '/tmp/tmpol1x9dat/tests', '--ignore', '/tmp/tmpol1x9dat/tests/test_ra...onstructed_space_curve\\n=================== 1 failed, 17 passed, 1 warning in 2.53s ====================\\n\", stderr='').returncode\n\n/tests/test_outputs.py:173: AssertionError"
+  }
+ ],
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "solve_tail": "ache-5kfqnirj/wheels/5e/f2/cb/b3080784954f43467934ff337ba823c57a3e1db3303f8227db\n  Building wheel for planarity (pyproject.toml): started\n  Building wheel for planarity (pyproject.toml): finished with status 'done'\n  Created wheel for planarity: filename=planarity-1.1.0-cp313-cp313-linux_x86_64.whl size=2378647 sha256=fec6e58a510f3fe9c342de03c7892609fc68e1fbcf3aa52227ce68a377f957a3\n  Stored in directory: /root/.cache/pip/wheels/cc/ef/d8/bdab9cc0db89d0b9134f7a606ad9ac0e6e811f6e51065af70f\nSuccessfully built pyknotid planarity\nInstalling collected packages: mpmath, appdirs, urllib3, tqdm, sympy, planarity, peewee, packaging, networkx, kiwisolver, idna, hsluv, freetype-py, charset_normalizer, certifi, vispy, requests, pyknotid\n\nSuccessfully installed appdirs-1.4.4 certifi-2026.11.20 charset_normalizer-3.5.3 freetype-py-2.5.1 hsluv-5.0.5 idna-3.22 kiwisolver-1.5.1 mpmath-1.3.0 networkx-3.7 packaging-26.4 peewee-4.5.4 planarity-1.1.0 pyknotid-0.5.3 requests-2.34.2 sympy-1.14.0 tqdm-4.70.2 urllib3-2.8.1 vispy-0.17.0\nWARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.\n\n[notice] A new release of pip is available: 25.2 -> 26.3.1\n[notice] To update, run: pip install --upgrade pip\n",
+ "verify_tail": "-\n\rcython i1 0 0\n______________________ test_cinvariants_python_vs_cython _______________________\n----------------------------- Captured stdout call -----------------------------\nFinding crossings\n\ri = 0 / 47\n3.0 crossings found\n\n\rCurrently comparing index 0\n______________________________ test_example_usage ______________________________\n----------------------------- Captured stdout call -----------------------------\nFinding crossings\n\ri = 0 / 97\n7.0 crossings found\n\nSimplifying: initially 14 crossings\n\r-> 10 crossings after 1 runs\r-> 10 crossings after 2 runs\nFinding crossings\n\ri = 0 / 97\n4.0 crossings found\n\nSimplifying: initially 8 crossings\n\r-> 8 crossings after 1 runs\n=========================== short test summary info ============================\nPASSED ../tests/test_outputs.py::test_numpy_version\nPASSED ../tests/test_outputs.py::test_repo_cloned\nPASSED ../tests/test_outputs.py::test_pyknotid_core_import\nPASSED ../tests/test_outputs.py::test_chelpers_cython_extension\nPASSED ../tests/test_outputs.py::test_ccomplexity_cython_extension\nPASSED ../tests/test_outputs.py::test_cinvariants_cython_extension\nPASSED ../tests/test_outputs.py::test_chelpers\nPASSED ../tests/test_outputs.py::test_ccomplexity\nPASSED ../tests/test_outputs.py::test_cinvariants_python_vs_cython\nPASSED ../tests/test_outputs.py::test_example_usage\nFAILED ../tests/test_outputs.py::test_pyknotid_repository_tests - AssertionEr...\n========================= 1 failed, 10 passed in 5.11s =========================\n",
+ "job": "6b2b05081ba84414f28b7581",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:19Z",
+ "workdir": "/app",
+ "build": "dev/gvisor, uploaded 2026-12-22 22:50 UTC"
+}

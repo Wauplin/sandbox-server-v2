@@ -1,0 +1,44 @@
+{
+ "task": "pytorch-model-recovery",
+ "setting": "sbx",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 16.985
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 52.589
+ },
+ "boot_ms": 239,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_weights_file_unchanged",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_model_file_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_model_loads_weights",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_state_dicts_match",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_model_loss",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "job": "6b2b059db24e6835cb607478",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:21Z",
+ "workdir": "/app",
+ "build": "dev/gvisor, uploaded 2026-12-22 22:50 UTC"
+}

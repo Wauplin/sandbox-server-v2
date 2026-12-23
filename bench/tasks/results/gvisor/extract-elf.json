@@ -1,0 +1,32 @@
+{
+ "task": "extract-elf",
+ "setting": "gvisor",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.058
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 20.309
+ },
+ "boot_ms": 88,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_extract_js_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_output_matches_reference",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "job": "6b2af7391ba84414f28b59b4",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:19Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

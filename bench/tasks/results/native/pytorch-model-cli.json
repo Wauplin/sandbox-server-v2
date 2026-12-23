@@ -1,0 +1,45 @@
+{
+ "task": "pytorch-model-cli",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 51.551
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 63.378
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_weights_file_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_cli_tool_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_prediction_file_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_prediction_file_content",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_cli_tool_executable",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_cli_tool_output",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af86a1ba84414f28b5c5b",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:25Z",
+ "workdir": "/app"
+}

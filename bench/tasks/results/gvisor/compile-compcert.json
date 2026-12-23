@@ -1,0 +1,42 @@
+{
+ "task": "compile-compcert",
+ "setting": "gvisor",
+ "pass": false,
+ "reward": "0",
+ "solve": {
+  "rc": -1,
+  "seconds": 2400.049,
+  "timeout": true
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 12.772
+ },
+ "boot_ms": 116,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_compcert_exists_and_executable",
+   "status": "failed",
+   "message": "The test failed in the call phase due to an assertion error def test_compcert_exists_and_executable():\n        \"\"\"Verify that CompCert's ccomp exists, is a regular file,\n        has the executable bit set, and is the correct version.\"\"\"\n>       assert CCOMP_PATH.exists(), f\"{CCOMP_PATH} does not exist\"\nE       AssertionError: /tmp/CompCert/ccomp does not exist\nE       assert False\nE        +  where False = exists()\nE        +    where exists = PosixPath('/tmp/CompCert/ccomp').exists\n\n/tests/test_outputs.py:30: AssertionError"
+  },
+  {
+   "name": "test_outputs.py::test_compcert_valid_and_functional",
+   "status": "failed",
+   "message": "         hex_errno = b'0'\n                err_msg = 'Bad exception data from child: {!r}'.format(\n                              bytes(errpipe_data))\n            child_exception_type = getattr(\n                    builtins, exception_name.decode('ascii'),\n                    SubprocessError)\n            if issubclass(child_exception_type, OSError) and hex_errno:\n                errno_num = int(hex_errno, 16)\n                if err_msg == \"noexec:chdir\":\n                    err_msg = \"\"\n                    # The error must be from chdir(cwd).\n                    err_filename = cwd\n                elif err_msg == \"noexec\":\n                    err_msg = \"\"\n                    err_filename = None\n                else:\n                    err_filename = orig_executable\n                if errno_num != 0:\n                    err_msg = os.strerror(errno_num)\n                if err_filename is not None:\n>                   raise child_exception_type(errno_num, err_msg, err_filename)\nE                   FileNotFoundError: [Errno 2] No such file or directory: '/tmp/CompCert/ccomp'\n\n/root/.local/share/uv/python/cpython-3.13.9-linux-x86_64-gnu/lib/python3.13/subprocess.py:1972: FileNotFoundError"
+  },
+  {
+   "name": "test_outputs.py::test_compcert_rejects_unsupported_feature",
+   "status": "failed",
+   "message": "         hex_errno = b'0'\n                err_msg = 'Bad exception data from child: {!r}'.format(\n                              bytes(errpipe_data))\n            child_exception_type = getattr(\n                    builtins, exception_name.decode('ascii'),\n                    SubprocessError)\n            if issubclass(child_exception_type, OSError) and hex_errno:\n                errno_num = int(hex_errno, 16)\n                if err_msg == \"noexec:chdir\":\n                    err_msg = \"\"\n                    # The error must be from chdir(cwd).\n                    err_filename = cwd\n                elif err_msg == \"noexec\":\n                    err_msg = \"\"\n                    err_filename = None\n                else:\n                    err_filename = orig_executable\n                if errno_num != 0:\n                    err_msg = os.strerror(errno_num)\n                if err_filename is not None:\n>                   raise child_exception_type(errno_num, err_msg, err_filename)\nE                   FileNotFoundError: [Errno 2] No such file or directory: '/tmp/CompCert/ccomp'\n\n/root/.local/share/uv/python/cpython-3.13.9-linux-x86_64-gnu/lib/python3.13/subprocess.py:1972: FileNotFoundError"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "solve_tail": "COQC flocq/Prop/Sterbenz.v\nCOQC flocq/Prop/Round_odd.v\nCOQC lib/IEEE754_extra.v\nFile \"./lib/IEEE754_extra.v\", line 1039, characters 10-26:\nWarning: Notation Ropp_inv_permute is deprecated since 8.16. Use Rinv_opp.\n[deprecated-syntactic-definition,deprecated]\nFile \"./lib/IEEE754_extra.v\", line 1039, characters 10-26:\nWarning: Notation Ropp_inv_permute is deprecated since 8.16. Use Rinv_opp.\n[deprecated-syntactic-definition,deprecated]\nFile \"./lib/IEEE754_extra.v\", line 1039, characters 10-26:\nWarning: Notation Ropp_inv_permute is deprecated since 8.16. Use Rinv_opp.\n[deprecated-syntactic-definition,deprecated]\nFile \"./lib/IEEE754_extra.v\", line 1039, characters 10-26:\nWarning: Notation Ropp_inv_permute is deprecated since 8.16. Use Rinv_opp.\n[deprecated-syntactic-definition,deprecated]\nCOQC lib/Floats.v\nCOQC lib/Parmov.v\nCOQC lib/UnionFind.v\nCOQC lib/Postorder.v\nCOQC lib/FSetAVLplus.v\nCOQC lib/IntvSets.v\nCOQC lib/Decidableplus.v\nCOQC lib/BoolEqual.v\nCOQC common/Errors.v\nCOQC common/AST.v\nCOQC common/Linking.v\nCOQC common/Values.v\nCOQC common/Memdata.v\nCOQC common/Memtype.v\nCOQC common/Memory.v\nCOQC common/Globalenvs.v\nCOQC common/Builtins0.v\nCOQC x86/Builtins1.v\nCOQC common/Builtins.v\nCOQC common/Events.v\nCOQC common/Smallstep.v\nCOQC common/Behaviors.v\nCOQC common/Switch.v\nCOQC common/Determinism.v\nCOQC common/Unityping.v\nCOQC common/Separation.v\nCOQC backend/Cminor.v\nCOQC backend/Cminortyping.v\nCOQC x86/Op.v\nCOQC backend/CminorSel.v\nCOQC driver/Compopts.v\nCOQC x86/SelectOp.v\n",
+ "verify_tail": "                      bytes(errpipe_data))\n            child_exception_type = getattr(\n                    builtins, exception_name.decode('ascii'),\n                    SubprocessError)\n            if issubclass(child_exception_type, OSError) and hex_errno:\n                errno_num = int(hex_errno, 16)\n                if err_msg == \"noexec:chdir\":\n                    err_msg = \"\"\n                    # The error must be from chdir(cwd).\n                    err_filename = cwd\n                elif err_msg == \"noexec\":\n                    err_msg = \"\"\n                    err_filename = None\n                else:\n                    err_filename = orig_executable\n                if errno_num != 0:\n                    err_msg = os.strerror(errno_num)\n                if err_filename is not None:\n>                   raise child_exception_type(errno_num, err_msg, err_filename)\nE                   FileNotFoundError: [Errno 2] No such file or directory: '/tmp/CompCert/ccomp'\n\n/root/.local/share/uv/python/cpython-3.13.9-linux-x86_64-gnu/lib/python3.13/subprocess.py:1972: FileNotFoundError\n=========================== short test summary info ============================\nFAILED ../tests/test_outputs.py::test_compcert_exists_and_executable - Assert...\nFAILED ../tests/test_outputs.py::test_compcert_valid_and_functional - FileNot...\nFAILED ../tests/test_outputs.py::test_compcert_rejects_unsupported_feature - ...\n============================== 3 failed in 0.29s ===============================\n",
+ "job": "6b2af700b24e6835cb605585",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:58Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

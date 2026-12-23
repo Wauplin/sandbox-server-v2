@@ -1,0 +1,33 @@
+{
+ "task": "compile-compcert",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 1654.42
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 5.646
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_compcert_exists_and_executable",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_compcert_valid_and_functional",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_compcert_rejects_unsupported_feature",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af6feb24e6835cb60556f",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:45Z",
+ "workdir": "/app"
+}

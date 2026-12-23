@@ -1,0 +1,32 @@
+{
+ "task": "train-fasttext",
+ "setting": "gvisor",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 186.854
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 34.897
+ },
+ "boot_ms": 76,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_accuracy",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_model_size",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "job": "6b2af99c1ba84414f28b5f40",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:32Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

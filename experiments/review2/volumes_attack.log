@@ -1,0 +1,57 @@
+mknod sda PermissionError [Errno 1] Operation not permitted
+symlink OK None
+hard link from rootfs OSError [Errno 18] Invalid cross-device link: '/etc/passwd' -> '/data/h'
+rename out OSError [Errno 18] Invalid cross-device link: '/data/dir' -> '/moved'
+rename mount OSError [Errno 16] Device or resource busy: '/data' -> '/data2'
+suid OK (1, None, '0o104777')
+chown OK (None, 0)
+fd .. OK ['sys', 'dev', 'proc', 'etc', 'a.py', 'usr', 'data', 'bin', 'boot', 'home', 'lib', 'lib64', 'media', 'mnt', 'opt', 'root
+race 159678 {'OSError', 'FileExistsError'}
+ ---
+ mknod sda PermissionError [Errno 1] Operation not permitted
+symlink FileExistsError [Errno 17] File exists: '/.sbx-guest' -> '/data/lnk'
+hard link from rootfs OSError [Errno 18] Invalid cross-device link: '/etc/passwd' -> '/data/h'
+rename out OSError [Errno 18] Invalid cross-device link: '/data/dir' -> '/moved'
+rename mount OSError [Errno 16] Device or resource busy: '/data' -> '/data2'
+suid OK (1, None, '0o104777')
+chown OK (None, 0)
+fd .. OK ['sys', 'dev', 'proc', 'etc', 'a.py', 'usr', 'data', 'bin', 'boot', 'home', 'lib', 'lib64', 'media', 'mnt', 'opt', 'root
+race 16392 {"['pwn']", 'FileNotFoundError'}
+ 
+the host's /.sbx-guest and / as a fresh sandbox sees them: /.sbx-guest:
+total 3629
+drwxr-xr-x. 1 root root      19 Dec 23 00:13 .
+drwxr-xr-x  1 root root     120 Dec 23 00:13 ..
+-rwxr-xr-x. 1 root root 3715232 Dec 23 00:13 guest
+
+/data:
+total 2
+drwxrwxrwx 4 nobody nogroup   0 Dec 23 00:13 .
+drwxr-xr-x 1 root   root    120 Dec 23 00:13 ..
+drwxr-xr-x 2 root   root      0 Dec 23 00:13 dir
+lrwxrwxrwx 1 root   root     11 Dec 23 00:13 lnk -> /.sbx-guest
+drwxr-xr-x 2 root   root      0 Dec 23 00:13 r
+-rw-rw-rw- 1 nobody nogroup   8 Dec 23 00:11 seed.txt
+-rwxrwxrwx 1 root   root      1 Dec 23 00:13 su
+-rw-rw-rw- 1 nobody nogroup  13 Dec 23 00:11 written.txt
+bin
+boot
+data
+dev
+etc
+home
+lib
+lib64
+media
+mnt
+opt
+proc
+root
+run
+sbin
+srv
+sys
+tmp
+usr
+var
+

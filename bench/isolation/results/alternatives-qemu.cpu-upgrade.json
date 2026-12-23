@@ -1,0 +1,75 @@
+{
+ "runs": [
+  {
+   "label": "native",
+   "ncpu": 8,
+   "samples": {
+    "cpu_python": [0.33373],
+    "cpu_openssl_sha256_512M": [0.31873],
+    "cpu_python_all_cores": [0.86884],
+    "sys_getppid_200000": [0.08369],
+    "sys_read1_200000": [0.1224],
+    "sys_statmany_30000": [0.08719],
+    "sys_openclose_20000": [0.18245],
+    "sys_pipe_20000": [0.48735],
+    "sys_fault_65536": [0.21197],
+    "sys_fork_500": [0.14695],
+    "sys_exec_300": [0.33692],
+    "sys_pread4k_100000": [0.20078],
+    "files_create_5000": [0.38682],
+    "files_stat_5000": [0.01977],
+    "files_readf_5000": [0.07142],
+    "files_unlink_5000": [0.15466],
+    "python_startup_x10": [0.89084],
+    "git_clone": [0.38721],
+    "git_status_x10": [0.0746],
+    "pip_install": [2.36181],
+    "import_pandas": [1.94911],
+    "c_compile_lua_j2": [2.67585],
+    "c_compile_lua_jN": [0.95435],
+    "seq_write_512M": [0.25541],
+    "seq_read_512M": [0.04768],
+    "seq_read_image_512M": [0.05601]
+   },
+   "errors": {}
+  },
+  {
+   "label": "qemu",
+   "ncpu": 8,
+   "samples": {
+    "cpu_python": [9.33877],
+    "cpu_openssl_sha256_512M": [5.98612],
+    "cpu_python_all_cores": [17.08234],
+    "sys_getppid_200000": [0.16662],
+    "sys_read1_200000": [0.14971],
+    "sys_statmany_30000": [0.43747],
+    "sys_openclose_20000": [18.57414],
+    "sys_pipe_20000": [2.45046],
+    "sys_fault_65536": [1.4408],
+    "sys_fork_500": [1.43469],
+    "sys_exec_300": [5.20188],
+    "sys_pread4k_100000": [1.84487],
+    "files_create_5000": [0.80455],
+    "files_stat_5000": [0.04749],
+    "files_readf_5000": [0.28153],
+    "files_unlink_5000": [0.46222],
+    "python_startup_x10": [18.23548],
+    "git_clone": [3.04181],
+    "git_status_x10": [0.96591],
+    "pip_install": [47.59597],
+    "import_pandas": [36.20249],
+    "c_compile_lua_j2": [38.15592],
+    "c_compile_lua_jN": [10.33693],
+    "seq_write_512M": [2.10579],
+    "seq_read_512M": [1.621],
+    "seq_read_image_512M": [2.24047]
+   },
+   "errors": {}
+  }
+ ],
+ "walls": [
+  "native rc=0 15182ms",
+  "qemu rc=0 236341ms"
+ ],
+ "host": "nproc=8 model name\t: AMD EPYC 7R13 Processor shm: tmpfs           486G     0  486G   0% /dev/shm qemu QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)"
+}

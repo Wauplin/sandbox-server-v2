@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sandboxes v2: where it goes next</title>
+<meta name="description" content="What the new sandbox runtime makes easy to add: elastic pools, new features, what you give up against v1, and how it lands in hf and huggingface_hub.">
+<link rel="stylesheet" href="style.css"></head><body>
+<nav><div class="wrap"><b>Sandboxes v2</b><a href="index.html">Vision</a><a href="technical.html">How it works</a><a href="next.html" aria-current="page">Where it goes</a><a href="agents.html">For agents</a></div></nav>
+<main class="wrap">
+
+<header class="hero">
+  <div>
+    <h1>Where it goes next</h1>
+    <p class="lead">The proof of concept answers “can it work?”. This page is about what the shape of v2 makes cheap to build next: pools that size themselves, features that fall out of a server that sits outside every sandbox, and a path into <code>hf</code> and <code>huggingface_hub</code>.</p>
+    <p>It is also honest about the bill. A sandbox that never shares the Job's kernel costs something against a plain container. We say what, and what you would lose if you moved a workload over.</p>
+    <p class="muted small">Written December 2026. Where a section describes something not built yet, it says so. The measured results and the running client are real.</p>
+  </div>
+</header>
+
+<section id="benchmarks">
+  <div class="head"><h2>Beyond terminal-bench 2</h2><p>The headline on the other pages is terminal-bench 2.0 through the real Harbor. Two newer suites exist that Harbor's registry does not ship: 2.1, a verified refresh of the same 89 tasks, and 4.0, a harder 66-task set with a different shape. We ran them a different way.</p></div>
+
+  <h3>A harness of our own, no Harbor in it</h3>
+  <p>Harbor is one way to drive a sandbox; it is not the sandbox. To reach 2.1 and 4.0 we wrote a small runner that speaks the terminal-bench task format straight to the <code>sbx</code> client — create from the task's image, run the reference solution, run the tests, read the reward — with no Harbor import at all. It scores exactly as Harbor does (<code>/solution</code>, <code>/tests</code>, reward at <code>/logs/verifier</code>), so the numbers compare. It is about two hundred lines and lives in the repo as <code>bench/tb/run.py</code>. So v2 is not tied to one caller.</p>
+
+  <h3>terminal-bench 2.1</h3>
+  <p>2.1 is the same 89 tasks as 2.0 with 28 of them fixed: nine whose pinned dependencies had drifted, eight whose compute or time budgets were too small, and a handful whose instructions did not match their tests. Those are the exact failure classes v2 already works on — the dated package mirrors freeze a build to a date, and a sandbox gets the whole Job's cores and a real clock. We ran all 89 reference solutions through our own runner, on a <code>cpu-xl</code> Job, with packages dated to the suite's own date (<code>2026-05-06</code>; its images are built as late as April 2026, so the 2.0 date would have been wrong).</p>
+  <dl class="nums">
+    <div><dt id="tb21-pass">87 of 89</dt><dd>reference solutions pass, outside Harbor</dd></div>
+    <div><dt>2</dt><dd>failures, the same two as on 2.0</dd></div>
+    <div><dt>0</dt><dd>tasks edited, special-cased or skipped</dd></div>
+  </dl>
+  <p>These are not default settings: every time limit was doubled, and a failed task got one retry (<code>portfolio-optimization</code> passed on its second attempt, and <code>compile-compcert</code> took 3,332 s against its own limit of 2,400 s). We did not run 2.1 on a plain Job to compare. The two failures: <code>protein-assembly</code> asks live biology databases whose answers have changed, and its 2.0 version fails on a plain Job too; <code>schemelike-metacircular-eval</code> has a sixty-second limit inside its own test, and v2 is slow at what it does most (mapping and unmapping memory). It passed once on another machine, so it is at the edge. That one is a cost of v2: a plain Job passes it.</p>
+
+  <h3>terminal-bench 4.0</h3>
+  <p>4.0 is a different animal: 66 harder tasks, no prebuilt image in the task (each ships a <code>Dockerfile</code> to build), tests that run in a <em>separate</em> environment from the solution, and a newer reward format. It pushed us to a feature we wanted anyway — building a task's image from its <code>Dockerfile</code> inside a sandbox (the first item under “cheap to add”, below) — and it needs no dated mirrors, because 4.0 is already reproducible by design: its base images are pinned by digest and its test dependencies by a lock file.</p>
+  <p>So the runner grew a second half: build the solution's image from <code>environment/Dockerfile</code> in one sandbox and run the reference solution; hand its working directory to a <em>second</em> sandbox built from <code>tests/Dockerfile</code>; run the checks there and read the reward. That reproduces 4.0's separate-environment grading with the client and two sandboxes.</p>
+  <dl class="nums">
+    <div><dt>5</dt><dd>tasks passed: <code>cad-model</code>, <code>cargo-flight-dispatch</code>, <code>embedding-drift-monitor</code>, <code>fin-saccr-rwa</code>, <code>music-harmony</code></dd></div>
+    <div><dt>16 of 66</dt><dd>tasks reported a result before we stopped the full run; 4 of them passed</dd></div>
+    <div><dt>No score</dt><dd>this is a partial run, not a result to compare</dd></div>
+  </dl>
+  <p>Of the twelve that failed, ten stopped in our runner: its small Dockerfile reader does not handle <code>uv</code> copied from another image onto a base without Python, multi-stage builds, <code>conda</code> environments or <code>COPY</code> with patterns. The others ran and did not pass: <code>ctr-optimization</code> scored 0, and the solution of <code>fp8-rmsnorm-gemm</code>, a GPU task, ended with an error. In an earlier sample, <code>wal-recovery-ordering</code> passed 95 of its 97 checks. <strong>We do not know why these three failed</strong>: we did not run them on a plain Job, so it may be the sandbox. The other fifty tasks have no result.</p>
+</section>
+
+<section id="pools">
+  <div class="head"><h2>Pools that size themselves</h2><p>Today a pool is told “eight sandboxes per Job”. A fixed count is a blunt instrument: eight 512&nbsp;MB sandboxes waste a large Job, eight 8&nbsp;GB ones overflow a small one. The better knob is the one you actually care about — how much memory a sandbox may use — and let the pool do the arithmetic.</p></div>
+
+  <p>Because every sandbox already carries enforced limits (memory, processors, disk, process count), and a sandbox that exceeds its memory dies alone without touching its neighbours, the pool can place by <em>reservation</em> instead of by count. You declare what a sandbox is allowed, and the pool fills a Job until the next one would not fit, then starts another Job — up to a ceiling you set. When a Job goes quiet it ends itself. This is the sketch; the limits it builds on are real today, the placement is not yet written.</p>
+
+  <figure>
+<pre class="term"><span class="d"># today: a fixed number per host</span>
+pool = Pool(flavor=<b>"cpu-upgrade"</b>, per_host=<b>8</b>, max_hosts=<b>10</b>)
+
+<span class="d"># the idea: a budget per sandbox, the host filled by RAM</span>
+pool = Pool(
+    flavor=<b>"cpu-upgrade"</b>,              <span class="d"># ~8 vCPU / 32 GB per Job</span>
+    sandbox=Resources(memory=<b>"2Gi"</b>, cpus=<b>1</b>),  <span class="d"># what one may use</span>
+    headroom=Resources(memory=<b>"2Gi"</b>),   <span class="d"># kept free for the server</span>
+    min_hosts=<b>1</b>,                       <span class="d"># a warm Job, ready</span>
+    max_hosts=<b>20</b>,
+)
+box = pool.create(<b>"ubuntu:24.04"</b>)     <span class="d"># lands where it fits;</span>
+                                   <span class="d"># a new Job starts only when full</span></pre>
+    <figcaption>Per-host count becomes a result, not an input: <code>floor((host − headroom) / sandbox)</code>, taken over each of memory, processors and GPUs.</figcaption>
+  </figure>
+
+  <dl class="list">
+    <div><dt>Admission by fit</dt><dd><code>create()</code> finds the first Job whose free capacity holds the reservation. None free and below the ceiling: start a Job. At the ceiling: wait, or fail fast with <code>timeout=</code>.</dd></div>
+    <div><dt>Overcommit, with a reserve</dt><dd>An <code>overcommit=</code> factor could promise more than the Job has, loosely on processors, carefully on memory. The caps protect sandboxes from one that exceeds its own limit, not from all of them using their share at once: the server then ends the largest one, and if memory grows faster than it reacts, the Job is killed with every sandbox in it. So the pool keeps a reserve.</dd></div>
+    <div><dt>Warm and cold</dt><dd><code>min_hosts</code> keeps a few Jobs ready so a burst does not wait on scheduling; idle Jobs end themselves, down to that floor or to zero.</dd></div>
+    <div><dt>Mixed hardware</dt><dd>A <code>create(gpus=1)</code> lands on a GPU Job and a plain one on a cheap Job, from one pool, because placement already reasons per resource.</dd></div>
+  </dl>
+</section>
+
+<section id="unlocks">
+  <div class="head"><h2>Cheap to add from here</h2><p>A server that sits outside every sandbox, sees every system call and every packet, and can copy a running machine, puts the control point in the right place for a set of features that are hard to bolt onto a plain container. None of these are built; each is small because the hook already exists.</p></div>
+  <dl class="list">
+    <div><dt>Build an image from its Dockerfile, inside the box</dt><dd>Create from the base image, replay the <code>RUN</code>/<code>COPY</code>/<code>ENV</code> steps with the dated package mirrors already in place, and you have the task's environment with no external build, no registry push, and a result that is the same every time. terminal-bench 4.0 needs exactly this.</dd></div>
+    <div><dt>Record the network once, replay it offline</dt><dd>The gateway already serves package indexes as of a date and already holds a certificate authority for the mirrors it fronts. Generalise it: record every outbound request on the first run, serve the recording after. Reruns stop depending on a third party being up, or on it giving the same answer twice.</dd></div>
+    <div><dt>Keep a snapshot, start from it later</dt><dd>Copies live in memory today. Write one to a bucket and restore it on another Job and you get warm starts for slow setups — the half-hour image builds in a sweep done once — plus pause and resume, and moving a sandbox off a Job that is about to end.</dd></div>
+    <div><dt>Share a read-only layer across a Job</dt><dd>Mount a model or dataset cache once per Job, read-only, shared by every sandbox on it. An eval fleet stops paying for the same ten gigabytes per sandbox.</dd></div>
+    <div><dt>An exact record of what ran</dt><dd>The server sees the files touched, the processes started and the hosts contacted. Export that as an audit trail for untrusted agents, and the real processor-seconds, peak memory and bytes sent as a precise bill — both measured at the boundary, not estimated.</dd></div>
+    <div><dt>Sandboxes that talk to each other</dt><dd>A private network between the sandboxes on a Job: a web task and its database in two boxes under the same outbound rules, instead of one crowded box.</dd></div>
+    <div><dt>Share a GPU</dt><dd>Time-slice or partition one GPU across sandboxes, where today untrusted code takes a GPU to itself.</dd></div>
+    <div><dt>A deterministic mode</dt><dd>Dated packages, replayed network and a pinned clock together give a task environment that is the same to the byte — the thing a benchmark or a CI run actually wants.</dd></div>
+  </dl>
+</section>
+
+<section id="drawbacks">
+  <div class="head"><h2>What you give up</h2><p>A kernel per sandbox is not free, and the cost is not only latency and compute. Today's sandbox-server confines pooled sandboxes with <a href="https://landlock.io">landlock</a> on the Job's own kernel: full Linux fidelity and the host's speed, but a shared kernel. v2 gives each sandbox a <a href="https://gvisor.dev">gVisor</a> kernel instead — a reimplementation of Linux in Go, run on the <code>systrap</code> platform because a Job has no hardware virtualisation. That boundary is the whole point, and it is where the losses are.</p></div>
+
+  <p>The reassuring part first. Across the 89 tasks of terminal-bench 2, <strong>we found none that failed for lack of root, a missing system call or a missing device</strong>. Two did not pass in our best run (faster machine, dated packages, doubled limits, retries): one whose reference solution is broken, one on time. For ordinary Linux userspace — interpreters, compilers, <code>apt</code>, <code>git</code>, servers on the normal socket API — the guest kernel is faithful and the move is effectively drop-in. The risk is real but narrow, and it falls in four places.</p>
+
+  <dl class="list">
+    <div><dt>Kernel-adjacent code</dt><dd>gVisor implements most of Linux, not all. <code>io_uring</code>, <code>bpf</code>, <code>userfaultfd</code> and <code>personality</code> are absent or refused (Jobs refuse the first three to v1 too). <code>/proc</code> and <code>/sys</code> are partial and the kernel reports itself as <code>4.19.0-gvisor</code>, so version-gated or hardware-probing code can misread. A high-performance async-I/O server, a BPF tool, or something that parses exotic <code>/sys</code> trees is where this bites.</dd></div>
+    <div><dt>The syscall tax</dt><dd>Compute is native (1.0–1.1×). Talking to the kernel is not, because <code>systrap</code> intercepts each call in userspace with no KVM to lean on: <code>fork</code> 5–7×, <code>exec</code> ~4×, <code>git status</code> ~3.5×, a stat-heavy tree 1.6–2.5× once the directory cache is sized. Shell-and-<code>configure</code> storms and mapping churn are the worst cases. Two patches already cut the biggest offenders; the rest is structural. A task whose timeout is under about twice its native runtime is the one to watch.</dd></div>
+    <div><dt>GPU beyond compute</dt><dd>CUDA compute runs at native speed on T4 and A10G, but through a narrower path: <code>nvproxy</code> checks every call against a <em>known</em> driver ABI, so a drifted host driver is a hard stop until it is pointed at the nearest known version, and this build is validated for compute only. Graphics, video, MIG, multiple GPUs and multi-node NCCL are untested. There is no per-sandbox GPU-memory cap, and a copy taken while CUDA is live fails.</dd></div>
+    <div><dt>What neither version can do</dt><dd>v1 and v2 run in the same Jobs, without privileges. FUSE mounts, loop and raw devices, kernel modules and <code>/dev/kvm</code> are out of reach in both, so this is not a loss (VMs fall back to slow emulation). Docker and Compose run <em>inside</em> a sandbox, but with an extra flag and their images in memory, and not on the Job itself. There is no <code>systemd</code> as PID&nbsp;1, and only Linux on x86-64. The images that a pool downloads by itself must be public.</dd></div>
+  </dl>
+
+  <p>And one shape, not a feature: a sandbox lives inside one Job, so that Job's flavour and timeout are hard ceilings on its memory, processors, disk and lifetime, and if the Job is lost its sandboxes and their snapshots go with it. Very large or very long work — multi-hour training, datasets past the Job's RAM, enormous parallel builds — is the wrong fit, not because v2 forbids it but because the Job around it does.</p>
+
+  <div class="scroll"><table>
+    <thead><tr><th style="width:34%">Feature</th><th>v1 · landlock, host kernel</th><th>v2 · gVisor, a kernel each</th></tr></thead><tbody>
+    <tr><th>Exec, files, network policy</th><td>Yes</td><td>Yes — parity</td></tr>
+    <tr><th>Real root inside (sudo, apt, sshd)</th><td>No</td><td><b>Yes — gain</b></td></tr>
+    <tr><th>Tenant isolation</th><td>Shared kernel</td><td><b>Guest kernel — gain</b></td></tr>
+    <tr><th>Snapshots, cheap forks</th><td>No</td><td><b>Yes — gain</b></td></tr>
+    <tr><th>Dated/pinned package installs</th><td>No</td><td><b>Yes — gain</b></td></tr>
+    <tr><th>Any OCI image, per sandbox, in a pool</th><td>No</td><td><b>Yes — gain</b></td></tr>
+    <tr><th>CPU-bound compute</th><td>Native</td><td>1.0–1.1×</td></tr>
+    <tr><th>GPU compute (CUDA)</th><td>Native</td><td>Native speed, known drivers only</td></tr>
+    <tr><th>GPU graphics / MIG / multi-GPU / NCCL</th><td>Host-dependent</td><td><b>Untested, likely gaps</b></td></tr>
+    <tr><th>Fork/exec- and syscall-heavy work</th><td>Native</td><td><b>1.6–5.5× slower</b></td></tr>
+    <tr><th><code>io_uring</code>, <code>bpf</code>, <code>userfaultfd</code></th><td>No, Jobs refuse them</td><td>No</td></tr>
+    <tr><th>FUSE, loop/raw devices, modules, KVM</th><td>No, Jobs refuse them</td><td>No</td></tr>
+    <tr><th>Docker / Compose</th><td>No</td><td>Inside one sandbox, with setup</td></tr>
+    <tr><th>Images that do not run as root</th><td>Yes, dedicated</td><td><b>Not yet</b></td></tr>
+    <tr><th>Private addresses, such as a server on your network</th><td>Yes</td><td><b>Only when the network rules list them</b></td></tr>
+  </tbody></table></div>
+
+  <p>The bottom line is narrow and honest: for exec, files, network rules, snapshots, package installs and compute- or CUDA-bound runs, v2 can replace v1, and also hands you real root, reproducible builds, cheap copies and a far stronger wall. Move with care only if the workload is syscall- or fork-exotic, latency-maximal, graphics-GPU or multi-GPU.</p>
+</section>
+
+<section id="faster">
+  <div class="head"><h2>Room to go faster</h2><p>Two clocks matter: how long until a sandbox is ready, and how fast it runs once it is. Both have obvious next moves, and one that depends on the platform.</p></div>
+  <dl class="list">
+    <div><dt>Hide the Job's cold start</dt><dd>For a dedicated sandbox the wait is almost all the Job scheduling and the first image pull, not our code (our part of a new Job's start is about a second). A floor of warm Jobs, the server binary baked into the Job's own image instead of pulled from a bucket, and image layers faulted in on demand rather than unpacked whole would each take seconds off.</dd></div>
+    <div><dt>Pay the syscall tax less often</dt><dd>With no hardware virtualisation available in a Job, gVisor runs on its <code>systrap</code> platform and intercepts system calls in userspace. Two patches already cut the worst of it — reading a file through a mapping after a run of small reads, and backing the guest with huge pages. More is on the table: batching at the trap boundary, fewer hops through the network gateway, and snapshotting after a heavy setup so a sweep builds once and forks.</dd></div>
+    <div><dt>The big lever we do not hold</dt><dd>If Jobs ever exposed KVM, gVisor could use it instead of <code>systrap</code> and the per-syscall cost would drop sharply. That is a platform decision, not a patch — worth asking for, because it is the single largest speed-up available and needs nothing from the guest.</dd></div>
+    <div><dt>Amortise the setup across a sweep</dt><dd>Most of a benchmark's time is the same apt install and model download in every task. Build it once, snapshot, and fork per attempt — the copy is sub-second and carries files, memory and running services. For a long eval this is a larger win than any single speed patch.</dd></div>
+  </dl>
+</section>
+
+<section id="integration">
+  <div class="head"><h2>Into hf and huggingface_hub</h2><p>This matters more than it looks, because sandboxes are not new to the Hub. <code>huggingface_hub</code> already ships a <code>Sandbox</code> and a <code>SandboxPool</code> in <code>_sandbox.py</code>, an <code>hf sandbox</code> command group, and a server — the Rust <code>sbx-server</code>, pinned at version 0.9.0, published to a bucket and checked by digest. v2 is not a new product to wire in. It is a new engine under that same surface.</p></div>
+
+  <p><strong>You can try it now.</strong> A <a href="https://github.com/huggingface/huggingface_hub/pull/5661">draft pull request</a> runs <code>Sandbox</code>, <code>SandboxPool</code> and <code>hf sandbox</code> on v2. The client changes little: the v2 server also speaks the HTTP API of <code>sbx-server</code>. The additions listed below are not in it.</p>
+
+  <p>So the shape of the work is a swap, not a rewrite. The standalone client on these pages is a proving ground; it does not ship. What ships is the existing <code>_sandbox.py</code> and <code>hf sandbox</code>, with the Rust server behind them replaced by the Go <code>sbxd</code> and its gVisor, and a handful of additive calls for the things v2 can do that v1 could not.</p>
+
+  <dl class="list">
+    <div><dt>The client keeps its names</dt><dd><code>Sandbox.create</code>, <code>connect</code>, <code>run</code>, <code>kill</code>, <code>files</code>, <code>SandboxPool</code> — all unchanged. v2 only <em>adds</em>: <code>snapshot()</code> and <code>fork()</code>, a live <code>set_network()</code>, a <code>memory=</code> limit, and <code>packages=</code> for dated installs. Nothing is renamed or removed, so existing code keeps working.</dd></div>
+    <div><dt>The pool gains a budget</dt><dd>Today <code>SandboxPool</code> takes a fixed <code>sandboxes_per_host</code>. v2 adds the reservation form above — a per-sandbox memory and processor budget, hosts filled by fit — as new arguments beside it, not in place of it.</dd></div>
+    <div><dt>The CLI grows, quietly</dt><dd><code>hf sandbox</code> gets <code>snapshot</code>, <code>fork</code> and a live <code>network</code> command, and <code>--memory</code> / <code>--packages</code> on <code>create</code>, in the Typer group that is already there. The <code>pool</code> and <code>process</code> subgroups stay.</dd></div>
+    <div><dt>Two repos, a clean seam</dt><dd><code>huggingface_hub</code> owns the client and CLI and nothing else. A new <code>huggingface/sandbox-server-v2</code> owns the Go server and the patched gVisor, and publishes both to a bucket on each tag, by digest, exactly as the Rust server does now. The client pins a version and a sha256 and verifies the bytes before it runs them.</dd></div>
+  </dl>
+
+  <p>The compatibility question splits cleanly. <strong>The Python and command-line interfaces stay the same</strong>, as the draft pull request shows, so no symbol is deprecated. <strong>Behaviour changes.</strong> Commands run as root, with <code>/root</code> as home, instead of a user without rights. In a pool, an absolute path of the file API is that path, not one below the sandbox's home. A site in the network list means its ports 80 and 443, where v1 opens all ports. Private addresses are closed unless listed. And a gVisor kernel is not the Job's kernel, as the section above sets out. A silent default swap is therefore the wrong move. The honest path is a <code>backend="v1"|"v2"|"auto"</code> switch (and an <code>HF_SANDBOX_BACKEND</code> variable), v2 opt-in while it earns trust, then <code>auto</code> choosing v2 where the image and hardware allow and falling back otherwise, then v2 as the default with a one-time notice and <code>backend="v1"</code> kept as an escape hatch for a release or two. The protocol number the server already reports on <code>/health</code> is what stops a pinned client from ever driving an engine it does not understand.</p>
+
+  <p>The way to prove it is the way these pages were written: an end-to-end test that starts a real Job, creates a sandbox, writes a file, runs a command, takes a snapshot and forks it, flips the network and reads it back, then tears down — run on a schedule, not on every change, because it spends a Job each time.</p>
+</section>
+
+<section id="next">
+  <p style="margin-top:0"><a href="technical.html">Read how it works, what we measured and what we dropped</a> · <a href="index.html">the product vision</a> · <a href="agents.html">the full write-up for agents</a></p>
+</section>
+</main>
+<footer><div class="wrap">Sandboxes v2, an exploration. Code: <a href="https://github.com/Wauplin/sandbox-server-v2">Wauplin/sandbox-server-v2</a>.</div></footer>
+</body></html>
