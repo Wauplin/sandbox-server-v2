@@ -7,7 +7,7 @@ A proof of concept, self-contained: a server in Go, a Python client and a comman
 The website (private): https://huggingface.co/spaces/Wauplin/sandbox-server-v2. Its three pages are the product vision, how it works, and everything for agents. To update it: `uv run --with markdown site/build.py`, then upload `site/` without `build.py`, `text.json` and the template.
 
 ## Quick start
-You need a Hugging Face login that may run Jobs (`HF_TOKEN`, or the one saved by `hf auth login`).
+You need a Hugging Face login that may run Jobs (`HF_TOKEN`, or the one saved by `hf auth login`). If requests to the sandbox answer 401, add `--public` (`public=True` in Python): the Jobs proxy refuses OAuth logins. The random token of the sandbox then protects the server alone. All our tests ran that way; the default, with the proxy's login on top, was not tested with an ordinary access token.
 
 ```bash
 pip install ./client                              # Python 3.10+, no dependency
