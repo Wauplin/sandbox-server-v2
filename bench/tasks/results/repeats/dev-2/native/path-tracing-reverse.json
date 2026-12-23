@@ -1,0 +1,33 @@
+{
+ "task": "path-tracing-reverse",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.006
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 11.565
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_image_c_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_image_compiles",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_image_similarity",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2b0b09b24e6835cb60804f",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:43Z",
+ "workdir": "/app"
+}

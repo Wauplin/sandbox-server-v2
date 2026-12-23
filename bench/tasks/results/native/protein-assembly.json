@@ -1,0 +1,28 @@
+{
+ "task": "protein-assembly",
+ "setting": "native",
+ "pass": false,
+ "reward": "0",
+ "solve": {
+  "rc": 1,
+  "seconds": 109.155
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 6.264
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_gblock",
+   "status": "failed",
+   "message": "The test failed in the call phase due to an assertion error def test_gblock():\n        \"\"\"Test that the generated gblock encodes the fusion protein and meets all the requirements\n        described in task.yaml.\"\"\"\n        gblock_path = Path(\"/app/gblock.txt\")\n>       assert gblock_path.exists(), f\"File {gblock_path} does not exist.\"\nE       AssertionError: File /app/gblock.txt does not exist.\nE       assert False\nE        +  where False = exists()\nE        +    where exists = PosixPath('/app/gblock.txt').exists\n\n/tests/test_outputs.py:14: AssertionError"
+  }
+ ],
+ "solve_tail": " | 0/1 [00:00<?, ?it/s, now=None]\u001b[A\n\rconstraint:   0%|          | 0/1 [00:00<?, ?it/s, now=EnforceGCContent[0-2694](...]\u001b[A\n\rlocation:   0%|          | 0/27 [00:00<?, ?it/s, now=None]\u001b[A\n\rlocation:   0%|          | 0/27 [00:00<?, ?it/s, now=70-162]\u001b[A\n\r                                                            \u001b[A\n\r                                                                                   \u001b[ATraceback (most recent call last):\n  File \"/app/gblock.py\", line 49, in <module>\n    problem.resolve_constraints()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/usr/local/lib/python3.13/site-packages/dnachisel/DnaOptimizationProblem/mixins/ConstraintsSolverMixin.py\", line 355, in resolve_constraints\n    self.perform_final_constraints_check()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/usr/local/lib/python3.13/site-packages/dnachisel/DnaOptimizationProblem/mixins/ConstraintsSolverMixin.py\", line 360, in perform_final_constraints_check\n    raise NoSolutionError(\n    ...<8 lines>...\n    )\ndnachisel.DnaOptimizationProblem.NoSolutionError.NoSolutionError: The solving of all constraints failed to solve all constraints, as some appear unsolved at the end of the optimization. This is an unintended behavior, likely due to a complex problem. Try running the solver on the same sequence again, or report the error to the maintainers:\n\n===> FAILURE: 1 constraints evaluations failed\n FAIL \u250d EnforceTranslation[0-2694]\n      \u2502 Wrong translation at locations [324-327(+), 1611-1614(+)]\n\n\n",
+ "verify_tail": "either restart your shell or run:\n\n    source $HOME/.local/bin/env (sh, bash, zsh)\n    source $HOME/.local/bin/env.fish (fish)\nDownloading pygments (1.2MiB)\nDownloading numpy (15.0MiB)\nDownloading biopython (3.1MiB)\n Downloading pygments\n Downloading biopython\n Downloading numpy\nInstalled 8 packages in 40ms\n============================= test session starts ==============================\nplatform linux -- Python 3.13.7, pytest-8.4.1, pluggy-1.7.0\nrootdir: /tests\nplugins: json-ctrf-0.3.5\ncollected 1 item\n\n../tests/test_outputs.py F                                               [100%]\n\n=================================== FAILURES ===================================\n_________________________________ test_gblock __________________________________\n\n    def test_gblock():\n        \"\"\"Test that the generated gblock encodes the fusion protein and meets all the requirements\n        described in task.yaml.\"\"\"\n        gblock_path = Path(\"/app/gblock.txt\")\n>       assert gblock_path.exists(), f\"File {gblock_path} does not exist.\"\nE       AssertionError: File /app/gblock.txt does not exist.\nE       assert False\nE        +  where False = exists()\nE        +    where exists = PosixPath('/app/gblock.txt').exists\n\n/tests/test_outputs.py:14: AssertionError\n=========================== short test summary info ============================\nFAILED ../tests/test_outputs.py::test_gblock - AssertionError: File /app/gblo...\n============================== 1 failed in 0.10s ===============================\n",
+ "job": "6b2af855b24e6835cb6058c6",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:25Z",
+ "workdir": "/app"
+}

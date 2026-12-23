@@ -1,13 +1,21 @@
 # Ledger: agents, tokens, cost
 
-| # | Agent | Model | Task | Tokens | Tool calls | Duration |
-|---|---|---|---|---|---|---|
-| 0 | lead | Opus 5.6 | direction, spike, daemon, client | (session) | | |
-| 1 | images | Opus 5.6 medium | registry → rootfs, cache, benchmarks | 213,958 | 35 | 28m56s |
-| 2 | network gateway | Opus 5.6 medium | userspace gateway, policy, link patch | 290,213 | 46 | 35m59s |
-| 3 | hardening, limits, GPU | Opus 5.6 medium | patches 0003 and 0004, SECURITY.md, nvproxy | 186,466 | 74 | 44m20s |
-| 4 | alternatives and benchmarks | Opus 5.6 medium | QEMU, UML, proot, root + Landlock, gVisor tuning | 231,295 | 66 | 59m05s |
-| 5 | terminal-bench compatibility | Opus 5.6 medium | every task, plain Job against sandbox | TBD | | |
-| 6 | independent review | Opus 5.6 medium | attack server, client, pool | 204,201 | 31 | 16m10s |
-| 7 | image cache eviction | Opus 5.6 medium | disk budget, holds | 177,092 | 31 | 26m32s |
-| 8 | memory mapping cost | Opus 5.6 medium | profile, patch 0006, stress test | 314,786 | 67 | 38m53s |
+One lead and nine subagents, all Opus 5.6 (medium effort for the subagents), 22 and 23 December 2026. Exact counts from the session transcripts (`scripts/agentcost.py`).
+
+| # | Agent | Task | Model calls | Tokens written | New input | Read from cache | List price |
+|---|---|---|---|---|---|---|---|
+| 0 | lead | direction, server, client, tests, Harbor runs, site | 142 | 283,784 | 0.97 M | 33.0 M | $20.04 |
+| 1 | images | registry → rootfs, cache, benchmarks | 30 | 99,114 | 0.21 M | 3.8 M | $3.76 |
+| 2 | network gateway | userspace gateway, policy, link patch | 37 | 96,089 | 0.29 M | 7.0 M | $4.76 |
+| 3 | hardening, limits, GPU | patches 0003 and 0004, SECURITY.md, nvproxy | 53 | 122,211 | 0.53 M | 9.5 M | $7.00 |
+| 4 | alternatives and benchmarks | QEMU, UML, proot, root + Landlock, gVisor tuning | 58 | 73,070 | 0.22 M | 8.7 M | $4.32 |
+| 5 | terminal-bench compatibility | every task, plain Job against sandbox; Docker | 62 | 75,457 | 3.14 M | 10.5 M | $19.32 |
+| 6 | independent review | attack server, client, pool | 16 | 55,205 | 0.19 M | 2.3 M | $2.53 |
+| 7 | image cache eviction | disk budget, holds | 20 | 48,779 | 0.17 M | 2.6 M | $2.34 |
+| 8 | memory mapping cost | profile, patch 0006, stress test | 43 | 78,458 | 0.31 M | 9.1 M | $4.93 |
+| 9 | second review | check the fixes; images, volumes, races, client | 15 | 42,586 | 0.23 M | 2.5 M | $2.50 |
+| | **all**, before the last steps of the lead | | 476 | 974,753 | 6.26 M | 88.8 M | **$71.49** |
+
+- **List price** is what the API would charge. The work ran on a subscription: it took about 5 points of its weekly quota (23% → 28%).
+- Agent 5 cost as much as the lead because it waited for long Jobs: each wake-up after more than 5 minutes sent its whole context again. For such waits, let the lead wait and resume the agent once.
+- **Jobs:** see the end of this file (`scripts/jobcost.py`).

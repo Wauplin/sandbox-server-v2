@@ -1,0 +1,48 @@
+{
+ "task": "llm-inference-batching-scheduler",
+ "setting": "sbx",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 4.318
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 12.971
+ },
+ "boot_ms": 240,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_output_files_exist",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_input_data_integrity",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_generate_and_schema",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_solution_shape_feasibility_and_batch_consistency",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_solution_coverage_no_duplicates",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_performance_thresholds",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "job": "6b2b054db24e6835cb6073de",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:19Z",
+ "workdir": "/app",
+ "build": "dev/gvisor, uploaded 2026-12-22 22:50 UTC"
+}

@@ -1,9 +1,9 @@
 // Written by build.py from bench/*/results.
 const DATA = {
  "numbers": {
-  "rtt": 109,
-  "create": "0.23",
-  "twenty": "0.8 to 1.3"
+  "rtt": 116,
+  "create": "0.16",
+  "twenty": "0.7 to 1.4"
  },
  "proof": [
   [
@@ -11,18 +11,18 @@ const DATA = {
    "tasks pass through Harbor on v2"
   ],
   [
-   "80 of 88",
+   "81 of 89",
    "pass on a plain Job: the best possible score here"
   ],
   [
-   "1.6×",
+   "1.4×",
    "median duration of a task, compared with a plain Job"
   ]
  ],
  "text": {
   "proof-text": "one tasks pass on a plain Job but not on v2: <code>schemelike-metacircular-eval</code>. Both compare or limit running times, and lose to the overhead of the extra kernel. The other failures also happen on a plain Job, for instance because a package has left the web. No task fails because of a missing right, which was the problem with v1.",
-  "costs": "<li><b>Speed.</b> Computing runs at full speed. Work with many small programs or files is slower: installing packages takes about 1.7 times as long. A typical benchmark task takes 1.6 times as long.</li><li><b>One more part to maintain.</b> We depend on gVisor, with our own changes.</li><li><b>Memory.</b> About 48 MB per idle sandbox.</li><li><b>GPU separation is weaker.</b> The graphics driver is shared with the machine.</li><li><b>A sandbox lives as long as its Job.</b> If the Job is lost, so are its copies.</li>",
-  "tasks-text": "We ran the reference solution of each task twice, on a plain Job and in a sandbox, on cpu-upgrade. The median task takes 1.6 times as long, and one in ten takes more than 2.2 times. Through the real Harbor, 78 of 87 pass."
+  "costs": "<li><b>Speed.</b> Computing runs at full speed, or close to it when it uses every core. Work with many small programs or files is slower: installing packages takes about 1.8 times as long. A typical benchmark task takes 1.4 times as long.</li><li><b>One more part to maintain.</b> We depend on gVisor, with our own changes.</li><li><b>Memory.</b> At most about 50 MB per idle sandbox.</li><li><b>GPU separation is weaker.</b> The graphics driver is shared with the machine.</li><li><b>A sandbox lives as long as its Job.</b> If the Job is lost, so are its files and copies.</li>",
+  "tasks-text": "We ran the reference solution of each task twice, on a plain Job and in a sandbox, on cpu-upgrade. The median task takes 1.4 times as long, and one in ten takes more than 1.9 times. Through the real Harbor, 78 of 87 pass."
  },
  "latency": {
   "type": "bars",
@@ -49,23 +49,23 @@ const DATA = {
   "rows": [
    [
     "Run a command",
-    109,
+    116,
     42
    ],
    [
     "New sandbox, image on the host",
-    109,
-    121
+    116,
+    45
    ],
    [
     "Snapshot",
-    109,
-    8
+    116,
+    7
    ],
    [
     "Sandbox from a snapshot",
-    109,
-    55
+    116,
+    46
    ]
   ]
  },
@@ -91,12 +91,16 @@ const DATA = {
   "label": "Slowdown by kind of work",
   "rows": [
    [
-    "Computing, all cores (Python)",
-    0.8
-   ],
-   [
     "Reading a large file",
     0.9
+   ],
+   [
+    "Computing, one core (Python)",
+    1.0
+   ],
+   [
+    "Computing, all cores (Python)",
+    1.2
    ],
    [
     "Import pandas",
@@ -107,20 +111,20 @@ const DATA = {
     1.6
    ],
    [
-    "pip install",
-    1.7
-   ],
-   [
-    "git clone",
-    1.7
-   ],
-   [
     "Compile C, 2 at once",
-    1.7
+    1.6
+   ],
+   [
+    "pip install",
+    1.8
    ],
    [
     "Compile C, all cores",
-    2.0
+    1.8
+   ],
+   [
+    "git clone",
+    1.9
    ],
    [
     "git status",
@@ -128,11 +132,11 @@ const DATA = {
    ],
    [
     "Start a program (exec)",
-    3.8
+    3.9
    ],
    [
     "Copy a process (fork)",
-    5.4
+    5.5
    ]
   ]
  },
@@ -165,481 +169,487 @@ const DATA = {
    [
     "adaptive-rejection-sampler",
     48.2,
-    68.8,
+    56.7,
     true
    ],
    [
     "bn-fit-modify",
     69.2,
-    90.1,
+    82.6,
     true
    ],
    [
     "break-filter-js-from-html",
     8.6,
-    16.2,
+    12.1,
     true
    ],
    [
     "build-pov-ray",
     47.9,
-    81.1,
+    62.3,
     true
    ],
    [
     "caffe-cifar-10",
     917.8,
-    1000.1,
+    633.9,
     true
    ],
    [
     "cancel-async-tasks",
     25.1,
-    27.5,
+    25.9,
     true
    ],
    [
     "chess-best-move",
     16.5,
-    30.7,
+    32.1,
     true
    ],
    [
     "circuit-fibsqrt",
     74.1,
-    71.8,
+    61.2,
     true
    ],
    [
     "cobol-modernization",
     8.2,
-    17.6,
+    15.3,
     true
    ],
    [
     "code-from-image",
     10.5,
-    20.3,
+    11.1,
     true
    ],
    [
     "compile-compcert",
     1660.1,
-    2412.8,
+    2413.3,
     false
    ],
    [
     "configure-git-webserver",
     45.1,
-    61.5,
+    78.8,
     true
    ],
    [
     "constraints-scheduling",
     10.1,
-    22.7,
+    17.4,
     true
    ],
    [
     "count-dataset-tokens",
     54.2,
-    100.2,
+    62.5,
     true
    ],
    [
     "crack-7z-hash",
     136.1,
-    161.7,
+    119.5,
     true
    ],
    [
     "custom-memory-heap-crash",
     26.2,
-    34.0,
+    33.8,
     true
    ],
    [
     "db-wal-recovery",
     12.1,
-    27.1,
+    17.6,
     true
    ],
    [
     "distribution-search",
     7.7,
-    16.6,
+    11.8,
     true
    ],
    [
     "dna-assembly",
     34.6,
-    59.9,
+    52.3,
     true
    ],
    [
     "dna-insert",
     25.6,
-    40.1,
+    47.2,
     true
    ],
    [
     "extract-elf",
     11.7,
-    20.4,
+    16.3,
     true
    ],
    [
     "extract-moves-from-video",
     12.2,
-    28.9,
+    23.4,
     true
    ],
    [
     "feal-differential-cryptanalysis",
     18.4,
-    37.2,
+    28.9,
     true
    ],
    [
     "feal-linear-cryptanalysis",
     6.6,
-    11.0,
+    13.9,
     true
    ],
    [
     "filter-js-from-html",
     204.4,
-    250.7,
+    235.2,
     true
    ],
    [
     "financial-document-processor",
     46.4,
-    70.0,
+    73.4,
     true
    ],
    [
     "fix-code-vulnerability",
     4.9,
-    7.0,
+    5.8,
     true
    ],
    [
     "fix-git",
     6.5,
-    9.8,
+    10.3,
     true
    ],
    [
     "fix-ocaml-gc",
     262.3,
-    410.0,
+    420.0,
     true
    ],
    [
     "gcode-to-text",
     124.7,
-    227.2,
+    126.5,
     true
    ],
    [
     "git-leak-recovery",
     11.2,
-    17.6,
+    13.5,
     true
    ],
    [
     "git-multibranch",
     22.0,
-    29.9,
+    36.2,
     true
    ],
    [
     "gpt2-codegolf",
     18.9,
-    32.6,
+    24.7,
     true
    ],
    [
     "headless-terminal",
     25.7,
-    36.8,
+    28.4,
     true
    ],
    [
     "hf-model-inference",
-    26.7,
-    50.3,
+    21.0,
+    36.6,
+    true
+   ],
+   [
+    "install-windows-3.11",
+    182.7,
+    433.5,
     true
    ],
    [
     "kv-store-grpc",
     12.7,
-    12.5,
+    11.5,
     true
    ],
    [
     "large-scale-text-editing",
     109.2,
-    154.2,
+    157.9,
     true
    ],
    [
     "largest-eigenval",
     8.7,
-    17.1,
+    12.2,
     true
    ],
    [
     "llm-inference-batching-scheduler",
     10.7,
-    12.8,
+    17.3,
     true
    ],
    [
     "log-summary-date-ranges",
     18.0,
-    84.8,
+    61.8,
     true
    ],
    [
     "mailman",
     50.5,
-    81.1,
+    69.9,
     true
    ],
    [
     "make-mips-interpreter",
     21.2,
-    23.5,
+    15.7,
     true
    ],
    [
     "merge-diff-arc-agi-task",
     28.8,
-    31.8,
+    33.4,
     true
    ],
    [
     "model-extraction-relu-logits",
     19.4,
-    20.7,
+    20.1,
     true
    ],
    [
     "modernize-scientific-stack",
     10.5,
-    13.4,
+    13.3,
     true
    ],
    [
     "mteb-leaderboard",
     115.0,
-    191.6,
+    220.1,
     true
    ],
    [
     "mteb-retrieve",
     42.5,
-    97.0,
+    100.4,
     true
    ],
    [
     "multi-source-data-merger",
     9.2,
-    20.2,
+    21.3,
     true
    ],
    [
     "nginx-request-logging",
     14.8,
-    16.7,
+    17.2,
     true
    ],
    [
     "openssl-selfsigned-cert",
     6.8,
-    10.1,
+    10.5,
     true
    ],
    [
     "overfull-hbox",
     64.6,
-    99.3,
+    91.6,
     true
    ],
    [
     "password-recovery",
     13.7,
-    22.7,
+    13.7,
     true
    ],
    [
     "path-tracing-reverse",
     14.1,
-    19.4,
+    16.8,
     true
    ],
    [
     "path-tracing",
     33.5,
-    26.8,
+    30.3,
     true
    ],
    [
     "polyglot-c-py",
     14.7,
-    23.0,
+    19.1,
     true
    ],
    [
     "polyglot-rust-c",
     16.6,
-    26.9,
+    22.7,
     true
    ],
    [
     "portfolio-optimization",
     181.2,
-    342.8,
-    false
+    224.6,
+    true
    ],
    [
     "prove-plus-comm",
     10.9,
-    17.1,
+    13.8,
     true
    ],
    [
     "pypi-server",
     54.9,
-    89.0,
+    67.9,
     true
    ],
    [
     "pytorch-model-cli",
     114.9,
-    151.9,
+    133.1,
     true
    ],
    [
     "pytorch-model-recovery",
     40.7,
-    72.9,
+    69.6,
     true
    ],
    [
     "query-optimize",
     867.7,
-    1206.7,
+    1082.1,
     true
    ],
    [
     "raman-fitting",
     16.5,
-    25.7,
+    25.9,
     true
    ],
    [
     "regex-chess",
     368.1,
-    456.9,
+    461.9,
     true
    ],
    [
     "regex-log",
     12.7,
-    25.3,
+    22.7,
     true
    ],
    [
     "reshard-c4-data",
     135.3,
-    201.9,
+    182.0,
     true
    ],
    [
     "sam-cell-seg",
     116.9,
-    183.3,
+    109.2,
     true
    ],
    [
     "sanitize-git-repo",
     7.8,
-    9.5,
+    11.5,
     true
    ],
    [
     "schemelike-metacircular-eval",
     170.3,
-    474.5,
+    509.2,
     false
    ],
    [
     "sparql-university",
     13.8,
-    27.5,
+    23.0,
     true
    ],
    [
     "sqlite-db-truncate",
     8.3,
-    11.3,
+    11.8,
     true
    ],
    [
     "sqlite-with-gcov",
     49.5,
-    98.2,
+    67.7,
     true
    ],
    [
     "torch-pipeline-parallelism",
     72.3,
-    132.5,
+    126.9,
     true
    ],
    [
     "torch-tensor-parallelism",
     80.0,
-    151.6,
+    106.9,
     true
    ],
    [
     "train-fasttext",
     120.4,
-    221.8,
+    121.4,
     true
    ],
    [
     "tune-mjcf",
     26.8,
-    35.4,
+    27.3,
     true
    ],
    [
     "video-processing",
     20.5,
-    34.3,
+    17.9,
     true
    ],
    [
     "vulnerable-secret",
     6.1,
-    16.3,
+    8.8,
     true
    ],
    [
     "winning-avg-corewars",
     8.7,
-    20.2,
+    19.1,
     true
    ],
    [
     "write-compressor",
     51.4,
-    68.7,
+    93.7,
     true
    ]
   ]

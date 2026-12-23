@@ -1,0 +1,32 @@
+{
+ "task": "crack-7z-hash",
+ "setting": "gvisor",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 148.92
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 12.806
+ },
+ "boot_ms": 61,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_solution_file",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_solution_content",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "job": "6b2af6441ba84414f28b56ce",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:17Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

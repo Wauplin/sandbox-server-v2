@@ -1,0 +1,49 @@
+{
+ "task": "kv-store-grpc",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 6.871
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 5.78
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_proto_file_creation",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_grpc_tools_installation",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_protobuf_generation",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_server_file_creation",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_real_grpc_server_running",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_grpc_protocol_handshake",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_grpc_server_functionality",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af77db24e6835cb605688",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:20Z",
+ "workdir": "/app"
+}

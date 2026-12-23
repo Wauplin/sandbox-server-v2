@@ -34,12 +34,15 @@ Read this first. The rest of this file set is the evidence.
 
 ## Traps for the next agent
 - `--allow-suid` must be on, or `sudo` fails inside.
-- `/etc/hosts`, `hostname` and `resolv.conf` are platform mounts, hidden from the sandbox: the server binds its own.
+- `/etc/hosts`, `hostname` and `resolv.conf` are platform mounts, hidden from the sandbox: the helper writes the sandbox's own.
 - `--nested-hide` paths must exist at start and must not be replaced later.
 - Never replace files under a `SBX_DIST` prefix in use: new hosts of a running pool would mix builds.
 - The first process of a sandbox must reap children, or zombies fill its process limit.
 - Results in `bench/tasks`: use the `pass` field. `reward` is a string, and `"0"` is true in Python.
 - `schemelike-metacircular-eval` prints a mismatch when it in fact timed out.
+- A write to the root of a sandbox goes to its private layer: anything of the Job that it must change needs a mount in `writeBundle`, as volumes have.
+- Docker inside needs `--allow-packet-socket-write` (`docs/COMPAT.md`).
+- Give each helper agent its own clone. One ran `cp -r` on a symlink and edited the real tree.
 - Job start time changes by a factor of 3 within an evening. Compare in the same minute, or do not compare.
 
 ## If you continue

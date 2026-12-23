@@ -1,0 +1,48 @@
+{
+ "task": "llm-inference-batching-scheduler",
+ "setting": "gvisor",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 3.255
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 9.522
+ },
+ "boot_ms": 52,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_output_files_exist",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_input_data_integrity",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_generate_and_schema",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_solution_shape_feasibility_and_batch_consistency",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_solution_coverage_no_duplicates",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_performance_thresholds",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "job": "6b2af79c1ba84414f28b5a9e",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:21Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

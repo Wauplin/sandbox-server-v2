@@ -1,0 +1,33 @@
+{
+ "task": "raman-fitting",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 10.058
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 6.47
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_result_file_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_G_Peak",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_2D_Peak",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af8b4b24e6835cb605981",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:25Z",
+ "workdir": "/app"
+}

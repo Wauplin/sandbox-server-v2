@@ -1,0 +1,37 @@
+{
+ "task": "overfull-hbox",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 30.162
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 34.454
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_main_synonyms_not_modified",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_compilation_successful",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_no_overfull_hboxes",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_input_file_matches",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af644b24e6835cb60531c",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:15Z",
+ "workdir": "/app"
+}

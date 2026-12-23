@@ -1,0 +1,46 @@
+{
+ "task": "build-pmars",
+ "setting": "gvisor",
+ "pass": false,
+ "reward": "0",
+ "solve": {
+  "rc": 100,
+  "seconds": 3.785
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 10.014
+ },
+ "boot_ms": 56,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_pmars_works",
+   "status": "failed",
+   "message": "The test failed in the call phase due to an assertion error def test_pmars_works():\n        \"\"\"\n        Test output format and debugger stepping.\n        \"\"\"\n        binary = Path(\"/usr/local/bin/pmars\")\n>       assert binary.exists(), \"pmars not installed at /usr/local/bin/pmars\"\nE       AssertionError: pmars not installed at /usr/local/bin/pmars\nE       assert False\nE        +  where False = exists()\nE        +    where exists = PosixPath('/usr/local/bin/pmars').exists\n\n/tests/test_outputs.py:24: AssertionError"
+  },
+  {
+   "name": "test_outputs.py::test_headless_no_x11",
+   "status": "failed",
+   "message": "           # Windows accumulates the output in a single blocking\n                    # read() call run on child threads, with the timeout\n                    # being done in a join() on those threads.  communicate()\n                    # _after_ kill() is required to collect that and add it\n                    # to the exception.\n                    exc.stdout, exc.stderr = process.communicate()\n                else:\n                    # POSIX _communicate already populated the output so\n                    # far into the TimeoutExpired exception.\n                    process.wait()\n                raise\n            except:  # Including KeyboardInterrupt, communicate handled that.\n                process.kill()\n                # We don't call process.wait() as .__exit__ does that for us.\n                raise\n            retcode = process.poll()\n            if check and retcode:\n>               raise CalledProcessError(retcode, process.args,\n                                         output=stdout, stderr=stderr)\nE               subprocess.CalledProcessError: Command 'ldd /usr/local/bin/pmars' returned non-zero exit status 1.\n\n/usr/lib/python3.13/subprocess.py:577: CalledProcessError"
+  },
+  {
+   "name": "test_outputs.py::test_debian_source_used",
+   "status": "failed",
+   "message": "The test failed in the call phase due to an assertion error def test_debian_source_used():\n        \"\"\"Verify pmars source was obtained from Debian packages.\"\"\"\n        source_dirs = list(Path(\"/app\").glob(\"pmars-*\"))\n>       assert source_dirs, (\n            \"No pmars source directory found in `/app`,\"\n            \"Source must be extracted to `/app` as instructed.\"\n        )\nE       AssertionError: No pmars source directory found in `/app`,Source must be extracted to `/app` as instructed.\nE       assert []\n\n/tests/test_outputs.py:63: AssertionError"
+  },
+  {
+   "name": "test_outputs.py::test_built_from_source",
+   "status": "failed",
+   "message": "The test failed in the call phase due to an assertion error def test_built_from_source():\n        \"\"\"Verify pmars was actually built from source code.\"\"\"\n        source_dirs = list(Path(\"/app\").glob(\"pmars-*\"))\n>       assert source_dirs, (\n            \"No pmars source directory found in `/app`,\"\n            \"Source must be extracted to `/app` as instructed.\"\n        )\nE       AssertionError: No pmars source directory found in `/app`,Source must be extracted to `/app` as instructed.\nE       assert []\n\n/tests/test_outputs.py:76: AssertionError"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "solve_tail": "Get:1 http://deb.debian.org/debian stable InRelease [140 kB]\nGet:2 http://deb.debian.org/debian trixie InRelease [140 kB]\nGet:3 http://deb.debian.org/debian trixie-updates InRelease [47.3 kB]\nGet:4 http://deb.debian.org/debian-security trixie-security InRelease [43.4 kB]\nGet:5 http://deb.debian.org/debian stable/main Sources [10.5 MB]\nGet:6 http://deb.debian.org/debian trixie-updates/main amd64 Packages.diff/Index [8361 B]\nGet:7 http://deb.debian.org/debian trixie/main amd64 Packages [9679 kB]\nGet:8 http://deb.debian.org/debian-security trixie-security/main amd64 Packages [323 kB]\nGet:9 http://deb.debian.org/debian trixie-updates/main amd64 Packages T-2026-11-05-1401.10-F-2026-07-14-1401.03.pdiff [1041 B]\nGet:9 http://deb.debian.org/debian trixie-updates/main amd64 Packages T-2026-11-05-1401.10-F-2026-07-14-1401.03.pdiff [1041 B]\nFetched 20.9 MB in 2s (10.8 MB/s)\nReading package lists...\nReading package lists...\nBuilding dependency tree...\nReading state information...\nPackage dpkg-dev is not available, but is referred to by another package.\nThis may mean that the package is missing, has been obsoleted, or\nis only available from another source\n\nE: Version '1.22.21' for 'dpkg-dev' was not found\n",
+ "verify_tail": "ource was obtained from Debian packages.\"\"\"\n        source_dirs = list(Path(\"/app\").glob(\"pmars-*\"))\n>       assert source_dirs, (\n            \"No pmars source directory found in `/app`,\"\n            \"Source must be extracted to `/app` as instructed.\"\n        )\nE       AssertionError: No pmars source directory found in `/app`,Source must be extracted to `/app` as instructed.\nE       assert []\n\n/tests/test_outputs.py:63: AssertionError\n____________________________ test_built_from_source ____________________________\n\n    def test_built_from_source():\n        \"\"\"Verify pmars was actually built from source code.\"\"\"\n        source_dirs = list(Path(\"/app\").glob(\"pmars-*\"))\n>       assert source_dirs, (\n            \"No pmars source directory found in `/app`,\"\n            \"Source must be extracted to `/app` as instructed.\"\n        )\nE       AssertionError: No pmars source directory found in `/app`,Source must be extracted to `/app` as instructed.\nE       assert []\n\n/tests/test_outputs.py:76: AssertionError\n=========================== short test summary info ============================\nFAILED ../tests/test_outputs.py::test_pmars_works - AssertionError: pmars not...\nFAILED ../tests/test_outputs.py::test_headless_no_x11 - subprocess.CalledProc...\nFAILED ../tests/test_outputs.py::test_debian_source_used - AssertionError: No...\nFAILED ../tests/test_outputs.py::test_built_from_source - AssertionError: No ...\n============================== 4 failed in 0.11s ===============================\n",
+ "job": "6b2af6441ba84414f28b56e1",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:15Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

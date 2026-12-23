@@ -17,7 +17,7 @@ runs = {r["label"]: r["samples"] for r in load("bench/isolation/results/v0.1.cpu
 print("isolation runs:", list(runs))
 NATIVE, BOX = "native", "gv-systrap-file-nested"
 runs[NATIVE] = {k: v + runs["native#2"][k] for k, v in runs[NATIVE].items()}  # before and after
-KINDS = [("Computing, all cores (Python)", "cpu_python_all_cores"), ("Reading a large file", "seq_read_512M"), ("Import pandas", "import_pandas"), ("Start Python", "python_startup_x10"),
+KINDS = [("Computing, one core (Python)", "cpu_python"), ("Computing, all cores (Python)", "cpu_python_all_cores"), ("Reading a large file", "seq_read_512M"), ("Import pandas", "import_pandas"), ("Start Python", "python_startup_x10"),
          ("pip install", "pip_install"), ("git clone", "git_clone"), ("Compile C, all cores", "c_compile_lua_jN"), ("Compile C, 2 at once", "c_compile_lua_j2"), ("git status", "git_status_x10"), ("Start a program (exec)", "sys_exec_300"), ("Copy a process (fork)", "sys_fork_500")]
 slow = [[n, round(st.median(runs[BOX][k]) / st.median(runs[NATIVE][k]), 1)] for n, k in KINDS if k in runs[NATIVE] and k in runs[BOX]]
 print("missing:", [k for _, k in KINDS if k not in runs[NATIVE]], "available:", list(runs[NATIVE]))
@@ -25,10 +25,10 @@ slow.sort(key=lambda r: r[1])
 
 tasks = []
 for path in sorted(glob.glob(str(ROOT / "bench/tasks/results/native/*.json"))):
-    if not Path(path.replace("/native/", "/gvisor/")).exists():
+    if not Path(path.replace("/native/", "/sbx/")).exists():
         print("no sandbox result:", Path(path).stem)
         continue
-    n, g = json.loads(Path(path).read_text()), json.loads(Path(path.replace("/native/", "/gvisor/")).read_text())
+    n, g = json.loads(Path(path).read_text()), json.loads(Path(path.replace("/native/", "/sbx/")).read_text())
     dur = lambda r: round((r.get("solve") or {}).get("seconds", 0) + (r.get("verify") or {}).get("seconds", 0), 1)
     tasks.append([n["task"], dur(n), dur(g), n["pass"], g["pass"]])
 ok = [t for t in tasks if t[3]]

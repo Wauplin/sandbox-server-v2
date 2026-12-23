@@ -1,0 +1,53 @@
+{
+ "task": "nginx-request-logging",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 7.342
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 7.466
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_nginx_installed",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_nginx_running",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_index_page_content",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_custom_404_page",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_nginx_config_syntax",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_nginx_config_settings",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_log_file_creation",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_log_file_format",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af6441ba84414f28b56db",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:15Z",
+ "workdir": "/app"
+}

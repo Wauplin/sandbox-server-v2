@@ -1,0 +1,43 @@
+{
+ "task": "install-windows-3.11",
+ "setting": "gvisor",
+ "pass": false,
+ "reward": "0",
+ "solve": {
+  "rc": 0,
+  "seconds": 414.789
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 62.418
+ },
+ "boot_ms": 79,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_network_status",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_qemu_running_with_correct_params",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_windows_311_core_files_verification",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_windows_keys_with_visual_feedback",
+   "status": "failed",
+   "message": ", \"No key caused >=10% image difference\"\n    \n        except subprocess.TimeoutExpired:\n            assert False, \"Screenshot or keyboard test timed out\"\n        except Exception as e:\n>           assert False, f\"Windows keyboard test failed: {e}\"\nE           AssertionError: Windows keyboard test failed: Failed to take baseline screenshot\nE             assert 1 == 0\nE              +  where 1 = CompletedProcess(args=['vncsnapshot', '-allowblank', 'localhost:1', 'baseline_screen.png'], returncode=1, stdout=b'', ...ts protocol version 3.8 (viewer 3.3)\\nReadFromRFBServer: rdr::SystemException: read: Connection reset by peer (104)\\n').returncode\nE              +    where CompletedProcess(args=['vncsnapshot', '-allowblank', 'localhost:1', 'baseline_screen.png'], returncode=1, stdout=b'', ...ts protocol version 3.8 (viewer 3.3)\\nReadFromRFBServer: rdr::SystemException: read: Connection reset by peer (104)\\n') = <function run at 0x7eaf2864c860>(['vncsnapshot', '-allowblank', 'localhost:1', 'baseline_screen.png'], capture_output=True, timeout=10)\nE              +      where <function run at 0x7eaf2864c860> = subprocess.run\nE           assert False\n\n/tests/test_outputs.py:410: AssertionError"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "solve_tail": "   Sound: Sound Blaster 16\n   Display: VNC :1 (port 5901)\n   Keyboard: Monitor socket (/tmp/qemu-monitor.sock)\n\n\ud83d\udd0d Detecting web VNC access port...\n\ud83d\udce1 Detecting external IP address...\n\u2705 Detected external IP: 3.221.102.88\n\ud83d\udccd Verifying services...\n\u2705 VNC server running on port 5901 (internal)\n\n\ud83d\udd17 VNC URL format: http://3.221.102.88:[EXTERNAL-PORT]/vnc.html\n\n\ud83d\udccb To get the exact external port, run these commands from the HOST:\n\nQuick command (just get the nginx port):\n   sudo docker ps | grep install-windows-3-11 | grep -o '0\\.0\\.0\\.0:[0-9]*->80/tcp' | cut -d: -f2 | cut -d- -f1\n\nFull URL command:\n   echo \"http://3.221.102.88:$(docker ps | grep install-windows-3-11 | grep -o '0\\.0\\.0\\.0:[0-9]*->80/tcp' | cut -d: -f2 | cut -d- -f1)/vnc.html\"\n\n\ud83d\udca1 Look for the port mapped to 80/tcp (nginx proxy)\n\ud83d\udca1 Example: If you see '0.0.0.0:32802->80/tcp', the port is 32802\n\n\ud83c\udf10 Local Web Access:\n   http://localhost:8080/vnc.html\n\n\ud83d\udca1 Note: Windows 3.11 may take 30-60 seconds to fully boot\n\ud83d\udcc8 Starting 60-second monitoring period...\n\ud83d\udcc8 VM Status Check 1/4: CPU 98.7% - Windows 3.11 running\n\ud83d\udcc8 VM Status Check 2/4: CPU 74.0% - Windows 3.11 running\n\ud83d\udcc8 VM Status Check 3/4: CPU 54.0% - Windows 3.11 running\n\ud83d\udcc8 VM Status Check 4/4: CPU 50.6% - Windows 3.11 running\n\n\u2705 Windows 3.11 for Workgroups setup completed successfully!\n\ud83c\udfaf The VM is running and ready for use\n\ud83c\udf10 Access via: http://localhost:8080/vnc.html\n\n\ud83d\udca1 Note: The VM will continue running after this script exits\n",
+ "verify_tail": "yboard test failed: {e}\"\nE           AssertionError: Windows keyboard test failed: Failed to take baseline screenshot\nE             assert 1 == 0\nE              +  where 1 = CompletedProcess(args=['vncsnapshot', '-allowblank', 'localhost:1', 'baseline_screen.png'], returncode=1, stdout=b'', ...ts protocol version 3.8 (viewer 3.3)\\nReadFromRFBServer: rdr::SystemException: read: Connection reset by peer (104)\\n').returncode\nE              +    where CompletedProcess(args=['vncsnapshot', '-allowblank', 'localhost:1', 'baseline_screen.png'], returncode=1, stdout=b'', ...ts protocol version 3.8 (viewer 3.3)\\nReadFromRFBServer: rdr::SystemException: read: Connection reset by peer (104)\\n') = <function run at 0x7eaf2864c860>(['vncsnapshot', '-allowblank', 'localhost:1', 'baseline_screen.png'], capture_output=True, timeout=10)\nE              +      where <function run at 0x7eaf2864c860> = subprocess.run\nE           assert False\n\n/tests/test_outputs.py:410: AssertionError\n==================================== PASSES ====================================\n=========================== short test summary info ============================\nPASSED ../tests/test_outputs.py::test_network_status\nPASSED ../tests/test_outputs.py::test_qemu_running_with_correct_params\nPASSED ../tests/test_outputs.py::test_windows_311_core_files_verification\nFAILED ../tests/test_outputs.py::test_windows_keys_with_visual_feedback - Ass...\n========================= 1 failed, 3 passed in 33.97s =========================\n",
+ "job": "6b2b06a5b24e6835cb607703",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:32Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

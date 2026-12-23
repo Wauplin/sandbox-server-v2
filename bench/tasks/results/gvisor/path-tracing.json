@@ -1,0 +1,44 @@
+{
+ "task": "path-tracing",
+ "setting": "gvisor",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.022
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 26.753
+ },
+ "boot_ms": 50,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_image_c_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_image_compiles",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_no_deps",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_runs_and_produces_output",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_image_similarity",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "job": "6b2af81d1ba84414f28b5b7c",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:23Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

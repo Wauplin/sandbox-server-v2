@@ -1,0 +1,49 @@
+{
+ "task": "db-wal-recovery",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.081
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 12.023
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_recovered_json_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_recovered_json_is_valid",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_recovered_data_structure",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_recovered_data_sorted",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_recovered_data_completeness",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_no_duplicate_ids",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_wal_was_decrypted",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af71a1ba84414f28b596b",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:18Z",
+ "workdir": "/app"
+}

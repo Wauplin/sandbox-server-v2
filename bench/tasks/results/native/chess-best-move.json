@@ -1,0 +1,25 @@
+{
+ "task": "chess-best-move",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 8.151
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 8.35
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_move_correct",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af644b24e6835cb605319",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:15Z",
+ "workdir": "/app"
+}

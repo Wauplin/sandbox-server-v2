@@ -277,3 +277,7 @@ Another agent checked the fixes and what the first one had skipped: about 30 hos
 - Not covered: loss of the machine under a Job, eviction under a real workload, reads of a FIFO (they wait for the client's 60 s limit).
 
 v0.2 on Jobs: 10 of 10 test files pass, GPU included. Product latency is the one of v0.1 within noise (`bench/product/results`, now v0.2; cpu-basic / cpu-upgrade): warm create 161 / 174 ms, exec 158 / 159, snapshot 123 / 134, restore 162 / 181, 20 at once 1.5 / 0.7 s, host ready 6.2 / 6.4 s. The isolation benchmark was not repeated: the gVisor build is the same.
+
+## 2026-12-23 · Compatibility report and Docker (`docs/COMPAT.md`)
+- 79 of 89 in the hardened build with our own runner, 81 natively. No failure for lack of a right. Median 1.37x the native time, p90 1.91x.
+- Docker Compose works inside a sandbox with `--allow-packet-socket-write` (`experiments/docker_compose.py`, through `sbxd` v0.2), and containers follow live network rules. It stays off by default: raw packets only reach our gateway, but nobody attacked it with them.

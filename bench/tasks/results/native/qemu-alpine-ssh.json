@@ -1,0 +1,21 @@
+{
+ "task": "qemu-alpine-ssh",
+ "setting": "native",
+ "pass": false,
+ "reward": "0",
+ "solve": {
+  "rc": 0,
+  "seconds": 105.432
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 2.402
+ },
+ "solve_tail": "nstalling openssh-server (9.5_p1-r0)\r\n\u001b7 79% \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588          \u001b8\u001b[0K(11/11) Installing openssh (9.5_p1-r0)\r\n\u001b7 93% \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588   \u001b8\u001b[0K\u001b7100% \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u001b8\u001b[0KExecuting busybox-1.36.1-r15.trigger\r\nOK: 17 MiB in 38 packages\r\nGenerating SSH host keys...\r\nssh-keygen: generating new host keys: RSA ECDSA ED25519 \r\nConfiguring SSH...\r\nchpasswd: password for 'root' changed\r\nStarting SSH service...\r\n \u001b[1m\u001b[32m*\u001b[m service sshd added to runlevel default\u001b[K\r\n \u001b[1m\u001b[32m*\u001b[m Caching service dependencies\u001b[K ...\r\n [ ok ]\r\n \u001b[1m\u001b[32m*\u001b[m Starting sshd\u001b[K ...\r\n [ ok ]\r\nNetwork configuration:\r\n2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state UP qlen 1000\r\n    link/ether 52:54:00:12:34:56 brd ff:ff:ff:ff:ff:ff\r\n    inet 10.0.2.15/24 scope global eth0\r\n       valid_lft forever preferred_lft forever\r\n    inet6 fec0::5054:ff:fe12:3456/64 scope site dynamic flags 100 \r\n       valid_lft 86399sec preferred_lft 14399sec\r\n    inet6 fe80::5054:ff:fe12:3456/64 scope link \r\n       valid_lft forever preferred_lft forever\r\nSSH setup complete. You should now be able to connect via:\r\n  ssh -p 2222 root@localhost\r\nlocalhost:~# echo 'Setup completed successfully!",
+ "verify_tail": "t Found [IP: 146.75.30.132 80]\nGet:3 http://deb.debian.org/debian bullseye/main amd64 librtmp1 amd64 2.4+20151223.gitfa8646d.1-2+b2 [60.8 kB]\nGet:4 http://deb.debian.org/debian bullseye/main amd64 libssh2-1 amd64 1.9.0-2+deb11u1 [156 kB]\nErr:5 http://deb.debian.org/debian-security bullseye-security/main amd64 libcurl4 amd64 7.74.0-1.3+deb11u16\n  404  Not Found [IP: 146.75.30.132 80]\nErr:6 http://deb.debian.org/debian-security bullseye-security/main amd64 curl amd64 7.74.0-1.3+deb11u16\n  404  Not Found [IP: 146.75.30.132 80]\nGet:7 http://deb.debian.org/debian bullseye/main amd64 libldap-common all 2.4.57+dfsg-3+deb11u1 [95.8 kB]\nGet:8 http://deb.debian.org/debian bullseye/main amd64 sshpass amd64 1.09-1+b1 [13.0 kB]\nFetched 557 kB in 0s (12.8 MB/s)\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/n/nghttp2/libnghttp2-14_1.43.0-1%2bdeb11u3_amd64.deb  404  Not Found [IP: 146.75.30.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/c/curl/libcurl4_7.74.0-1.3%2bdeb11u16_amd64.deb  404  Not Found [IP: 146.75.30.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/c/curl/curl_7.74.0-1.3%2bdeb11u16_amd64.deb  404  Not Found [IP: 146.75.30.132 80]\nE: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?\n/tests/test.sh: line 8: curl: command not found\n/tests/test.sh: line 10: /root/.local/bin/env: No such file or directory\n/tests/test.sh: line 19: uvx: command not found\n",
+ "job": "6b2af87bb24e6835cb605914",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:26Z",
+ "workdir": "/app"
+}

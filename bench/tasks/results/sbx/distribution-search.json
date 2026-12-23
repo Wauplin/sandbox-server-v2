@@ -1,0 +1,40 @@
+{
+ "task": "distribution-search",
+ "setting": "sbx",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.739
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 11.029
+ },
+ "boot_ms": 230,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_distribution_file_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_distribution_shape",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_distribution_validity",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_kl_divergences",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "job": "6b2b05081ba84414f28b7591",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:17Z",
+ "workdir": "/app",
+ "build": "dev/gvisor, uploaded 2026-12-22 22:50 UTC"
+}

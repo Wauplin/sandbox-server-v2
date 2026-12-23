@@ -1,0 +1,28 @@
+{
+ "task": "fix-ocaml-gc",
+ "setting": "gvisor",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.046
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 409.974
+ },
+ "boot_ms": 66,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_tests_output",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "job": "6b2af7631ba84414f28b5a24",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:26Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

@@ -1,0 +1,22 @@
+{
+ "task": "docker-compose",
+ "setting": "sbx",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 73.007
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 3.324
+ },
+ "boot_ms": 296,
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000 --allow-packet-socket-write",
+ "job": "6b2b1059b24e6835cb608a7c",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-23T00:07Z",
+ "workdir": "/",
+ "build": "dev/gvisor, uploaded 2026-12-22 22:50 UTC"
+}

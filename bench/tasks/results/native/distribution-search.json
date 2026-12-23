@@ -1,0 +1,37 @@
+{
+ "task": "distribution-search",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.228
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 7.462
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_distribution_file_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_distribution_shape",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_distribution_validity",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_kl_divergences",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af726b24e6835cb6055e6",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:18Z",
+ "workdir": "/app"
+}

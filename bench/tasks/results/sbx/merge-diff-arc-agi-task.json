@@ -1,0 +1,44 @@
+{
+ "task": "merge-diff-arc-agi-task",
+ "setting": "sbx",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 23.269
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 10.177
+ },
+ "boot_ms": 248,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_git_repo_init",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_both_bundles_fetched",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_algo_py_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_algo_py_has_map_function",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_algo_map_function_with_test_input",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "job": "6b2b05591ba84414f28b75e6",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:19Z",
+ "workdir": "/app",
+ "build": "dev/gvisor, uploaded 2026-12-22 22:50 UTC"
+}

@@ -1,0 +1,48 @@
+{
+ "task": "query-optimize",
+ "setting": "sbx",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.022
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 957.684
+ },
+ "boot_ms": 291,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_compare_golden_vs_my_sql_query_correctness",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_check_for_db_modifications",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_compare_golden_vs_solution_runtime",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_outputs_match_exactly",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_solution_contains_single_sql_query",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_solution_is_small",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "job": "6b2b10d1b24e6835cb608b1d",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-23T00:24Z",
+ "workdir": "/app",
+ "build": "v0.1/gvisor"
+}

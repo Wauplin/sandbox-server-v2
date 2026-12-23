@@ -1,0 +1,29 @@
+{
+ "task": "log-summary-date-ranges",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 12.495
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 5.476
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_summary_file_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_summary_structure_and_counts",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af6441ba84414f28b56c4",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:14Z",
+ "workdir": "/app"
+}

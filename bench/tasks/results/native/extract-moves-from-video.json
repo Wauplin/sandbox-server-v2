@@ -1,0 +1,29 @@
+{
+ "task": "extract-moves-from-video",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.008
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 12.2
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_solution_file_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_solution_content_similarity",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af73e1ba84414f28b59c2",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:19Z",
+ "workdir": "/app"
+}

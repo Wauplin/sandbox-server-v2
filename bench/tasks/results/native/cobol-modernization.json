@@ -1,0 +1,33 @@
+{
+ "task": "cobol-modernization",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 2.886
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 5.294
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_required_files_exist",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_data_files_exist",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_program_output",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af6441ba84414f28b56c8",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:14Z",
+ "workdir": "/app"
+}

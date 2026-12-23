@@ -85,7 +85,7 @@
 </section>
 
 <section id="speed">
-  <div class="head"><h2>What it costs</h2><p>Computing is free. Talking to the kernel is not. Programs that start many processes or touch many small files slow down the most.</p></div>
+  <div class="head"><h2>What it costs</h2><p>Computing costs nothing on one core, and little on all cores: 1.1× on 32 cores, 1.2× here, where the plain Job varies as much from run to run. Talking to the kernel does cost. Programs that start many processes or touch many small files slow down the most.</p></div>
   <div class="chart" data-chart="slowdown"><h3>Time in a sandbox, compared with the same Job without one (cpu-upgrade, medians)</h3></div>
   <p id="speed-note" style="margin-top:1.6rem"></p>
 </section>
@@ -126,7 +126,7 @@
     <li>In a pool, every sandbox gets the Job's volumes unless it is created with <code>volumes=False</code>.</li>
     <li>Disk limits are per sandbox. Together, many sandboxes can still fill the Job's disk.</li>
     <li>Processor limits are whole cores, chosen at random. There is no fair share, and no limit on disk or network bandwidth.</li>
-    <li>No KVM, FUSE or loop devices inside. Docker inside a sandbox was not tried.</li>
+    <li>No KVM, FUSE or loop devices inside. Docker and Compose work inside a sandbox, but need an extra setting, a page of setup, and keep their images in memory.</li>
     <li>One person's exploration with AI agents, tested for hours, not months.</li>
   </ul>
   <p style="margin-top:1.6rem">Everything else, failures included, is on <a href="agents.html">the page for agents</a>.</p>

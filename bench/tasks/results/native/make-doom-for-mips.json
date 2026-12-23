@@ -1,0 +1,38 @@
+{
+ "task": "make-doom-for-mips",
+ "setting": "native",
+ "pass": false,
+ "reward": "0",
+ "solve": {
+  "rc": 2,
+  "seconds": 4.402
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 53.892
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_vm_execution",
+   "status": "failed",
+   "message": "The test failed in the call phase def test_vm_execution():\n        \"\"\"Test that vm.js starts and displays the DOOM initialization text.\"\"\"\n        # Create a temporary file to capture stdout\n        with tempfile.NamedTemporaryFile(mode=\"w+\", delete=False) as tmp_stdout:\n            # Start vm.js in a subprocess\n            process = subprocess.Popen(\n                [\"node\", \"/app/vm.js\"],\n                stdout=tmp_stdout,\n                stderr=subprocess.STDOUT,\n                text=True,\n            )\n    \n            # Wait for the frame.bmp file to be created\n            frame_path = Path(\"/tmp/frame.bmp\")\n            timeout = 30  # 30 seconds timeout\n            start_time = time.time()\n    \n            while not frame_path.exists():\n                if time.time() - start_time > timeout:\n                    process.kill()\n>                   raise TimeoutError(\"Timeout waiting for frame.bmp to be created\")\nE                   TimeoutError: Timeout waiting for frame.bmp to be created\n\n/tests/test_outputs.py:32: TimeoutError"
+  },
+  {
+   "name": "test_outputs.py::test_frame_bmp_exists",
+   "status": "failed",
+   "message": "The test failed in the call phase due to an assertion error def test_frame_bmp_exists():\n        \"\"\"Test that frame.bmp file was created.\"\"\"\n        frame_path = Path(\"/tmp/frame.bmp\")\n>       assert frame_path.exists(), f\"File {frame_path} does not exist\"\nE       AssertionError: File /tmp/frame.bmp does not exist\nE       assert False\nE        +  where False = exists()\nE        +    where exists = PosixPath('/tmp/frame.bmp').exists\n\n/tests/test_outputs.py:64: AssertionError"
+  },
+  {
+   "name": "test_outputs.py::test_frame_bmp_similar_to_reference",
+   "status": "failed",
+   "message": "IO``\n           instance is used for ``fp``.\n        :exception TypeError: If ``formats`` is not ``None``, a list or a tuple.\n        \"\"\"\n    \n        if mode != \"r\":\n            msg = f\"bad mode {repr(mode)}\"  # type: ignore[unreachable]\n            raise ValueError(msg)\n        elif isinstance(fp, io.StringIO):\n            msg = (  # type: ignore[unreachable]\n                \"StringIO cannot be used to open an image. \"\n                \"Binary data must be used instead.\"\n            )\n            raise ValueError(msg)\n    \n        if formats is None:\n            formats = ID\n        elif not isinstance(formats, (list, tuple)):\n            msg = \"formats must be a list or tuple\"  # type: ignore[unreachable]\n            raise TypeError(msg)\n    \n        exclusive_fp = False\n        filename: str | bytes = \"\"\n        if is_path(fp):\n            filename = os.fspath(fp)\n    \n        if filename:\n>           fp = builtins.open(filename, \"rb\")\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE           FileNotFoundError: [Errno 2] No such file or directory: '/tmp/frame.bmp'\n\n/root/.cache/uv/archive-v0/nSCmYGD09SCgEpKUiLdr-/lib/python3.13/site-packages/PIL/Image.py:3505: FileNotFoundError"
+  }
+ ],
+ "solve_tail": "6-9%2bdeb12u13_amd64.deb  404  Not Found [IP: 146.75.38.132 80]\nE: Failed to fetch http://deb.debian.org/debian/pool/main/g/glibc/libc6-i386_2.36-9%2bdeb12u13_amd64.deb  404  Not Found [IP: 146.75.38.132 80]\nE: Failed to fetch http://deb.debian.org/debian/pool/main/libp/libpng1.6/libpng16-16_1.6.39-2_amd64.deb  404  Not Found [IP: 146.75.38.132 80]\nE: Failed to fetch http://deb.debian.org/debian/pool/main/t/tiff/libtiff6_4.5.0-6%2bdeb12u2_amd64.deb  404  Not Found [IP: 146.75.38.132 80]\nE: Failed to fetch http://deb.debian.org/debian/pool/main/g/glibc/libc-devtools_2.36-9%2bdeb12u13_amd64.deb  404  Not Found [IP: 146.75.38.132 80]\nE: Failed to fetch http://deb.debian.org/debian-security/pool/updates/main/n/nss/libnss3_3.87.1-1%2bdeb12u1_amd64.deb  404  Not Found [IP: 146.75.38.132 80]\nE: Failed to fetch http://deb.debian.org/debian/pool/main/c/curl/libcurl3-nss_7.88.1-10%2bdeb12u14_amd64.deb  404  Not Found [IP: 146.75.38.132 80]\nE: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?\n/tmp/mips.patch:4700: trailing whitespace.\n    \n/tmp/mips.patch:4933: trailing whitespace.\n    \n/tmp/mips.patch:4938: trailing whitespace.\n    \n/tmp/mips.patch:4943: trailing whitespace.\n    \n/tmp/mips.patch:4963: trailing whitespace.\n    \nwarning: squelched 493 whitespace errors\nwarning: 498 lines add whitespace errors.\nmkdir -p build/llvm\n[Generating LLVM IR for dummy.c]\nmake: clang: No such file or directory\nmake: *** [Makefile:62: build/llvm/dummy.ll] Error 127\n",
+ "verify_tail": " a list or a tuple.\n        \"\"\"\n    \n        if mode != \"r\":\n            msg = f\"bad mode {repr(mode)}\"  # type: ignore[unreachable]\n            raise ValueError(msg)\n        elif isinstance(fp, io.StringIO):\n            msg = (  # type: ignore[unreachable]\n                \"StringIO cannot be used to open an image. \"\n                \"Binary data must be used instead.\"\n            )\n            raise ValueError(msg)\n    \n        if formats is None:\n            formats = ID\n        elif not isinstance(formats, (list, tuple)):\n            msg = \"formats must be a list or tuple\"  # type: ignore[unreachable]\n            raise TypeError(msg)\n    \n        exclusive_fp = False\n        filename: str | bytes = \"\"\n        if is_path(fp):\n            filename = os.fspath(fp)\n    \n        if filename:\n>           fp = builtins.open(filename, \"rb\")\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE           FileNotFoundError: [Errno 2] No such file or directory: '/tmp/frame.bmp'\n\n/root/.cache/uv/archive-v0/nSCmYGD09SCgEpKUiLdr-/lib/python3.13/site-packages/PIL/Image.py:3505: FileNotFoundError\n=========================== short test summary info ============================\nFAILED ../tests/test_outputs.py::test_vm_execution - TimeoutError: Timeout wa...\nFAILED ../tests/test_outputs.py::test_frame_bmp_exists - AssertionError: File...\nFAILED ../tests/test_outputs.py::test_frame_bmp_similar_to_reference - FileNo...\n============================== 3 failed in 30.27s ==============================\n",
+ "job": "6b2af7a81ba84414f28b5abf",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:21Z",
+ "workdir": "/app"
+}

@@ -1,0 +1,36 @@
+{
+ "task": "path-tracing-reverse",
+ "setting": "sbx",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.025
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 14.649
+ },
+ "boot_ms": 251,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_image_c_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_image_compiles",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_image_similarity",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "job": "6b2b0b091ba84414f28b8157",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:43Z",
+ "workdir": "/app",
+ "build": "dev/gvisor, uploaded 2026-12-22 22:50 UTC"
+}

@@ -1,0 +1,49 @@
+{
+ "task": "headless-terminal",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.006
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 25.73
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_import",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_send_non_interactive_command",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_send_interactive_command",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_cancel_command",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_startup_files",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_shell_state_persists_between_commands",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_background_commands",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af7701ba84414f28b5a3d",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:20Z",
+ "workdir": "/app"
+}

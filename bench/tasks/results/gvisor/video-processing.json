@@ -1,0 +1,44 @@
+{
+ "task": "video-processing",
+ "setting": "gvisor",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.085
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 34.192
+ },
+ "boot_ms": 110,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_example_video_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_test_video_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_jump_analyzer_example_video",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_jump_analyzer_test_video",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_jump_analyzer_imports",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "job": "6b2af9c9b24e6835cb605bfb",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:30Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

@@ -1,0 +1,37 @@
+{
+ "task": "prove-plus-comm",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.296
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 10.633
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_proof_file_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_compiled_proof_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_proof_contents",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_compiled_proof_content",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af85d1ba84414f28b5c43",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:24Z",
+ "workdir": "/workspace"
+}

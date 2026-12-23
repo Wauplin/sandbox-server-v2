@@ -87,6 +87,7 @@ curl: (6) Could not resolve host: example.com
     <div><dt>Keep results on the Hub</dt><dd>Mount a bucket or a repository when the Job starts. What a sandbox writes to the bucket stays after the Job ends.</dd></div>
     <div><dt>Open a web port</dt><dd>Reach a server that runs in the sandbox through the Job's address, with the sandbox's own token.</dd></div>
     <div><dt>Use a GPU</dt><dd>PyTorch computes at full speed on T4 and A10G. For now without copies, and with one sandbox per GPU for untrusted code.</dd></div>
+    <div><dt>Run Docker inside</dt><dd>Compose with a database and a web server works in one sandbox, and its containers obey the same network rules. For now it is an expert setting.</dd></div>
     <div><dt>Set limits that hold</dt><dd>Memory, processors, disk and process count per sandbox. A greedy sandbox ends alone, the others go on.</dd></div>
     <div><dt>Know why it stopped</dt><dd>“python was killed using 514 MB; the sandbox may use 512 MB”, instead of a lost connection.</dd></div>
   </dl>

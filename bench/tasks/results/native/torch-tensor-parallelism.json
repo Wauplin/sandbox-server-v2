@@ -1,0 +1,33 @@
+{
+ "task": "torch-tensor-parallelism",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.006
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 80.016
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_parallel_linear_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_column_parallel_linear",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_row_parallel_linear",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af952b24e6835cb605afd",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:29Z",
+ "workdir": "/app"
+}

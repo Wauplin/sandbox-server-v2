@@ -1,0 +1,37 @@
+{
+ "task": "tune-mjcf",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.01
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 26.835
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_model_ref_unchanged",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_tuned_model_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_correctness",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_model_speed",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af9a0b24e6835cb605bba",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:29Z",
+ "workdir": "/app"
+}

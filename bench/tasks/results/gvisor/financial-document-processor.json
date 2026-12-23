@@ -1,0 +1,52 @@
+{
+ "task": "financial-document-processor",
+ "setting": "gvisor",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 57.637
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 12.365
+ },
+ "boot_ms": 59,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_directories_created",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_invoices_moved_correctly",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_other_documents_moved_correctly",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_summary_csv_exists",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_summary_csv_structure",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_summary_csv_content",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_original_documents_dir_empty",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "job": "6b2af644b24e6835cb60531e",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:15Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

@@ -1,0 +1,45 @@
+{
+ "task": "custom-memory-heap-crash",
+ "setting": "native",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 4.099
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 22.094
+ },
+ "tests": [
+  {
+   "name": "test_outputs.py::test_protected_files_not_modified",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_program_compiles_debug",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_program_compiles_release",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_debug_build_runs_without_crash",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_release_build_runs_without_crash",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_no_memory_leaks_with_valgrind",
+   "status": "passed"
+  }
+ ],
+ "job": "6b2af700b24e6835cb605576",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:18Z",
+ "workdir": "/app"
+}

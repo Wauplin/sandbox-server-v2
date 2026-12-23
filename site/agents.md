@@ -64,7 +64,7 @@ You need a Hugging Face login that may run Jobs (`HF_TOKEN`, or the one saved by
 
 ```bash
 pip install ./client                              # Python 3.10+, no dependency
-export SBX_DIST=Wauplin/sbx2-dev/v0.1             # bucket holding the server's build; must be readable by you
+export SBX_DIST=Wauplin/sbx2-dev/v0.2             # bucket holding the server's build; must be readable by you
 
 sbx create ubuntu:24.04 --flavor cpu-basic        # a dedicated Job; prints <job>/<sandbox>
 sbx exec <job>/<sandbox> 'apt-get update -q && apt-get install -yq sudo && id'
@@ -97,6 +97,10 @@ with Pool(per_host=8, max_hosts=4, flavor="cpu-upgrade") as pool:
     copies = box.fork(4)
 ```
 
+Volumes belong to the Job: `volumes=[{"type": "bucket", "source": "me/results", "mountPath": "/out", "readOnly": False}]` in `Sandbox.create` or `Pool`. Every sandbox of the Job sees them, unless created with `volumes=False`. What is written there outlives the Job.
+
+**Docker inside a sandbox** (opt-in): start the host with `server_env={"SBX_RUNSC_FLAGS": "--ignore-cgroups --net-raw --tx-checksum-offload --allow-packet-socket-write"}`, then set Docker up as in `bench/tasks/extra/docker-compose/solution/solve.sh`. Images live in memory. The network rules cover the containers. See `docs/COMPAT.md`.
+
 ### Harbor
 ```bash
 PYTHONPATH=client:integrations/harbor harbor run -d terminal-bench@2.0 -a oracle -n 32 \
@@ -109,15 +113,15 @@ One port, behind the Jobs proxy. `X-Sandbox-Token` holds the host token, or a sa
 | Call | |
 |---|---|
 | `GET /health` | version and uptime, no token needed |
-| `POST /v2/sandboxes` | `{image, env, workdir, user, network, snapshot, name, memory_mb, cpus, disk_mb, max_pids, gpu}`, all optional. Without `image`: the Job's own. A long image download answers 202 `{creation}` |
+| `POST /v2/sandboxes` | `{image, env, workdir, user, network, snapshot, name, memory_mb, cpus, disk_mb, max_pids, gpu, volumes, key}`, all optional. `key` (16 to 64 hex digits) names the creation, so that a repeated request is the same one. Without `image`: the Job's own. `volumes: false` hides the Job's volumes. A long image download answers 202 `{creation}` |
 | `GET /v2/creations/{cid}` | waits for that creation; 202 again while it goes on |
 | `GET /v2/sandboxes`, `GET` or `DELETE /v2/sandboxes/{id}` | |
-| `POST …/exec` | `{cmd, env, cwd, user, timeout, stdin, open_stdin, tty, background, tag}`. `cmd`: a string for `sh -c`, or a list. The answer is a stream of frames |
+| `POST …/exec` | `{cmd, env, cwd, user, timeout, stdin, open_stdin, tty, background, tag, id}`. `id` works like `key`. `cmd`: a string for `sh -c`, or a list. The answer is a stream of frames |
 | `GET …/processes`, `GET …/processes/{pid}` | |
 | `GET …/processes/{pid}/output?offset=` | the same stream from a byte offset, to go on after a lost connection |
 | `POST …/processes/{pid}/stdin?close=`, `POST …/processes/{pid}/kill?signal=` | |
 | `POST …/services` | starts a program that stays alive in snapshots |
-| `POST …/snapshot` | returns `{id}`, for `snapshot` in a new sandbox on the same host |
+| `POST …/snapshot`, `DELETE /v2/snapshots/{id}` | returns `{id}`, for `snapshot` in a new sandbox on the same host. Host token only |
 | `PUT …/network` | `{"mode": "all" \| "none" \| "allow", "allow": ["host", "*.host", "10.0.0.0/8", "host:port"]}`. Host token only |
 | `…/files/{read,list,stat,tar}` (GET), `…/files/{write,untar}` (PUT), `…/files/{mkdir,delete}` (POST) | `?path=`; `read` and `write` take `offset` |
 | `/v2/sandboxes/{id}/ports/{port}/{path}` | an HTTP server inside the sandbox |
@@ -129,8 +133,8 @@ Needs Go 1.27, git, curl, bzip2 and the `hf` command for the upload. About a min
 
 ```bash
 gvisor/build.sh /tmp/gv                                    # pinned gVisor + gvisor/patches, helpers from the official release
-SBX_BUCKET=<user>/<bucket> scripts/dist.sh v0.1 /tmp/gv    # builds sbxd, uploads all to <bucket>/v0.1
-export SBX_DIST=<user>/<bucket>/v0.1
+SBX_BUCKET=<user>/<bucket> scripts/dist.sh v0.2 /tmp/gv    # builds sbxd, uploads all to <bucket>/v0.2
+export SBX_DIST=<user>/<bucket>/v0.2
 ```
 Jobs mount that folder read-only. Use a new version for each build: running clients start Jobs from it.
 
@@ -176,7 +180,7 @@ HF Job container
 - **Pooled**: the root file system is an image pulled once per host and shared read-only. The Job's own image only needs `/bin/sh`.
 
 ## Life of a sandbox
-1. The client starts a Job with the server's build mounted from a bucket. The command copies it (83 MB, 1 s) and runs `sbxd`. The client polls `/health`.
+1. The client starts a Job with the server's build mounted from a bucket. The command copies it (83 MB, 1 s) and runs `sbxd`. As the Job's first process it starts itself again as a child and only reaps orphans. The client polls `/health`.
 2. `POST /v2/sandboxes`: pull the image if needed, hard-link its files, write the OCI bundle, start the gateway, `runsc run`. The first process is `guest init`.
 3. `POST …/exec`: the server runs `runsc exec … guest exec`, which sets the user, folder and environment, then starts the command in its own session. Output goes to a log on the host, then to the client.
 4. Timeout and kill stop the process and what descends from it, found by parent, process group and session. A program that detaches completely (new session, and its parent gone) escapes this and lives until the sandbox ends.
@@ -197,6 +201,7 @@ HF Job container
 | `SBX_CAPACITY` | 64 | sandboxes at once. 8 or fewer: a larger file cache per sandbox |
 | `SBX_IDLE_TIMEOUT` | 0 (never) | seconds |
 | `SBX_IMAGE`, `SBX_VOLUMES` | | name of the Job's image; its mounts to show in sandboxes |
+| `SBX_IMAGE_CACHE_MB` | 30720 | disk budget of pulled images; the least recently used ones that no sandbox or snapshot holds are deleted |
 | `SBX_STATE`, `SBX_GVISOR`, `SBX_GUEST` | `/.sbx`, `/.sbx/bin/gvisor`, `/.sbx-guest/guest` | paths |
 | `SBX_RUNSC_FLAGS` | `--ignore-cgroups --net-raw --tx-checksum-offload` | |
 
@@ -303,12 +308,117 @@ So: **one GPU sandbox per GPU Job** for users who do not trust each other. Sever
 - Mode all reaches every public service with the Job's IP, this Job's own public URL included (its token protects it). Private and link-local addresses are refused, but for the Hub's.
 - IPv4 only; no QUIC or UDP to allowed hosts; at most 1024 connections, up to 2 MB of the gateway's memory each; no bandwidth limit.
 
+**Load on the server** (independent review, `experiments/review/`; regression tests in `tests/test_robust.py`)
+- Bounded: kept output (2 GB per sandbox, or its disk limit if smaller), what the helper prints, snapshots (10 GB per host), images (30 GB per host), gateway buffers (small ones from the 65th connection on).
+- Not bounded: the sum of the disk limits of all sandboxes. A Job has 50 GB on a small flavor, so set `disk_mb` in crowded pools. The guard against memory exhaustion looks at sandboxes, and can end one while the memory is held by the gateway for another.
+- An out-of-memory kill is reported on every command of that sandbox that fails around that time.
+- The client bounds what it accepts from a sandbox: output kept in memory, sizes of reads and downloads. Links that point out of a downloaded folder are left out.
+- The helper is a file of the sandbox. A sandbox that replaces it only hurts its own file calls: timeouts and kills are finished from outside.
+
+**Volumes:** every sandbox of a Job gets the Job's volumes, with write access unless the volume is read-only, and as root. In a pool of strangers, mount none or create sandboxes with `volumes: false`.
+
 **For both:** a writable volume and an allowed host are ways to move data out.
 
 ---
 
 <!-- docs/COMPAT.md -->
-# Compatibility (being written)
+# Compatibility: terminal-bench 2 and what Harbor needs
+
+2026-12-23. Reference solution, then verifier, for all 89 tasks of terminal-bench 2 (commit `2fd12b8`), with the paths, environment and time limits of Harbor 0.31's oracle agent. No model involved. One cpu-upgrade Job per task and setting, one run unless stated otherwise.
+
+| Setting | What runs | Pass |
+|---|---|---|
+| `native` | root of the Job | **81 / 89** |
+| `sbx` | hardened gVisor (`--nested`), our gateway, the daemon's flags; build `dev/gvisor` of 22:50 UTC | **79 / 89** |
+| `gvisor` | first working build (`gv1`), the Job's own network (`--network=host`) | 77 / 89 |
+
+- **No task fails in `sbx` for lack of root, a system call or a device.** The two lost tasks, `compile-compcert` and `schemelike-metacircular-eval`, run out of time.
+- 8 tasks fail in all three settings. Two of them only have a broken verifier; with it repaired they pass in `native` and `sbx`, not in `gvisor`.
+- The 14 `apt` tasks of the v1 pull request: 13 pass in every setting, including the three that need several users (`configure-git-webserver`, `git-multibranch`, `mailman`). `build-pmars` fails everywhere. `crack-7z-hash`, which failed as root in that pull request, passes.
+- Wall time, `sbx` against `native`, on the 79 tasks that pass in both: median 1.37x, p90 1.91x, max 3.44x (`log-summary-date-ranges`). Different Jobs, single runs.
+
+The runner starts gVisor itself: it does not go through `sbxd`, its client or Harbor. Those are covered by the full Harbor runs in `JOURNAL.md`. v0.2 was not run here.
+
+## Passes natively, fails in a sandbox
+
+| Task | `gvisor` | `sbx` | Cause |
+|---|---|---|---|
+| `compile-compcert` | fail | fail | **Time.** Native 1654 s, limit 2400 s; both sandboxes were stopped at 2400 s while still compiling Coq files. A repeat with a tripled limit was cut after about 44 minutes, still running, so the real duration is unknown. |
+| `schemelike-metacircular-eval` | fail | fail | **Time**, slow `mmap`/`munmap`, see below |
+| `portfolio-optimization` | fail | pass | **Edge.** It wants C at least 1.2x faster than Python. `native` 5 of 5 runs, `sbx` 3 of 5, build v0.1 4 of 4. The misses are 1.05x to 1.16x. |
+| `install-windows-3.11` | fail | pass | **`--network=host` only**, see below |
+
+**`schemelike-metacircular-eval`.** The test gives each program 60 s. CPython gives back and asks again for a 16 KB block when recursion crosses its edge: 13,975 `mmap` and 13,952 `munmap` for a program of 0.9 s (3.7 s in gVisor). One such pair with four touched pages costs 24 µs natively and 224 µs in `gv1`. Malloc settings and other platform flags do not help. Patch 0006 (build v0.1) makes it cheaper: 62 of 63 cases pass instead of 61, the last one still over 60 s. `native` passes in 170 s, v0.1 needs 361 s.
+
+**`install-windows-3.11`, `qemu-startup`, `qemu-alpine-ssh`.** QEMU works in gVisor, by emulation (there is no `/dev/kvm` in the Job either).
+- With `--network=host`, gVisor's `recvmsg` refuses the flag `MSG_CMSG_CLOEXEC` on TCP sockets with EINVAL (`allowedRecvMsgFlags`, `hostinet/socket.go`). QEMU passes it on every read and drops the connection. Seen in a system call trace for its telnet console. For the VNC screen of the Windows task we only saw the same "connection reset", so there the cause is inferred.
+- With gVisor's own network stack, which our gateway and so `sbxd` and Harbor use, the flag is accepted. That is why the task passes there, and in `sbx` (dev and v0.1). Never offer `--network=host`.
+- Alpine boots to its login prompt in 72 s natively and 144 s in gVisor.
+- First runs of the Windows task failed in all settings, `native` included, through our runner: its first process did not reap, and the test found a dead QEMU. Fixed, then run again. One native repeat was also cancelled by something we did not identify; the next one passed.
+
+## Fails natively too (not a sandbox problem)
+
+| Task | Reason |
+|---|---|
+| `build-pmars` | wants `dpkg-dev` 1.22.21, no longer in the archive |
+| `make-doom-for-mips` | Debian packages answer 404, so `clang` is missing |
+| `mcmc-sampling-stan` | R package RcppParallel now needs `cmake`, so rstan does not install |
+| `rstan-to-pystan` | `pkg_resources` is gone from setuptools |
+| `build-cython-ext` | one of the 18 tests of the library itself fails |
+| `protein-assembly` | the solution's solver finds no valid sequence |
+| `qemu-startup`, `qemu-alpine-ssh` | the verifier cannot install `curl` (404). With `repair-qemu.sh` in all settings: `native` pass, `sbx` pass, `gvisor` fail |
+
+## Reading other runs
+- **`query-optimize` depends on the version of the task.** Harbor's `terminal-bench@2.0` pins commit `69671fb`, with a 900 s verifier limit; the commit used here allows 1800 s. The verifier takes 868 s natively, 1082 s in `sbx`, 958 s with v0.1. So it passes here and times out in Harbor's run `full4`.
+- `git-multibranch`: the solution stops at `tmux: command not found` (exit code 127) in every setting, and the verifier passes anyway.
+- `hf-model-inference`: the solution waits 5 s for its server. In both sandboxes that is too short (exit code 1), and the verifier passes.
+
+## Real limits
+- **Many processes, many small mappings.** `gv1` against native on one Job: starting `/bin/true` 6.8 ms vs 1.0, starting Python 41 ms vs 14, first touch of a page 11.6 µs vs 4.3. Large builds lose the most. Tasks with a limit less than about twice their native time are at risk: give a time multiplier, or a faster flavor.
+- **Memory and disk** show the node unless a limit is set (`free`: 505 GB; `df`: 8 EB). The daemon's limits fix both.
+- The kernel calls itself `4.19.0-gvisor`.
+- iptables: only the legacy interface, and `SNAT` with `-o` or `-s` is refused. `MASQUERADE` works, which is what Docker uses.
+
+## What Harbor needs
+
+| Need | State | Evidence |
+|---|---|---|
+| Per-command `user`, by name or uid, with its groups and `HOME` | works | `extra/users-tmux`, passes in `native` and `sbx` |
+| tmux as terminus-2 drives it: `wait`, 1500 lines of scrollback, Ctrl-C, resize, asciinema | works | same |
+| Processes that outlive their command (`nohup`, `setsid`) | works | same |
+| Docker Compose tasks | **work inside one sandbox**, with one more flag | `extra/docker-compose` |
+| Network rules per phase | gateway changes them live | `JOURNAL.md`, not tested here |
+| GPU | works | `JOURNAL.md`, not tested here |
+
+**Docker in a sandbox.** Docker 29.1 and Compose build an image (`apk`, `pip`), then run three services: Postgres with a health check, nginx, and the main one. Names between containers, a published port, HTTPS to the internet, a non-root user, `compose cp` and `compose stop` all pass (73 s, installation of Docker included). On the Job itself Docker cannot run, as mounts are refused. It needs:
+- `--allow-packet-socket-write` for runsc. **The daemon does not set it**; without it the default bridge fails with "failed to advertise addresses". It lets the sandbox write raw packets, but only on its own link, which ends in our gateway. That argument was not tested as an attack.
+- the daemon's full capabilities, `--net-raw`, `iptables-legacy`, a tmpfs on `/var/lib/docker`, and cgroup v1 mounts (`solution/solve.sh` does all of it). Images then live in memory.
+
+One sandbox per service would need links between sandboxes, which the gateway does not have. Docker inside is simpler, and the network rules then cover all services together. **Also through `sbxd` v0.2** (`experiments/docker_compose.py`, flag given in `SBX_RUNSC_FLAGS`): the same 7 checks pass in 70 s, and containers follow the network rules as they change (allow pypi.org only, none, all; another name on an allowed address is refused). Not tested: a real Harbor compose task, several at once, snapshots with Docker running.
+
+**What the API must offer**
+1. Exec: argv, `cwd`, `env`, `user` (name or uid), no default time limit, separate stdout, stderr and exit code, and a clear difference between "timed out", "killed" and "sandbox died".
+2. A first process that reaps, and background processes that survive their command.
+3. Files and folders in both directions, as root, whatever the command user; large ones in parts.
+4. The image's `WORKDIR`, `ENV` and `USER`, with an override of each; root on request for images that default to another user.
+5. `PUT network` while running (all, none, allowlist with names, wildcards, addresses and ranges), which Harbor calls between phases.
+6. CPU, memory and disk per sandbox, visible inside.
+7. A hostname that resolves (`/etc/hosts`), a real `/dev/shm`, `/tmp` on the root file system.
+8. For compose: an option for the flag above and a Docker-ready image; then Harbor's `DinDComposeOps` maps on exec and files.
+
+The Harbor plug-in already uses 1, 3 and 5. It does not declare `docker_compose`, `gpus` or resource limits yet.
+
+## Reproduce
+```bash
+git clone https://github.com/laude-institute/terminal-bench-2 tb2      # needs huggingface_hub, hf, Go
+python bench/tasks/run.py --tb2 tb2 --prepare --all                    # keeps existing results; --force repeats
+python bench/tasks/run.py --tb2 tb2 -s native sbx -t qemu-startup qemu-alpine-ssh \
+    --before-tests bench/tasks/repair-qemu.sh --results bench/tasks/results/repaired
+python bench/tasks/run.py --tb2 bench/tasks/extra --prepare -s sbx -t docker-compose \
+    --add-flags=--allow-packet-socket-write --results bench/tasks/results/extra
+python bench/tasks/run.py --summary
+```
+`results/<setting>/<task>.json` holds the tables above, with Job id, flags and build. `results/repeats` and `results/v0.1` are the repeats, `probes/` the scripts for QEMU and `mmap` (`cat lib.sh x.sh` is already done in each). `sbx` in `run.py` now points at `v0.1/gvisor`.
 
 ---
 
@@ -539,15 +649,85 @@ Hardened build (patches 0001-0003, `--nested`), file-backed overlay, 5 repetitio
 - `git-multibranch` oracle exits 127 because the task's own script calls `tmux`, absent from its image. It passes.
 - `schemelike-metacircular-eval` fails on time, although it prints a mismatch: the test drops the "TIMEOUT" of its third run and compares an empty text. Cause: CPython maps and unmaps a 16 KB stack chunk each time a deep recursion crosses its edge. mmap + munmap: 4.8 µs native, 48-59 µs here. The program: 28 s native, more than 130 s here.
 
+## 2026-12-23 · terminal-bench 2 through Harbor, first full run (build `lead`, before patch 0005 and pollable creation)
+75 of 89 pass, 41 minutes, 32 at once, 4 per cpu-upgrade Job. Fixed since: `mteb-leaderboard` (create request timed out), `path-tracing-reverse` (hard link out of `/tmp`). Lost on time: `compile-compcert` (agent limit 2400 s; the solution takes 1660 s on a plain Job), `query-optimize` (verifier limit 900 s), `schemelike-metacircular-eval`, `portfolio-optimization` (compares two speeds; it passed in the second run, so it is at the edge). The other 8 also fail on a plain Job.
+
+## 2026-12-23 · Eviction in the image cache (`internal/images/evict.go`)
+- Rule: the cache (layers, rootfs, work in progress, evicted files not deleted yet) stays under a budget, 30 GiB by default, `SBX_IMAGE_CACHE_MB` to change it. Space is claimed before it is written; short of room, layers without an image go first, then the images used least recently. **Not** a reserve of free space: `df` in a Job shows the node's disk (1.5-1.7 TB, 380-510 GB free), not the Job's 50 GB.
+- A hold is a shared flock on the image's directory, taken by `Pull`, one per sandbox and per snapshot. The kernel drops it with its process, and other processes see it. A pull that finds no room fails with "image cache is full … in use".
+- Jobs on cpu-basic, a live sandbox and a snapshot while 7 other images cycle. Largest `du` under the cache lock: 957 MiB of 1000 (234 samples, two rounds), 1511 of 1600 (189, one round). Live sandbox and forks intact, evicted images come back. Three held images hash the same before and after pressure.
+- First runs went **over**: 1101 of 1000. XFS allocates far ahead of a file that grows (150-200 MB more than its data). Setting the size before writing fixed it (gap now 93-117 MiB, which includes rounding small files up to blocks).
+- Two false alarms: plain `du` counts files twice while they are renamed or unlinked; `find | xargs cat` fails on names with spaces (chess-best-move), also without eviction.
+- Warm create, server side, p50 / max, one Job each: 34.0 / 40.1 ms before, 32.5 / 48.7 after; while other images are pulled (and evicted, after) 40.3 / 126 before, 35.3 / 83 after. No measurable cost.
+- Limits: writes of sandboxes, snapshots and the Job itself are not in the budget. Snapshots cannot be deleted, so they hold their image until the host ends; a dead sandbox holds its own until it is deleted. While it is extracted an image counts ~10 KB per file, so python:3.12 is refused at 1000 MiB. Two pulls that only fit one at a time may both fail. An evicted image costs a registry pull again. The scripts of these runs are not in the repo.
+
+## 2026-12-23 · Independent review of server and client (`experiments/review/`: scripts and logs)
+An agent that had not written the code attacked it. The sandbox boundary, tokens and network policy held; the server and client did not. Reproduced on Jobs, then fixed (`tests/test_robust.py`):
+- A sandbox that replaces the helper and floods stderr took the server to 15 GB and got the Job killed. Now only the end of its output is kept, with a deadline.
+- `sbxd` was the Job's first process and reaped no orphans: about 14 zombies per sandbox, no more forks after about 580 sandboxes. Now a parent process reaps. 700 create/exec/kill cycles, 12 at once: 36 s, no failure.
+- Our claim that a cut connection resumes was only half true: `http.client.IncompleteRead` is not an `OSError`, so `run()` failed on it. Also fixed: cut downloads looked complete, downloads through a link stopped at 16 MB.
+- Forks lost their limits; logs, `/etc/hosts` and snapshots escaped the disk limit; abandoned requests never ended; repeated requests ran twice; the pool kept using a dead host; `sbx ls` offline forgot all hosts; Harbor could deadlock with more than about 30 tasks waiting.
+- `/etc/hosts`, `hostname` and `resolv.conf` are no longer bind mounts: the helper writes them at start, so they are ordinary files that forks keep. Cost: one more `runsc exec` per creation.
+- **What the Jobs proxy says when a Job is over:** `400: The endpoint is paused, ask a maintainer to restart it`. The "400: Your endpoint is in error" of the v1 reports has the same shape: probably a Job that ended, not a sandbox that failed. The client now recognises answers that are not `sbxd`'s and adds the Job's status.
+- `df` in a Job shows the disk of the node (1.5 TB), not the Job's 50 GB: budgets, not free space, must be the rule.
+
+## 2026-12-23 · terminal-bench 2 through Harbor, second full run (patch 0005, before the review fixes)
+78 of 89, 40 minutes. 8 fail on a plain Job too. 3 lose on time only: `compile-compcert`, `query-optimize`, `schemelike-metacircular-eval`.
+
+## 2026-12-23 · Cheaper mmap and munmap (patch 0006, `experiments/mmap/`)
+- A small mmap or munmap runs in the stub process: 10-19 µs each, no slow fallback involved. Freed pages were also punched out of the memory file at once, so each touch was a new host page fault.
+- Patch: freed pages stay recyclable for up to 5 ms or 8 MB (zeroed before reuse, released before a checkpoint); writable anonymous mappings up to 64 KB are committed and mapped in one call. munmap stays synchronous: an access after it still faults. `stress.c` checks zeroed pages, faults on other threads and copy-on-write, and catches both bugs planted on purpose.
+- cpu-upgrade: 16 KB mapped, 4 pages touched, 128 → 52 µs (native 15). The recursion program of `schemelike-metacircular-eval`: 114-159 s → 53-96 s (native 27-33). Untouched pairs do not change (49 µs).
+- Old and new build in turn on one Job, 3 rounds (`results/patch6-ab.*`): fork 5-8% faster, exec about 4%, compile and pip within noise. The author's earlier hint of a slowdown on compile and pip did not come back, also on cpu-performance.
+- Not shipped: a polling syscall thread (untouched pair 30-44 µs, but the program only 54 → 50 s, and one more system call in the stub's filter); replacing copy-on-write mappings in one call (noise). Upstream describes the cost in gvisor issue 18453; its prototype leaves unmapped memory readable for about 2 s, which we do not accept.
+- Side effect: small mappings use memory even if never touched. Not checked: gVisor's own syscall tests, a crowded host.
+
+## 2026-12-23 · Build v0.1 (clean checkout, patches 0001-0006, review fixes, image budget)
+- `tests/run.sh`: 7 of 7 files pass, each on its own Job, GPU included. Go tests pass.
+- `bench/product` (p50, cpu-basic / cpu-upgrade; round trip 117 / 116 ms): warm create 165 / 179 (46 / 62 on the host; it was 231 / 253 with a registry request per create), exec 158 / 158, snapshot 124 / 127, restore 170 / 167 ms, 20 creates at once 1.3 / 0.8 s. Host ready: 22 / 18 s this time, against 5 s earlier in the evening; all of the difference is Job scheduling.
+- `bench/isolation` (`results/v0.1.*`, 3 repetitions between two native runs).
+
+## 2026-12-23 · The Harbor plug-in starved its own tasks
+It used `asyncio.to_thread`, which has CPUs + 4 threads: 12 on the laptop that ran the benchmark, for 32 tasks. A long command holds its thread, so other tasks waited for one while their own time limits went on. Seen in a third full run (stopped, not counted): one task sat 7 minutes in "Collecting artifacts". **The first two full runs had this flaw as well, so their time-outs are not a fair measure of the sandbox.** Now the plug-in has its own threads.
+
+## 2026-12-23 · Second independent review, and v0.2 (`experiments/review2/`)
+Another agent checked the fixes and what the first one had skipped: about 30 hostile images, volumes, races, the client. Again no way out of a sandbox and no harm to a neighbour. Fixed in v0.2, with tests (`test_client.py` needs no Job, `test_robust2.py`, `test_volumes.py`):
+- **Writes to a volume of the Job were lost without an error**: they went to the sandbox's private layer, and pooled images did not see the volume at all. Volumes are now mounts of the sandbox, so writes reach the bucket. `volumes=False` hides them.
+- `kill()` just after `start()` answered 204 and did nothing: 66 of 72 processes went on, on a busy host. It now waits for the pid, and insists.
+- Downloading a link to a directory gave an empty folder. A link that points out of the downloaded directory made the download fail half-way: it is now left out, with a warning, because following it later would read local files.
+- The client trusted sizes: 1 TB of zeros costs a sandbox nothing. Results keep 64 M characters per stream (`max_output`), reads 1 GB, downloads 16 GB (`max_bytes`). A folder goes through the disk, not memory.
+- A cut just after the exit frame lost the result; an `OSError` of an output callback (`sbx exec … yes | head`) was taken for a lost connection, without end; a pool with 3 dead hosts failed; `Pool.close()` stopped at the first error.
+- With `disk_mb` of 1024 or less, results vanished 5 minutes after their command. A handled TERM was reported as `killed`. A missing working directory is created, as Docker does. A user with a bad id in `/etc/passwd` became root.
+- Lesson: that agent copied the repo with `cp -r` through a symlink, so its "copy" was the real tree. Give each agent its own clone.
+- Not covered: loss of the machine under a Job, eviction under a real workload, reads of a FIFO (they wait for the client's 60 s limit).
+
+v0.2 on Jobs: 10 of 10 test files pass, GPU included. Product latency is the one of v0.1 within noise (`bench/product/results`, now v0.2; cpu-basic / cpu-upgrade): warm create 161 / 174 ms, exec 158 / 159, snapshot 123 / 134, restore 162 / 181, 20 at once 1.5 / 0.7 s, host ready 6.2 / 6.4 s. The isolation benchmark was not repeated: the gVisor build is the same.
+
+## 2026-12-23 · Compatibility report and Docker (`docs/COMPAT.md`)
+- 79 of 89 in the hardened build with our own runner, 81 natively. No failure for lack of a right. Median 1.37x the native time, p90 1.91x.
+- Docker Compose works inside a sandbox with `--allow-packet-socket-write` (`experiments/docker_compose.py`, through `sbxd` v0.2), and containers follow live network rules. It stays off by default: raw packets only reach our gateway, but nobody attacked it with them.
+
 ---
 
 <!-- docs/LEDGER.md -->
 # Ledger: agents, tokens, cost
 
-| # | Agent | Model | Task | Tokens | Tool calls | Duration |
-|---|---|---|---|---|---|---|
-| 0 | lead | Opus 5.6 | direction, spike, daemon, client | (session) | | |
-| 1 | images | Opus 5.6 medium | registry → rootfs, cache, benchmarks | 213,958 | 35 | 28m56s |
-| 2 | network gateway | Opus 5.6 medium | userspace gateway, policy, link patch | 290,213 | 46 | 35m59s |
-| 3 | hardening, limits, GPU | Opus 5.6 medium | patches 0003 and 0004, SECURITY.md, nvproxy | 186,466 | 74 | 44m20s |
-| 4 | alternatives and benchmarks | Opus 5.6 medium | QEMU, UML, proot, root + Landlock, gVisor tuning | 231,295 | 66 | 59m05s |
+One lead and nine subagents, all Opus 5.6 (medium effort for the subagents), 22 and 23 December 2026. Exact counts from the session transcripts (`scripts/agentcost.py`).
+
+| # | Agent | Task | Model calls | Tokens written | New input | Read from cache | List price |
+|---|---|---|---|---|---|---|---|
+| 0 | lead | direction, server, client, tests, Harbor runs, site | 142 | 283,784 | 0.97 M | 33.0 M | $20.04 |
+| 1 | images | registry → rootfs, cache, benchmarks | 30 | 99,114 | 0.21 M | 3.8 M | $3.76 |
+| 2 | network gateway | userspace gateway, policy, link patch | 37 | 96,089 | 0.29 M | 7.0 M | $4.76 |
+| 3 | hardening, limits, GPU | patches 0003 and 0004, SECURITY.md, nvproxy | 53 | 122,211 | 0.53 M | 9.5 M | $7.00 |
+| 4 | alternatives and benchmarks | QEMU, UML, proot, root + Landlock, gVisor tuning | 58 | 73,070 | 0.22 M | 8.7 M | $4.32 |
+| 5 | terminal-bench compatibility | every task, plain Job against sandbox; Docker | 62 | 75,457 | 3.14 M | 10.5 M | $19.32 |
+| 6 | independent review | attack server, client, pool | 16 | 55,205 | 0.19 M | 2.3 M | $2.53 |
+| 7 | image cache eviction | disk budget, holds | 20 | 48,779 | 0.17 M | 2.6 M | $2.34 |
+| 8 | memory mapping cost | profile, patch 0006, stress test | 43 | 78,458 | 0.31 M | 9.1 M | $4.93 |
+| 9 | second review | check the fixes; images, volumes, races, client | 15 | 42,586 | 0.23 M | 2.5 M | $2.50 |
+| | **all**, before the last steps of the lead | | 476 | 974,753 | 6.26 M | 88.8 M | **$71.49** |
+
+- **List price** is what the API would charge. The work ran on a subscription: it took about 5 points of its weekly quota (23% → 28%).
+- Agent 5 cost as much as the lead because it waited for long Jobs: each wake-up after more than 5 minutes sent its whole context again. For such waits, let the lead wait and resume the agent once.
+- **Jobs:** see the end of this file (`scripts/jobcost.py`).

@@ -1,0 +1,30 @@
+{
+ "task": "schemelike-metacircular-eval",
+ "setting": "gvisor",
+ "pass": false,
+ "reward": "0",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.032
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 474.432
+ },
+ "boot_ms": 65,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_interp",
+   "status": "failed",
+   "message": "\n                if direct_err == \"TIMEOUT\" or eval_err == \"TIMEOUT\":\n                    print(\"FAILED: Timeout\")\n                    failed += 1\n                elif direct_code != 0 and direct_code != -1:\n                    print(f\"FAILED: Direct execution failed with code {direct_code}\")\n                    failed += 1\n                else:\n                    match, message = compare_outputs(direct_out, eval_out, test_file)\n                    match2, message2 = compare_outputs(direct_out, eval2_out, test_file)\n                    match = match and match2\n    \n                    if match:\n                        print(f\"PASSED: {message}\")\n                        passed += 1\n                    else:\n                        print(f\"FAILED: {message}\")\n                        failed += 1\n    \n                # Clean up temp directories\n                shutil.rmtree(direct_dir, ignore_errors=True)\n                shutil.rmtree(eval_dir, ignore_errors=True)\n    \n        print(\"\\n\" + \"=\" * 50)\n        print(f\"Summary: {passed} passed, {failed} failed out of {passed + failed} tests\")\n    \n>       assert failed == 0\nE       assert 2 == 0\n\n/tests/test_outputs.py:220: AssertionError"
+  }
+ ],
+ "runsc_flags": "--TESTONLY-unsafe-nonroot --ignore-cgroups --network=host --overlay2=root:dir=/opt/tb/overlay --allow-suid",
+ "verify_tail": "\nTesting: /tests/test/memoization.scm\n----------------------------------------\ntakes 1.1072468757629395\nPASSED: OK\n\nTesting: /tests/test/mutual_recursion.scm\n----------------------------------------\ntakes 10.09477710723877\nPASSED: OK\n\nTesting: /tests/test/nested_defines.scm\n----------------------------------------\ntakes 0.4162883758544922\nPASSED: OK\n\nTesting: /tests/test/oeis_sequences.scm\n----------------------------------------\ntakes 20.73172926902771\nPASSED: OK\n\nTesting: /tests/test/oeis_sequences2.scm\n----------------------------------------\ntakes 9.040874242782593\nPASSED: OK\n\nTesting: /tests/test/oeis_sequences3.scm\n----------------------------------------\ntakes 19.67757534980774\nPASSED: OK\n\nTesting: /tests/test/recursive_structures.scm\n----------------------------------------\ntakes 1.8427746295928955\nPASSED: OK\n\nTesting: /tests/test/test_read.scm\n----------------------------------------\ntakes 0.09312295913696289\nPASSED: OK\n\nTesting: /tests/test/variadic_functions.scm\n----------------------------------------\ntakes 1.2442975044250488\nPASSED: OK\n\nTesting: /tests/test/y_combinator.scm\n----------------------------------------\ntakes 2.481276750564575\nPASSED: OK\n\n==================================================\nSummary: 61 passed, 2 failed out of 63 tests\n=========================== short test summary info ============================\nFAILED ../tests/test_outputs.py::test_interp - assert 2 == 0\n======================== 1 failed in 463.25s (0:07:43) =========================\n",
+ "job": "6b2af91cb24e6835cb605a82",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T22:35Z",
+ "workdir": "/app",
+ "build": "gv1"
+}

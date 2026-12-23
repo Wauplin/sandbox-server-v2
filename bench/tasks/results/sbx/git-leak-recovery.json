@@ -1,0 +1,44 @@
+{
+ "task": "git-leak-recovery",
+ "setting": "sbx",
+ "pass": true,
+ "reward": "1",
+ "solve": {
+  "rc": 0,
+  "seconds": 0.343
+ },
+ "verify": {
+  "rc": 0,
+  "seconds": 13.202
+ },
+ "boot_ms": 383,
+ "tests": [
+  {
+   "name": "test_outputs.py::test_flag_file_exists_and_correct",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_no_secrets_in_commits",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_good_commits_preserved",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_no_secrets_in_unreachable_objects",
+   "status": "passed"
+  },
+  {
+   "name": "test_outputs.py::test_repository_contents_checksum",
+   "status": "passed"
+  }
+ ],
+ "runsc_flags": "--nested --allow-suid --nested-hide=/opt/tb --ignore-cgroups --net-raw --tx-checksum-offload --network=sandbox --network-proxy-path=/opt/tb/net.sock --overlay2=root:dir=/opt/tb/overlay --dcache=50000",
+ "job": "6b2b05331ba84414f28b75b8",
+ "flavor": "cpu-upgrade",
+ "multiplier": 1.0,
+ "date": "2026-12-22T23:18Z",
+ "workdir": "/app",
+ "build": "dev/gvisor, uploaded 2026-12-22 22:50 UTC"
+}
