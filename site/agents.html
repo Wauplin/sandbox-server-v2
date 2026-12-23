@@ -1405,12 +1405,12 @@ python bench/tasks/run.py --summary
 <tr>
 <td>0</td>
 <td>lead</td>
-<td>direction, server, client, tests, Harbor runs, site; then dated packages</td>
-<td>229</td>
-<td>395,832</td>
-<td>1.76 M</td>
-<td>51.2 M</td>
-<td>$32.22</td>
+<td>direction, server, client, tests, Harbor runs, site; then dated packages, v0.3, confirmation runs</td>
+<td>296</td>
+<td>460,630</td>
+<td>1.86 M</td>
+<td>71.0 M</td>
+<td>$38.29</td>
 </tr>
 <tr>
 <td>1</td>
@@ -1516,18 +1516,18 @@ python bench/tasks/run.py --summary
 <td></td>
 <td><strong>all</strong></td>
 <td></td>
-<td>643</td>
-<td>1,179,314</td>
-<td>7.56 M</td>
-<td>125.6 M</td>
-<td><strong>$91.74</strong></td>
+<td>712</td>
+<td>1,245,834</td>
+<td>7.73 M</td>
+<td>145.4 M</td>
+<td><strong>$98.25</strong></td>
 </tr>
 </tbody>
 </table>
 <ul>
-<li><strong>List price</strong> is what the API would charge. The work ran on a subscription: about 8 points of its weekly quota over the two requests (23% → 31%).</li>
+<li><strong>List price</strong> is what the API would charge. The work ran on a subscription: about 6 points of its weekly quota over the two requests (23% → 29%).</li>
 <li>Agent 5 cost as much as the lead because it waited for long Jobs: each wake-up after more than 5 minutes sent its whole context again. For such waits, let the lead wait and resume the agent once.</li>
-<li><strong>Jobs</strong> (<code>scripts/jobcost.py</code>), at the prices of <code>hf jobs hardware</code>: 881 Jobs, 49 hours, <strong>$9.06</strong>. The second request's Harbor and hardware sweeps added the cpu-performance and cpu-xl time.</li>
+<li><strong>Jobs</strong> (<code>scripts/jobcost.py</code>), at the prices of <code>hf jobs hardware</code>: 914 Jobs, 65 hours, <strong>$21.76</strong>. The second request's Harbor sweeps and the two full cpu-xl confirmation runs added the cpu-performance and cpu-xl time.</li>
 </ul>
 <table>
 <thead>
@@ -1541,9 +1541,9 @@ python bench/tasks/run.py --summary
 <tbody>
 <tr>
 <td>cpu-upgrade</td>
-<td>545</td>
-<td>40.1</td>
-<td>$1.20</td>
+<td>554</td>
+<td>43.8</td>
+<td>$1.31</td>
 </tr>
 <tr>
 <td>cpu-basic</td>
@@ -1552,16 +1552,16 @@ python bench/tasks/run.py --summary
 <td>$0.03</td>
 </tr>
 <tr>
+<td>cpu-xl</td>
+<td>32</td>
+<td>15.4</td>
+<td>$15.36</td>
+</tr>
+<tr>
 <td>cpu-performance</td>
 <td>12</td>
 <td>2.6</td>
 <td>$4.96</td>
-</tr>
-<tr>
-<td>cpu-xl</td>
-<td>8</td>
-<td>2.8</td>
-<td>$2.77</td>
 </tr>
 <tr>
 <td>t4-small</td>
