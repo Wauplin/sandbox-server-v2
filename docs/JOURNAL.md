@@ -338,3 +338,14 @@ Aim: `query-optimize`, `schemelike-metacircular-eval` and `compile-compcert` wit
 - Letting the stub's own threads call munmap: not tried. Guest code could then unmap parts of a stub process that is later reused for another process.
 - A first compile extract looked like a hang: it deleted `.vo` files before the OCaml step, so make proved everything again.
 - Not checked: cold disks, gVisor's own system call tests, other flavors, many large processes under huge pages for hours (fragmentation).
+
+## 2026-12-23 · Two full confirmation runs, and the right package date
+One "everything off" baseline and one "everything on", both on v0.3 (speed patches folded in), reference solutions, `bench/harbor/results/`.
+
+**base1** — cpu-upgrade, no options, default limits, no retries: **80 / 89**. The 9 losses: the 7 package-drift tasks, `protein-assembly` (broken at source), and `schemelike-metacircular-eval`. (compile-compcert, query-optimize, portfolio and bn-fit all happened to pass on that node set.)
+
+**green1** — cpu-xl, `per_host=1`, `packages=image`, `--max-retries 2`, `--timeout-multiplier 2`: **84 / 89**. It fixed the 7 drift tasks, `compile-compcert` (4800 s limit), `query-optimize` (1800 s verifier) and `portfolio`. But it **regressed three tasks that pass with live packages**: `count-dataset-tokens` (needs `transformers==4.56.0`), `filter-js-from-html` (`selenium==4.38.0`), `kv-store-grpc` (`pytest==8.4.2`). Cause: their solutions pin versions **newer than their own image's build date**, and `packages=image` rewinds the index to that too-early date.
+
+**Lesson — date the suite, not each image.** A single benchmark-era date (`packages="2025-10-31"`, terminal-bench 2's release) is late enough for every solution's pins (all three versions above download fine at that date) and early enough that the live archives had not yet dropped the old versions the drift tasks need. So for a whole benchmark, a fixed release date beats the per-image date; `packages="image"` is for reproducing one image in isolation. The corrected full run uses `2025-10-31` (green2).
+
+**`schemelike-metacircular-eval` stays an edge.** In green1 on a dedicated cpu-xl host it was 62/63 programs, `closures.scm` over its **in-test** 60 s (398 s total verifier). It passed on a different cpu-xl node earlier; it is a coin-flip against a hardcoded per-program limit that no harness lever can raise and that gVisor's mmap cost sits right at. With `protein-assembly` (impossible), these are the two the sandbox cannot pass reliably.
