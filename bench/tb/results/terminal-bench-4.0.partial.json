@@ -1,0 +1,168 @@
+{
+ "dataset": "terminal-bench-4.0 (partial, stopped on purpose)",
+ "note": "prototype native runner; most failures are Dockerfile-reader coverage gaps (uv-from-image on non-python bases, multi-stage, conda, COPY globs), not sandbox failures",
+ "passed": 4,
+ "reported": 16,
+ "results": [
+  {
+   "task": "biped-contact-dynamics",
+   "agent_base": "ubuntu:24.04@sha256:008173c23f95b170204355c12626cb5a965d779a7e1283b09e9cffbb1bf33ca3",
+   "error": "RuntimeError: [agent] RUN failed (127): cp \"$(command -v uv || command -v uv)\" /tmp/uv\n/bin/bash: line 1: cp: command not found\n",
+   "total_s": 59.8
+  },
+  {
+   "task": "cargo-flight-dispatch",
+   "agent_base": "python:3.13-slim-bookworm@sha256:2325bb286ec344af3e5898cc224b5844e2707ac6e26b1632516fd3edc84a5e26",
+   "agent_built_s": 10.7,
+   "solve_exit": 0,
+   "solve_reason": "exited",
+   "solve_s": 1.4,
+   "test_base": "python:3.13-slim-bookworm@sha256:2325bb286ec344af3e5898cc224b5844e2707ac6e26b1632516fd3edc84a5e26",
+   "test_built_s": 23.1,
+   "test_exit": 0,
+   "test_reason": "exited",
+   "reward": 1.0,
+   "passed": true,
+   "total_s": 64.7
+  },
+  {
+   "task": "data-anonymization",
+   "agent_base": "ubuntu:24.04@sha256:008173c23f95b170204355c12626cb5a965d779a7e1283b09e9cffbb1bf33ca3",
+   "error": "ValueError: agent: unsupported Dockerfile instruction FROM",
+   "total_s": 74.4
+  },
+  {
+   "task": "bun-sourcemap-leak",
+   "agent_base": "oven/bun:1.2.15-debian@sha256:fdc3d9dd3cfc15ed5097316e5e304a3c694677015c536456358d1320a8733b6d",
+   "agent_built_s": 27.5,
+   "solve_exit": 0,
+   "solve_reason": "exited",
+   "solve_s": 0.7,
+   "test_base": "oven/bun:1.2.15-debian@sha256:fdc3d9dd3cfc15ed5097316e5e304a3c694677015c536456358d1320a8733b6d",
+   "error": "RuntimeError: [test] RUN failed (127): pip install -q uv 2>/dev/null || pip install -q --break-system-packages uv\n/etc/profile: line 4: id: command not found\n/etc/profile: line 4: [: : integer expression expected\n/bin/bash: line 1: pip: command not found\n",
+   "total_s": 82.5
+  },
+  {
+   "task": "fin-saccr-rwa",
+   "agent_base": "python:3.11-slim@sha256:9a7765b36773a37061455b332f18e265e7f58f6fea9c419a550d2a8b0e9db834",
+   "agent_built_s": 8.4,
+   "solve_exit": 0,
+   "solve_reason": "exited",
+   "solve_s": 6.1,
+   "test_base": "python:3.12-slim-bookworm@sha256:392307d22300de8b5986851a12d9176dfc0fc073e65bf6523ebd7dcbeb23564e",
+   "test_built_s": 16.1,
+   "test_exit": 0,
+   "test_reason": "exited",
+   "reward": 1.0,
+   "passed": true,
+   "total_s": 43.5
+  },
+  {
+   "task": "distributed-dedup",
+   "agent_base": "eclipse-temurin:17-jdk-jammy@sha256:51d32af96fb8a13ffbc96c719d7b05447a04ca69f314627d64050a64ecd13057",
+   "error": "SandboxError: 400: open /app/.: is a directory",
+   "total_s": 68.7
+  },
+  {
+   "task": "atrx-vep-crispr",
+   "agent_base": "python:3.11-slim@sha256:da047cb8f9d1d98e5c070f5300ba9f7274e33b8fc0e5be5ed88740aed1b95ba9",
+   "error": "RuntimeError: [agent] RUN failed (1): mkdir -p /usr/local/bin/; cp \"$(command -v uv || command -v uv)\" /usr/local/bin/uv\ncp: '/usr/local/bin/uv' and '/usr/local/bin/uv' are the same file\n",
+   "total_s": 129.1
+  },
+  {
+   "task": "freecad-impeller",
+   "agent_base": "mambaorg/micromamba:1.5@sha256:e3797091302382ea841498bc93a7b0a50f7c1448333d5e946d2d1608d0c5f43d",
+   "error": "FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tbx/tb4/tasks/freecad-impeller/environment/conda-*.lock'",
+   "total_s": 12.4
+  },
+  {
+   "task": "cad-model",
+   "agent_base": "python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9",
+   "agent_built_s": 9.6,
+   "solve_exit": 0,
+   "solve_reason": "exited",
+   "solve_s": 101.8,
+   "test_base": "python:3.13-slim-bookworm@sha256:2325bb286ec344af3e5898cc224b5844e2707ac6e26b1632516fd3edc84a5e26",
+   "test_built_s": 20.8,
+   "test_exit": 0,
+   "test_reason": "exited",
+   "reward": 1.0,
+   "passed": true,
+   "total_s": 148.3
+  },
+  {
+   "task": "ctr-optimization",
+   "agent_base": "python:3.11-slim@sha256:da047cb8f9d1d98e5c070f5300ba9f7274e33b8fc0e5be5ed88740aed1b95ba9",
+   "agent_built_s": 30.2,
+   "solve_exit": 0,
+   "solve_reason": "exited",
+   "solve_s": 65.0,
+   "test_base": "python:3.12-slim-bookworm@sha256:392307d22300de8b5986851a12d9176dfc0fc073e65bf6523ebd7dcbeb23564e",
+   "test_built_s": 32.7,
+   "test_exit": 0,
+   "test_reason": "exited",
+   "reward": 0.0,
+   "passed": false,
+   "total_s": 152.0
+  },
+  {
+   "task": "freecad-platform-drawing",
+   "agent_base": "mambaorg/micromamba:1.5@sha256:e3797091302382ea841498bc93a7b0a50f7c1448333d5e946d2d1608d0c5f43d",
+   "error": "FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tbx/tb4/tasks/freecad-platform-drawing/environment/conda-*.lock'",
+   "total_s": 12.4
+  },
+  {
+   "task": "formal-crypto",
+   "agent_base": "ubuntu:24.04@sha256:008173c23f95b170204355c12626cb5a965d779a7e1283b09e9cffbb1bf33ca3",
+   "error": "RuntimeError: [agent] RUN failed (127): mkdir -p /tmp\n/bin/bash: line 1: mkdir: command not found\n",
+   "total_s": 51.3
+  },
+  {
+   "task": "cumulative-layout-shift",
+   "agent_base": "node:22-bookworm@sha256:363e1587494626837fa7f9a23bdb453d13b0ff3c67c705c2805cfc69c2d2fad7",
+   "agent_built_s": 32.6,
+   "solve_exit": 0,
+   "solve_reason": "exited",
+   "solve_s": 0.9,
+   "test_base": "node:22-bookworm@sha256:363e1587494626837fa7f9a23bdb453d13b0ff3c67c705c2805cfc69c2d2fad7",
+   "error": "RuntimeError: [test] RUN failed (127): pip install -q uv 2>/dev/null || pip install -q --break-system-packages uv\n/bin/bash: line 1: pip: command not found\n",
+   "total_s": 179.0
+  },
+  {
+   "task": "embedding-drift-monitor",
+   "agent_base": "ubuntu:24.04@sha256:008173c23f95b170204355c12626cb5a965d779a7e1283b09e9cffbb1bf33ca3",
+   "agent_built_s": 55.6,
+   "solve_exit": 0,
+   "solve_reason": "exited",
+   "solve_s": 0.8,
+   "test_base": "ubuntu:24.04@sha256:008173c23f95b170204355c12626cb5a965d779a7e1283b09e9cffbb1bf33ca3",
+   "test_built_s": 69.3,
+   "test_exit": 0,
+   "test_reason": "exited",
+   "reward": 1.0,
+   "passed": true,
+   "total_s": 166.9
+  },
+  {
+   "task": "jax-speedrun-gpu",
+   "agent_base": "nvidia/cuda:12.6.3-cudnn-runtime-ubuntu24.04@sha256:8aef630a54bc5c5146ae5ce68e6af5caa3df0fb690bb91544175c91f307e4356",
+   "error": "RuntimeError: [agent] RUN failed (127): mkdir -p /tmp/environment-deps\n/bin/bash: line 1: mkdir: command not found\n",
+   "total_s": 79.9
+  },
+  {
+   "task": "fp8-rmsnorm-gemm",
+   "agent_base": "docker.io/nvidia/cuda:13.2.1-devel-ubuntu22.04@sha256:3805e62773832c404db8785c63190aaba49bff02bb199b0d187ab897170c6cd1",
+   "agent_built_s": 101.9,
+   "solve_exit": 1,
+   "solve_reason": "exited",
+   "solve_s": 8.5,
+   "test_base": "docker.io/nvidia/cuda:13.2.1-devel-ubuntu22.04@sha256:3805e62773832c404db8785c63190aaba49bff02bb199b0d187ab897170c6cd1",
+   "test_built_s": 58.7,
+   "test_exit": 0,
+   "test_reason": "exited",
+   "reward": 0.0,
+   "passed": false,
+   "total_s": 180.4
+  }
+ ]
+}
