@@ -45,6 +45,16 @@ Read this first. The rest of this file set is the evidence.
 - Give each helper agent its own clone. One ran `cp -r` on a symlink and edited the real tree.
 - Job start time changes by a factor of 3 within an evening. Compare in the same minute, or do not compare.
 
+## Packages and the time-limit tasks (second request: get every terminal-bench task green)
+- **Dated packages** (`packages="image"` or a date; `internal/gateway/archive.go`): the gateway serves apt, PyPI and CRAN as of the image's build date, so old images install again. It recovers 7 of the 8 tasks that fail on a **plain Job too** — there the sandbox is *more* reproducible than bare metal. Off by default; forks and snapshots keep the date; the network policy still decides.
+- **`protein-assembly` cannot pass anywhere.** Its own reference solution fails the same way on a bare Job (live PDB/PubChem/fpbase data + a random DNA solve). Proven, not worked around.
+- **Three tasks are time-limited, with opposite needs; no single flavor wins all:**
+  - `compile-compcert` wants **many cores** (32-core `cpu-performance` passes; 16-core `cpu-xl` times out) — a parallel Coq build. Its 2400 s is Harbor's `timeout_sec`, so `--timeout-multiplier` covers it.
+  - `schemelike-metacircular-eval` wants a **fast clock** (`cpu-xl`, 3.4 GHz). Its 60 s is **hardcoded in the test** (`subprocess timeout=60`), so no harness multiplier helps — only real speed, and `closures.scm` sits right at the edge, so it is node-flaky even on `cpu-xl` with patches 0006–0008.
+  - `query-optimize`: the verifier alone is 868 s of its own 900 s on bare metal; `--verifier-timeout-multiplier` (or `--timeout-multiplier`) is the only honest lever.
+- Node time varies 2–3× within an hour, so these edge tasks pass or fail by luck; use `--max-retries` and a dedicated host (`per_host=1`) to measure them, and quote the configuration.
+- Patches 0007 (mapped reads) and 0008 (huge pages) are general speed wins (`experiments/speed/`), but do not by themselves make any of the three fit its limit.
+
 ## If you continue
 1. Security review by specialists, above all patches 0002 and 0003 and the gofer.
 2. Propose the patches to gVisor. Until then, follow its releases: update `COMMIT` and `RELEASE` in `gvisor/build.sh`, rebuild, run `tests/run.sh` and `experiments/hardening/`.
