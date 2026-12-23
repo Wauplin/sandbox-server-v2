@@ -44,6 +44,11 @@ The runner starts gVisor itself: it does not go through `sbxd`, its client or Ha
 | `protein-assembly` | the solution's solver finds no valid sequence |
 | `qemu-startup`, `qemu-alpine-ssh` | the verifier cannot install `curl` (404). With `repair-qemu.sh` in all settings: `native` pass, `sbx` pass, `gvisor` fail |
 
+## Packages as of a date (v0.3) — the sandbox beats native here
+Seven of the eight "fails natively too" tasks fail only because the live archives dropped the versions the task pins (Debian/Ubuntu removed old `.deb`s, PyPI and CRAN moved on). The `packages` option (`packages="image"`, `--ek packages=image`) makes the gateway serve apt, PyPI and CRAN as they were the day each task image was built, so those tasks install again **inside the sandbox when a plain Job can no longer run them**. Through Harbor on `cpu-upgrade`, `packages=image`: `build-pmars`, `make-doom-for-mips`, `qemu-startup`, `qemu-alpine-ssh`, `rstan-to-pystan`, `mcmc-sampling-stan`, `build-cython-ext` all pass (7 of 8). Details and the gateway design in `JOURNAL.md` and `SECURITY.md`.
+
+**`protein-assembly` is the eighth, and no sandbox can pass it.** Its own reference `solution/solve.sh`, run on a plain HF Job with no sandbox at all, exits 1 with `dnachisel NoSolutionError` (`EnforceTranslation`, wrong translation at the same two locations) and writes no `gblock.txt` — identical to inside the sandbox. The oracle builds its DNA from live PDB/PubChem/fpbase lookups and a randomised solve; both have drifted since the task was written. The sandbox reproduces bare metal exactly; the task is broken at its source.
+
 ## Reading other runs
 - **`query-optimize` depends on the version of the task.** Harbor's `terminal-bench@2.0` pins commit `69671fb`, with a 900 s verifier limit; the commit used here allows 1800 s. The verifier takes 868 s natively, 1082 s in `sbx`, 958 s with v0.1. So it passes here and times out in Harbor's run `full4`.
 - `git-multibranch`: the solution stops at `tmux: command not found` (exit code 127) in every setting, and the verifier passes anyway.
