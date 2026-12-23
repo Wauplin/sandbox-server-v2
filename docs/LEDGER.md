@@ -23,9 +23,9 @@ One lead and ten subagents, all Opus 5.6 (medium effort for the subagents), 22 a
 
 | Flavor | Jobs | Hours | Cost |
 |---|---|---|---|
-| cpu-upgrade | 545 | 40.1 | $1.20 |
+| cpu-upgrade | 554 | 43.8 | $1.31 |
 | cpu-basic | 292 | 3.2 | $0.03 |
+| cpu-xl | 32 | 15.4 | $15.36 |
 | cpu-performance | 12 | 2.6 | $4.96 |
-| cpu-xl | 190 | 15.5 | $15.3 |
 | t4-small | 22 | 0.2 | $0.07 |
 | a10g-small | 2 | under 0.1 | $0.01 |
