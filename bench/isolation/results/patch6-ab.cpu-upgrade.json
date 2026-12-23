@@ -1,0 +1,105 @@
+{
+ "runs": [
+  {
+   "label": "native",
+   "ncpu": 8,
+   "samples": {
+    "sys_fault_65536": [0.18296,0.20191,0.18062],
+    "sys_fork_500": [0.12375,0.11692,0.12124],
+    "sys_exec_300": [0.27025,0.28344,0.28296],
+    "pip_install": [2.03543,2.0859,1.86901],
+    "c_compile_lua_j2": [2.03769,1.98678,1.95199],
+    "c_compile_lua_jN": [0.72642,0.76887,0.70826]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-old",
+   "ncpu": 8,
+   "samples": {
+    "sys_fault_65536": [0.24586,0.26609,0.25852],
+    "sys_fork_500": [0.63746,0.6138,0.63848],
+    "sys_exec_300": [1.03432,0.9746,0.93416],
+    "pip_install": [3.70774,3.23122,2.82347],
+    "c_compile_lua_j2": [3.00998,2.97882,2.8467],
+    "c_compile_lua_jN": [1.50486,1.53864,1.4186]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-new",
+   "ncpu": 8,
+   "samples": {
+    "sys_fault_65536": [0.25397,0.25532,0.25453],
+    "sys_fork_500": [0.60717,0.59771,0.62009],
+    "sys_exec_300": [0.89711,0.9266,1.03346],
+    "pip_install": [3.80399,2.82277,2.68588],
+    "c_compile_lua_j2": [2.91698,2.75781,2.70601],
+    "c_compile_lua_jN": [1.38941,1.38196,1.39088]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-old#2",
+   "ncpu": 8,
+   "samples": {
+    "sys_fault_65536": [0.26364,0.2539,0.24044],
+    "sys_fork_500": [0.6001,0.64452,0.70291],
+    "sys_exec_300": [1.0141,0.97685,1.01342],
+    "pip_install": [3.86886,2.92896,2.57257],
+    "c_compile_lua_j2": [3.17946,2.96816,3.11928],
+    "c_compile_lua_jN": [1.61082,1.46486,1.4912]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-new#2",
+   "ncpu": 8,
+   "samples": {
+    "sys_fault_65536": [0.28123,0.29093,0.28986],
+    "sys_fork_500": [0.632,0.60637,0.59666],
+    "sys_exec_300": [0.95926,0.91448,0.90849],
+    "pip_install": [3.65221,3.23355,2.93984],
+    "c_compile_lua_j2": [2.96544,2.63796,2.68221],
+    "c_compile_lua_jN": [1.36513,1.40833,1.35004]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-old#3",
+   "ncpu": 8,
+   "samples": {
+    "sys_fault_65536": [0.24082,0.23095,0.22051],
+    "sys_fork_500": [0.64013,0.60597,0.62985],
+    "sys_exec_300": [0.91877,0.94906,0.91738],
+    "pip_install": [3.66822,2.957,2.90009],
+    "c_compile_lua_j2": [2.75841,2.69652,2.66141],
+    "c_compile_lua_jN": [1.44199,1.39277,1.37426]
+   },
+   "errors": {}
+  },
+  {
+   "label": "gv-systrap-file-new#3",
+   "ncpu": 8,
+   "samples": {
+    "sys_fault_65536": [0.23649,0.25562,0.25531],
+    "sys_fork_500": [0.54294,0.55744,0.53081],
+    "sys_exec_300": [0.82342,0.86181,0.86912],
+    "pip_install": [3.38215,2.72744,2.70705],
+    "c_compile_lua_j2": [2.9769,3.08198,2.81375],
+    "c_compile_lua_jN": [1.36662,1.39393,1.3865]
+   },
+   "errors": {}
+  }
+ ],
+ "walls": [
+  "native 16668ms before: usage_usec=4697244 nr_throttled=0 throttled_usec=0  after: usage_usec=36066955 nr_throttled=6 throttled_usec=25552",
+  "gv-systrap-file-old 29700ms before: usage_usec=36072566 nr_throttled=6 throttled_usec=25552  after: usage_usec=112044024 nr_throttled=28 throttled_usec=1288594",
+  "gv-systrap-file-new 28250ms before: usage_usec=112050225 nr_throttled=28 throttled_usec=1288594  after: usage_usec=184780032 nr_throttled=50 throttled_usec=2640350",
+  "gv-systrap-file-old 29796ms before: usage_usec=184785463 nr_throttled=50 throttled_usec=2640350  after: usage_usec=261116261 nr_throttled=71 throttled_usec=4015217",
+  "gv-systrap-file-new 28560ms before: usage_usec=261122142 nr_throttled=71 throttled_usec=4015217  after: usage_usec=333229467 nr_throttled=90 throttled_usec=5316804",
+  "gv-systrap-file-old 28155ms before: usage_usec=333235154 nr_throttled=90 throttled_usec=5316804  after: usage_usec=404704795 nr_throttled=109 throttled_usec=6549801",
+  "gv-systrap-file-new 27657ms before: usage_usec=404711317 nr_throttled=109 throttled_usec=6549801  after: usage_usec=476490983 nr_throttled=131 throttled_usec=7710364"
+ ],
+ "host": "nproc=8 cpu.max=800000/100000 ncpu=8 model name\t: AMD EPYC 7R13 Processor thp=always [madvise] never always within_size advise [never] deny force  overlay         1.5T  1.1T  451G  70% /"
+}

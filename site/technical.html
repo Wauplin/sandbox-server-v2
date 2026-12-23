@@ -35,7 +35,7 @@
     <tr><th>Hardening</th><td>Own host user per process, no capability, an empty and already deleted root folder, Landlock, seccomp. Hides the Job's volumes and secrets</td></tr>
     <tr><th>Limits</th><td>Memory, processors and process count without cgroups, and a record of what was killed and why. Also a newer NVIDIA driver version</td></tr>
     <tr><th><code>/tmp</code> on disk</th><td>gVisor puts <code>/tmp</code> on a separate file system, so moving a file out of it by hard link failed. Found by a terminal-bench task</td></tr>
-    <tr id="patch6"></tr>
+    <tr><th>Cheaper memory mapping</th><td>Recycles freed memory instead of giving it back to the Job at once. Deep Python recursion runs 2 to 3 times faster than before</td></tr>
   </tbody></table></div>
 </section>
 
@@ -43,7 +43,7 @@
   <div class="head"><h2>Where the time goes</h2><p>Measured by the Python client, on a laptop in Europe, through the Jobs proxy. The bare round trip to the Job is <span data-n="rtt"></span> ms, so most calls are mostly travel.</p></div>
   <div class="chart" data-chart="latency"><h3>Median time of a call on a cpu-basic Job, in milliseconds</h3></div>
   <div class="two" style="margin-top:2.4rem">
-    <div class="stack"><h3>Starting a new Job</h3><p>5 to 18 s, and it varied through the evening with the same Job. Our part is about 1 s: copying 83 MB of programs from a bucket. The rest is Job scheduling. Twenty sandboxes at once on a warm Job take <span data-n="twenty"></span> s.</p></div>
+    <div class="stack"><h3>Starting a new Job</h3><p>5 to 22 s, and it varied through the evening with the same Job. Our part is about 1 s: copying 83 MB of programs from a bucket. The rest is Job scheduling. Twenty sandboxes at once on a warm Job take <span data-n="twenty"></span> s.</p></div>
     <div class="stack"><h3>Bringing another image</h3><p>There is no Docker in a Job, so we wrote a small registry client. It downloads and unpacks layers in parallel, then builds the image folder from hard links. Alpine and Debian take 1 to 1.5 s, node-slim 2 s, python:3.12 about 5 s, PyTorch (3.6 GB) under 30 s. The next sandbox of that image pays nothing.</p></div>
   </div>
 </section>
@@ -86,7 +86,7 @@
 
 <section id="speed">
   <div class="head"><h2>What it costs</h2><p>Computing is free. Talking to the kernel is not. Programs that start many processes or touch many small files slow down the most.</p></div>
-  <div class="chart" data-chart="slowdown"><h3>Time in a sandbox, compared with the same Job without one (cpu-upgrade, median of 5)</h3></div>
+  <div class="chart" data-chart="slowdown"><h3>Time in a sandbox, compared with the same Job without one (cpu-upgrade, medians)</h3></div>
   <p id="speed-note" style="margin-top:1.6rem"></p>
 </section>
 

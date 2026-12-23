@@ -248,3 +248,16 @@ An agent that had not written the code attacked it. The sandbox boundary, tokens
 
 ## 2026-12-23 · terminal-bench 2 through Harbor, second full run (patch 0005, before the review fixes)
 78 of 89, 40 minutes. 8 fail on a plain Job too. 3 lose on time only: `compile-compcert`, `query-optimize`, `schemelike-metacircular-eval`.
+
+## 2026-12-23 · Cheaper mmap and munmap (patch 0006, `experiments/mmap/`)
+- A small mmap or munmap runs in the stub process: 10-19 µs each, no slow fallback involved. Freed pages were also punched out of the memory file at once, so each touch was a new host page fault.
+- Patch: freed pages stay recyclable for up to 5 ms or 8 MB (zeroed before reuse, released before a checkpoint); writable anonymous mappings up to 64 KB are committed and mapped in one call. munmap stays synchronous: an access after it still faults. `stress.c` checks zeroed pages, faults on other threads and copy-on-write, and catches both bugs planted on purpose.
+- cpu-upgrade: 16 KB mapped, 4 pages touched, 128 → 52 µs (native 15). The recursion program of `schemelike-metacircular-eval`: 114-159 s → 53-96 s (native 27-33). Untouched pairs do not change (49 µs).
+- Old and new build in turn on one Job, 3 rounds (`results/patch6-ab.*`): fork 5-8% faster, exec about 4%, compile and pip within noise. The author's earlier hint of a slowdown on compile and pip did not come back, also on cpu-performance.
+- Not shipped: a polling syscall thread (untouched pair 30-44 µs, but the program only 54 → 50 s, and one more system call in the stub's filter); replacing copy-on-write mappings in one call (noise). Upstream describes the cost in gvisor issue 18453; its prototype leaves unmapped memory readable for about 2 s, which we do not accept.
+- Side effect: small mappings use memory even if never touched. Not checked: gVisor's own syscall tests, a crowded host.
+
+## 2026-12-23 · Build v0.1 (clean checkout, patches 0001-0006, review fixes, image budget)
+- `tests/run.sh`: 7 of 7 files pass, each on its own Job, GPU included. Go tests pass.
+- `bench/product` (p50, cpu-basic / cpu-upgrade; round trip 117 / 116 ms): warm create 165 / 179 (46 / 62 on the host; it was 231 / 253 with a registry request per create), exec 158 / 158, snapshot 124 / 127, restore 170 / 167 ms, 20 creates at once 1.3 / 0.8 s. Host ready: 22 / 18 s this time, against 5 s earlier in the evening; all of the difference is Job scheduling.
+- `bench/isolation` (`results/v0.1.*`, 3 repetitions between two native runs).

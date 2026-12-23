@@ -20,7 +20,7 @@ ENDPOINT = os.environ.get("HF_ENDPOINT", "https://huggingface.co")
 PORT = 49983
 CHUNK = 16 * 1024 * 1024
 # Where the server binaries live: a bucket, mounted read-only in the Job.
-DIST = os.environ.get("SBX_DIST", "Wauplin/sbx2-dev/dev")
+DIST = os.environ.get("SBX_DIST", "Wauplin/sbx2-dev/v0.1")
 
 # The binaries are copied out of the mount: a sandbox must not depend on it.
 _BOOT = """set -e

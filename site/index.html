@@ -71,7 +71,7 @@ curl: (6) Could not resolve host: example.com
     <thead><tr><th></th><th>Dedicated</th><th>Pooled</th></tr></thead><tbody>
     <tr><th>What it is</th><td>One Job, one sandbox</td><td>Many sandboxes on a few Jobs</td></tr>
     <tr><th>Best for</th><td>GPUs, long work, simplicity, strongest separation</td><td>Evaluations, agents, many short tasks</td></tr>
-    <tr><th>Ready in</th><td>5 to 18 s, nearly all of it waiting for the Job. GPU Jobs can queue for longer</td><td><span data-n="create">0.25</span> s when the image is on the host. Otherwise the download: 1 s for Debian, 3.6 s for a typical benchmark image, about 30 s for PyTorch</td></tr>
+    <tr><th>Ready in</th><td>5 to 22 s, nearly all of it waiting for the Job. GPU Jobs can queue for longer</td><td><span data-n="create">0.25</span> s when the image is on the host. Otherwise the download: 1 s for Debian, 3.6 s for a typical benchmark image, about 30 s for PyTorch</td></tr>
     <tr><th>Image</th><td colspan="2">Any public image, a different one per sandbox. In a pool too, which v1 could not do</td></tr>
     <tr><th>Features</th><td colspan="2">The same: root, users, network rules, copies, files, web ports, limits</td></tr>
   </tbody></table></div>

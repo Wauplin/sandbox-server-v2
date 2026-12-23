@@ -1,0 +1,489 @@
+Experiment, not shipped (see docs/JOURNAL.md): the syscall thread polls for requests during long bursts, and reports the end of a call with pwrite(2) to a file that guests cannot write. Applies after 0006.
+
+diff --git a/pkg/sentry/platform/systrap/filters.go b/pkg/sentry/platform/systrap/filters.go
+index 8778528..1e283ee 100644
+--- a/pkg/sentry/platform/systrap/filters.go
++++ b/pkg/sentry/platform/systrap/filters.go
+@@ -120,6 +120,11 @@ func (systrapSeccomp) SyscallFilters(vars precompiledseccomp.Values) seccomp.Sys
+ 				seccomp.EqualTo(linux.SECCOMP_IOCTL_NOTIF_SET_FLAGS),
+ 				seccomp.EqualTo(linux.SECCOMP_USER_NOTIF_FD_SYNC_WAKE_UP),
+ 			},
++			seccomp.PerArg{
++				seccomp.NonNegativeFD{},
++				seccomp.EqualTo(linux.SECCOMP_IOCTL_NOTIF_SET_FLAGS),
++				seccomp.EqualTo(0),
++			},
+ 		},
+ 		unix.SYS_WAITID: seccomp.PerArg{
+ 			seccomp.EqualTo(unix.P_PID),
+diff --git a/pkg/sentry/platform/systrap/stub_amd64.s b/pkg/sentry/platform/systrap/stub_amd64.s
+index d82d475..049f026 100644
+--- a/pkg/sentry/platform/systrap/stub_amd64.s
++++ b/pkg/sentry/platform/systrap/stub_amd64.s
+@@ -17,6 +17,7 @@
+ 
+ #define SYS_GETPID       39  // +checkconst unix SYS_GETPID
+ #define SYS_EXIT	 60  // +checkconst unix SYS_EXIT
++#define SYS_PWRITE64	 18  // +checkconst unix SYS_PWRITE64
+ #define SYS_KILL	 62  // +checkconst unix SYS_KILL
+ #define SYS_GETPPID	 110 // +checkconst unix SYS_GETPPID
+ #define SIGKILL		 9   // +checkconst unix SIGKILL
+@@ -32,9 +33,11 @@
+ #define NEW_STUB	 1 // +checkconst . _NEW_STUB
+ #define RUN_SYSCALL_LOOP 5 // +checkconst . _RUN_SYSCALL_LOOP
+ #define RUN_SECCOMP_LOOP 6 // +checkconst . _RUN_SECCOMP_LOOP
++#define RUN_SPIN_LOOP 7 // +checkconst . _RUN_SPIN_LOOP
+ 
+ // syscallSentryMessage offsets.
+ #define SENTRY_MESSAGE_STATE 0  // +checkoffset . syscallSentryMessage.state
++#define SENTRY_MESSAGE_SPIN  4  // +checkoffset . syscallSentryMessage.spin
+ #define SENTRY_MESSAGE_SYSNO 8  // +checkoffset . syscallSentryMessage.sysno
+ #define SENTRY_MESSAGE_ARGS  16 // +checkoffset . syscallSentryMessage.args
+ #define SENTRY_MESSAGE_ARG0  (SENTRY_MESSAGE_ARGS + 0*8)
+@@ -43,6 +46,8 @@
+ #define SENTRY_MESSAGE_ARG3  (SENTRY_MESSAGE_ARGS + 3*8)
+ #define SENTRY_MESSAGE_ARG4  (SENTRY_MESSAGE_ARGS + 4*8)
+ #define SENTRY_MESSAGE_ARG5  (SENTRY_MESSAGE_ARGS + 5*8)
++#define SENTRY_MESSAGE_ACKFD 64 // +checkoffset . syscallSentryMessage.ackFD
++#define SENTRY_MESSAGE_ACKOFF 72 // +checkoffset . syscallSentryMessage.ackOff
+ 
+ // syscallStubMessage offsets.
+ #define STUB_MESSAGE_OFFSET 4096 // +checkconst . syscallStubMessageOffset
+@@ -109,6 +114,9 @@ begin:
+ 	CMPQ BX, $RUN_SECCOMP_LOOP
+ 	JE seccomp_loop
+ 
++	CMPQ BX, $RUN_SPIN_LOOP
++	JE spin_loop
++
+ 	// Notify the Sentry that syscall exited.
+ done:
+ 	INT $3
+@@ -231,6 +239,50 @@ seccomp_loop:
+ 	MOVQ $0, R9
+ 	JMP seccomp_loop
+ 
++	// spin_loop is seccomp_loop for the protocol of syscall_thread_spin.go.
++	// R13 is the last request that was handled. Like the other loops, it
++	// takes nothing from memory that guest threads can write.
++spin_loop:
++	RDTSC
++	MOVL AX, R14
++spin_wait:
++	MOVL SENTRY_MESSAGE_STATE(R12), DX
++	CMPL DX, R13
++	JNE spin_execute
++	RDTSC
++	SUBL R14, AX
++	CMPL AX, SENTRY_MESSAGE_SPIN(R12)
++	JCC spin_sleep
++	PAUSE
++	JMP spin_wait
++
++spin_sleep:
++	// Triggers a seccomp notification, and returns once it is answered.
++	MOVQ $SYS_EXIT_GROUP, AX
++	SYSCALL
++	JMP spin_loop
++
++spin_execute:
++	MOVL DX, R13
++	MOVQ SENTRY_MESSAGE_SYSNO(R12), AX
++	MOVQ SENTRY_MESSAGE_ARG0(R12), DI
++	MOVQ SENTRY_MESSAGE_ARG1(R12), SI
++	MOVQ SENTRY_MESSAGE_ARG2(R12), DX
++	MOVQ SENTRY_MESSAGE_ARG3(R12), R10
++	MOVQ SENTRY_MESSAGE_ARG4(R12), R8
++	MOVQ SENTRY_MESSAGE_ARG5(R12), R9
++	SYSCALL
++	MOVQ AX, (STUB_MESSAGE_OFFSET + STUB_MESSAGE_RET)(R12)
++
++	// pwrite64(ackFD, &sentryMessage->state, 4, ackOff)
++	MOVQ $SYS_PWRITE64, AX
++	MOVQ SENTRY_MESSAGE_ACKFD(R12), DI
++	MOVQ R12, SI
++	MOVQ $4, DX
++	MOVQ SENTRY_MESSAGE_ACKOFF(R12), R10
++	SYSCALL
++	JMP spin_loop
++
+ // func addrOfInitStubProcess() uintptr
+ TEXT ·addrOfInitStubProcess(SB), $0-8
+ 	MOVQ $·initStubProcess(SB), AX
+diff --git a/pkg/sentry/platform/systrap/stub_defs.go b/pkg/sentry/platform/systrap/stub_defs.go
+index 396d1d1..dd3b88e 100644
+--- a/pkg/sentry/platform/systrap/stub_defs.go
++++ b/pkg/sentry/platform/systrap/stub_defs.go
+@@ -26,3 +26,4 @@ const _NEW_STUB = 1
+ // _NEW_STUB is the value of the BX register when the syscall loop is executed.
+ const _RUN_SYSCALL_LOOP = 5
+ const _RUN_SECCOMP_LOOP = 6
++const _RUN_SPIN_LOOP = 7
+diff --git a/pkg/sentry/platform/systrap/subprocess_linux.go b/pkg/sentry/platform/systrap/subprocess_linux.go
+index 66fd8c7..e640ed3 100644
+--- a/pkg/sentry/platform/systrap/subprocess_linux.go
++++ b/pkg/sentry/platform/systrap/subprocess_linux.go
+@@ -60,7 +60,7 @@ func createStub() (*thread, error) {
+ // Precondition: the runtime OS thread must be locked.
+ func attachedThread(flags uintptr, state *sysmsg.ArchState) (*thread, error) {
+ 	vars := stubfilter.StubProcessVars(stubLayout())
+-	return forkStub(flags, renderStubFilter(stubProcessFilterName(state), vars))
++	return forkStub(flags, append(ackFilter(), renderStubFilter(stubProcessFilterName(state), vars)...))
+ }
+ 
+ // In the child, this function must not acquire any locks, because they might
+diff --git a/pkg/sentry/platform/systrap/syscall_thread.go b/pkg/sentry/platform/systrap/syscall_thread.go
+index b7ea510..1532b20 100644
+--- a/pkg/sentry/platform/systrap/syscall_thread.go
++++ b/pkg/sentry/platform/systrap/syscall_thread.go
+@@ -126,6 +126,9 @@ type syscallThread struct {
+ 	// or -1 if none. The zero value is not valid.
+ 	seccompNotify     atomicbitops.Int32
+ 	seccompNotifyResp linux.SeccompNotifResp
++
++	// spin is the state of the protocol of syscall_thread_spin.go.
++	spin spinState
+ }
+ 
+ func (t *syscallThread) init(seccompNotify bool) error {
+@@ -170,6 +173,9 @@ func (t *syscallThread) init(seccompNotify bool) error {
+ 	t.sentryAddr = sentryAddr
+ 
+ 	t.initRequestReplyAddresses(sentryAddr)
++	if t.seccompNotify.Load() >= 0 {
++		t.initSpin()
++	}
+ 	return nil
+ }
+ 
+@@ -275,7 +281,12 @@ func (t *syscallThread) syscall(sysno uintptr, args ...arch.SyscallArgument) (ui
+ 		}
+ 	}
+ 
+-	if t.seccompNotify.Load() >= 0 {
++	if t.spin.ack != nil {
++		if err := t.spinSyscall(); err != nil {
++			t.thread.Warningf("%s", err)
++			return 0, errDeadSubprocess
++		}
++	} else if t.seccompNotify.Load() >= 0 {
+ 		if err := t.notifySeccompThread(); err != nil {
+ 			t.thread.Warningf("%s", err)
+ 			return 0, errDeadSubprocess
+diff --git a/pkg/sentry/platform/systrap/syscall_thread_amd64.go b/pkg/sentry/platform/systrap/syscall_thread_amd64.go
+index 1e11f87..2105916 100644
+--- a/pkg/sentry/platform/systrap/syscall_thread_amd64.go
++++ b/pkg/sentry/platform/systrap/syscall_thread_amd64.go
+@@ -42,7 +42,11 @@ func (t *syscallThread) detach() {
+ 	regs.Rsp = 0
+ 	regs.R12 = uint64(t.stubAddr)
+ 	regs.R13 = uint64(t.sentryMessage.state + 1)
+-	if t.seccompNotify.Load() >= 0 {
++	if t.spin.ack != nil {
++		regs.R13 = uint64(t.sentryMessage.state)
++		regs.Rbx = _RUN_SPIN_LOOP
++		t.prepareSpinDetach()
++	} else if t.seccompNotify.Load() >= 0 {
+ 		regs.Rbx = _RUN_SECCOMP_LOOP
+ 	} else {
+ 		regs.Rbx = _RUN_SYSCALL_LOOP
+@@ -64,3 +68,5 @@ func (t *syscallThread) detach() {
+ 		}
+ 	}
+ }
++
++const spinSupported = true
+diff --git a/pkg/sentry/platform/systrap/syscall_thread_arm64.go b/pkg/sentry/platform/systrap/syscall_thread_arm64.go
+index 1509077..0549a17 100644
+--- a/pkg/sentry/platform/systrap/syscall_thread_arm64.go
++++ b/pkg/sentry/platform/systrap/syscall_thread_arm64.go
+@@ -66,3 +66,5 @@ func (t *syscallThread) detach() {
+ 		}
+ 	}
+ }
++
++const spinSupported = false
+diff --git a/pkg/sentry/platform/systrap/syscall_thread_defs.go b/pkg/sentry/platform/systrap/syscall_thread_defs.go
+index 44eb650..688bb2f 100644
+--- a/pkg/sentry/platform/systrap/syscall_thread_defs.go
++++ b/pkg/sentry/platform/systrap/syscall_thread_defs.go
+@@ -17,10 +17,13 @@ package systrap
+ // syscallSentryMessage is a shared message that can be changed only from the
+ // Sentry and a stub process can only read it.
+ type syscallSentryMessage struct {
+-	state  uint32
+-	unused uint32
++	state uint32
++	// spin is how long the stub thread polls state, in ticks, before it sleeps.
++	spin   uint32
+ 	sysno  uint64
+ 	args   [6]uint64
++	ackFD  uint64
++	ackOff uint64
+ }
+ 
+ // syscallStubMessage is a shared message that can be changed from a stub
+diff --git a/pkg/sentry/platform/systrap/syscall_thread_spin.go b/pkg/sentry/platform/systrap/syscall_thread_spin.go
+new file mode 100644
+index 0000000..823e0ac
+--- /dev/null
++++ b/pkg/sentry/platform/systrap/syscall_thread_spin.go
+@@ -0,0 +1,245 @@
++// Copyright 2021 The gVisor Authors.
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++package systrap
++
++import (
++	"fmt"
++	"sync/atomic"
++	"unsafe"
++
++	"golang.org/x/sys/unix"
++	"gvisor.dev/gvisor/pkg/abi/linux"
++	"gvisor.dev/gvisor/pkg/atomicbitops"
++	"gvisor.dev/gvisor/pkg/bpf"
++	"gvisor.dev/gvisor/pkg/hostsyscall"
++	"gvisor.dev/gvisor/pkg/log"
++	"gvisor.dev/gvisor/pkg/memutil"
++)
++
++// Each mmap and munmap of the guest needs a system call of the syscall thread.
++// With seccomp notifications alone, each costs two context switches between
++// processes (10 to 20 us in a VM). When such calls come in bursts, the syscall
++// thread instead polls for the next request for a short time (spinTicks), and
++// the Sentry polls for the end of the call.
++//
++// The end of a call must not be forgeable by guest threads, which share the
++// address space of the syscall thread and can write syscallStubMessage: the
++// Sentry reuses pages once munmap returned. So the syscall thread reports it by
++// writing the request number with pwrite(2) to a file of which only the Sentry
++// has a mapping (ackFile). The stub seccomp filter allows that call only from
++// the init code of the stub, and the filter of guest threads not at all. The
++// data comes from syscallSentryMessage, which is read-only in the stub.
++//
++// A stub thread that stops polling sleeps in a seccomp notification, as
++// without this protocol. So the Sentry always finds either the end of the call
++// in ackFile or a notification, and never has to poll for long.
++
++const (
++	ackSlotSize = 64 // a cache line
++	maxAckSlots = 1 << 18
++	// minSpinCPUs is the number of CPUs from which polling is worth it: the
++	// guest thread, the Sentry and the syscall thread each use one.
++	minSpinCPUs = 4
++	// minStreak is the streak from which the syscall thread polls.
++	minStreak = 64
++)
++
++var (
++	ackFD       = -1
++	ackMapping  uintptr
++	nextAckSlot atomicbitops.Uint32
++
++	spinTicks = int64(cputicksFreq() / 1000000 * 50) // 50 us
++)
++
++type spinState struct {
++	// ack is this thread's word of ackFile, nil if the protocol isn't used.
++	ack *uint32
++	// notified is true if the thread sleeps in a notification that the Sentry
++	// has received, and not answered yet.
++	notified bool
++	// async is true if SECCOMP_USER_NOTIF_FD_SYNC_WAKE_UP is off, so that the
++	// thread wakes up on another CPU than ours.
++	async bool
++	// streak grows with each system call that follows another one closely, and
++	// shrinks with others.
++	streak int
++	// lastEnd is when the last system call ended.
++	lastEnd int64
++}
++
++// initAckFile creates ackFile. It is called before the first stub process is
++// created, since the stub filter has the file descriptor.
++func initAckFile() {
++	if !spinSupported || maxSysmsgThreads < minSpinCPUs || neverEnableFastPath {
++		return
++	}
++	fd, err := memutil.CreateMemFD("systrap-ack", 0)
++	if err == nil {
++		err = unix.Ftruncate(fd, maxAckSlots*ackSlotSize)
++	}
++	if err != nil {
++		log.Warningf("PERF: no file for syscall thread polling: %v", err)
++		return
++	}
++	addr, errno := hostsyscall.RawSyscall6(unix.SYS_MMAP, 0, maxAckSlots*ackSlotSize, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_SHARED, uintptr(fd), 0)
++	if errno != 0 {
++		log.Warningf("PERF: cannot map the file for syscall thread polling: %v", errno)
++		return
++	}
++	ackFD, ackMapping = fd, addr
++}
++
++// ackFilter returns the start of the stub filter that allows
++// pwrite(ackFD, _, 4, _) from the init code of the stub.
++func ackFilter() []bpf.Instruction {
++	if ackFD < 0 {
++		return nil
++	}
++	const load = bpf.Ld | bpf.Abs | bpf.W
++	const jeq = bpf.Jmp | bpf.Jeq | bpf.K
++	const jgt = bpf.Jmp | bpf.Jgt | bpf.K
++	// Offsets in struct seccomp_data: nr 0, arch 4, ip 8, args 16. The stub
++	// has the same upper 32 bits everywhere (see alignStubStart).
++	type check struct {
++		off  uint32
++		code uint16
++		k    uint32
++		want bool
++	}
++	checks := []check{
++		{0, jeq, unix.SYS_PWRITE64, true},
++		{4, jeq, linux.AUDIT_ARCH_X86_64, true},
++		{12, jeq, uint32(stubStart >> 32), true},
++		{8, jgt, uint32(stubStart), true},
++		{8, jgt, uint32(stubSysmsgStart), false},
++		{16, jeq, uint32(ackFD), true},
++		{20, jeq, 0, true},
++		{32, jeq, 4, true},
++		{36, jeq, 0, true},
++	}
++	var p []bpf.Instruction
++	for i, c := range checks {
++		out := uint8(2*(len(checks)-i-1) + 1) // to after the return
++		p = append(p, bpf.Stmt(load, c.off))
++		if c.want {
++			p = append(p, bpf.Jump(c.code, c.k, 0, out))
++		} else {
++			p = append(p, bpf.Jump(c.code, c.k, out, 0))
++		}
++	}
++	return append(p, bpf.Stmt(bpf.Ret|bpf.K, uint32(linux.SECCOMP_RET_ALLOW)))
++}
++
++// initSpin chooses the protocol for t, if possible.
++func (t *syscallThread) initSpin() {
++	if ackFD < 0 {
++		return
++	}
++	// Slots aren't reused: processes are, see globalPool.
++	slot := nextAckSlot.Add(1) - 1
++	if slot >= maxAckSlots {
++		nextAckSlot.Store(maxAckSlots)
++		return
++	}
++	off := uintptr(slot) * ackSlotSize
++	t.spin.ack = (*uint32)(unsafe.Pointer(ackMapping + off))
++	atomic.StoreUint32(t.spin.ack, 0) // allocates the page
++	t.sentryMessage.ackFD = uint64(ackFD)
++	t.sentryMessage.ackOff = uint64(off)
++}
++
++// prepareSpinDetach is called when the thread (re)starts its loop and goes to
++// sleep; detach() then receives the notification.
++func (t *syscallThread) prepareSpinDetach() {
++	atomic.StoreUint32(&t.sentryMessage.spin, 0)
++	t.spin.notified = true
++}
++
++func (t *syscallThread) setAsyncWake(async bool) {
++	if t.spin.async == async {
++		return
++	}
++	flags := uintptr(linux.SECCOMP_USER_NOTIF_FD_SYNC_WAKE_UP)
++	if async {
++		flags = 0
++	}
++	hostsyscall.RawSyscallErrno(unix.SYS_IOCTL, uintptr(t.seccompNotify.Load()), linux.SECCOMP_IOCTL_NOTIF_SET_FLAGS, flags)
++	t.spin.async = async
++}
++
++// spinSyscall runs the system call in sentryMessage and waits for its end.
++func (t *syscallThread) spinSyscall() error {
++	msg := t.sentryMessage
++	start := cputicks()
++	idle := start - t.spin.lastEnd
++	// Poll only in long bursts (fork and exec have short ones, for which waking
++	// up the thread on another CPU costs more than polling saves), and not if
++	// the host is too busy for the fast path of context switches either.
++	if idle < spinTicks {
++		t.spin.streak = min(t.spin.streak+1, 2*minStreak)
++	} else {
++		t.spin.streak = max(t.spin.streak-4, 0)
++	}
++	burst := t.spin.streak >= minStreak && fastpath.sentryFastPath()
++	wasPolling := atomic.LoadUint32(&msg.spin) != 0 && idle < spinTicks*3/4
++	var spin uint32
++	if burst {
++		spin = uint32(spinTicks)
++	}
++	atomic.StoreUint32(&msg.spin, spin)
++	req := msg.state + 1
++	atomic.StoreUint32(&msg.state, req)
++
++	if t.spin.notified {
++		t.setAsyncWake(burst)
++		t.spin.notified = false
++		if err := t.notifySeccompThread(); err != nil {
++			return err
++		}
++		wasPolling = burst
++	}
++	if wasPolling {
++		for i := 0; cputicks()-start < spinTicks; i++ {
++			if atomic.LoadUint32(t.spin.ack) == req {
++				t.spin.lastEnd = cputicks()
++				return nil
++			}
++			spinloop()
++		}
++		// A long call, or the thread doesn't get a CPU.
++		atomic.StoreUint32(&msg.spin, 0)
++	}
++	// Block until the thread sleeps. It may have gone to sleep before it saw
++	// the request: then wake it up, once.
++	for try := 0; ; try++ {
++		if err := t.waitForSeccompNotify(); err != nil {
++			return err
++		}
++		if atomic.LoadUint32(t.spin.ack) == req {
++			break
++		}
++		if try == 1 {
++			t.kill()
++			return fmt.Errorf("syscall thread sleeps without having handled request %d", req)
++		}
++		if err := t.notifySeccompThread(); err != nil {
++			return err
++		}
++	}
++	t.spin.notified = true
++	t.spin.lastEnd = cputicks()
++	return nil
++}
+diff --git a/pkg/sentry/platform/systrap/systrap.go b/pkg/sentry/platform/systrap/systrap.go
+index 2f73359..e52a20c 100644
+--- a/pkg/sentry/platform/systrap/systrap.go
++++ b/pkg/sentry/platform/systrap/systrap.go
+@@ -332,6 +332,8 @@ func New(opts platform.Options) (*Systrap, error) {
+ 		stubInit()
+ 		opts.StartupTimer.Reached("systrap stub initialized")
+ 
++		initAckFile()
++
+ 		// Create the source process for the global pool. This must be
+ 		// done before initializing any other processes.
+ 		usesSeccompNotify := false

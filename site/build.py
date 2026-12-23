@@ -13,9 +13,10 @@ rtt = round(prod["health_rtt_ms"]["p50"])
 calls = [("Run a command", "exec_ms"), ("New sandbox, image on the host", "create_warm_ms"), ("Snapshot", "snapshot_ms"), ("Sandbox from a snapshot", "restore_ms")]
 latency = [[name, rtt, max(0, round(prod[k]["p50"]) - rtt)] for name, k in calls]
 
-runs = {r["label"]: r["samples"] for r in load("bench/isolation/results/final.cpu-upgrade.json")["runs"]}
+runs = {r["label"]: r["samples"] for r in load("bench/isolation/results/v0.1.cpu-upgrade.json")["runs"]}
 print("isolation runs:", list(runs))
 NATIVE, BOX = "native", "gv-systrap-file-nested"
+runs[NATIVE] = {k: v + runs["native#2"][k] for k, v in runs[NATIVE].items()}  # before and after
 KINDS = [("Computing, all cores (Python)", "cpu_python_all_cores"), ("Reading a large file", "seq_read_512M"), ("Import pandas", "import_pandas"), ("Start Python", "python_startup_x10"),
          ("pip install", "pip_install"), ("git clone", "git_clone"), ("Compile C, all cores", "c_compile_lua_jN"), ("Compile C, 2 at once", "c_compile_lua_j2"), ("git status", "git_status_x10"), ("Start a program (exec)", "sys_exec_300"), ("Copy a process (fork)", "sys_fork_500")]
 slow = [[n, round(st.median(runs[BOX][k]) / st.median(runs[NATIVE][k]), 1)] for n, k in KINDS if k in runs[NATIVE] and k in runs[BOX]]

@@ -1,0 +1,151 @@
+Cheaper mmap and munmap in loops. Freed pages stay recyclable for up to 5 ms (at most 8 MB of them)
+instead of being punched out of the memory file at once; Allocate() zeroes recycled pages. Writable
+anonymous mappings of at most 64 KB are committed and mapped in one host call, without page faults.
+
+diff --git a/pkg/sentry/mm/pma.go b/pkg/sentry/mm/pma.go
+index 55cbe05..f5f3092 100644
+--- a/pkg/sentry/mm/pma.go
++++ b/pkg/sentry/mm/pma.go
+@@ -332,7 +332,8 @@ func (mm *MemoryManager) getPMAsInternalLocked(ctx context.Context, vseg vmaIter
+ 					// hugepage-backed, the caller won't commit every allocated
+ 					// page since hugeMaskAR is ar expanded to huge alignment,
+ 					// unless only one page in optAR falls into the huge page.
+-					if callerIndirectCommit && (huge || allocAR.Length() == hostarch.Addr(hostarch.PageSize)) {
++					// It commits all of them if it asked for all of them.
++					if callerIndirectCommit && (huge || ar.IsSupersetOf(allocAR)) {
+ 						allocOpts.Mode = pgalloc.AllocateCallerIndirectCommit
+ 					}
+ 					fr, err := mm.mf.Allocate(uint64(allocAR.Length()), allocOpts)
+diff --git a/pkg/sentry/mm/syscalls.go b/pkg/sentry/mm/syscalls.go
+index 0f6f86a..9e26f45 100644
+--- a/pkg/sentry/mm/syscalls.go
++++ b/pkg/sentry/mm/syscalls.go
+@@ -74,6 +74,10 @@ func (mm *MemoryManager) HandleUserFault(ctx context.Context, addr hostarch.Addr
+ 	return err
+ }
+ 
++// maxCommitOnMMap is the size up to which MMap commits writable anonymous
++// mappings.
++const maxCommitOnMMap = 64 << 10
++
+ // MMap establishes a memory mapping.
+ //
+ // +checklocksexclude:mm.mappingMu
+@@ -161,6 +165,12 @@ func (mm *MemoryManager) MMap(ctx context.Context, opts memmap.MMapOpts) (hostar
+ 		// Get pmas and map as requested.
+ 		mm.populateVMAAndUnlock(ctx, vseg, ar, opts.PlatformEffect)
+ 
++	case opts.Mappable == nil && length <= maxCommitOnMMap && opts.Perms.Write && !opts.GrowsDown:
++		// Tiny writable mappings are almost always touched at once. Committing
++		// them here costs little (the pages are often recycled ones that are
++		// still committed) and saves a host page fault per page.
++		mm.populateVMAAndUnlock(ctx, vseg, ar, memmap.PlatformEffectCommit)
++
+ 	case opts.Mappable == nil && length <= hostarch.Addr(hostarch.HugePageSize):
+ 		// NOTE(b/63077076, b/63360184): Get pmas and map eagerly in the hope
+ 		// that doing so will save on future page faults. We only do this for
+diff --git a/pkg/sentry/pgalloc/pgalloc.go b/pkg/sentry/pgalloc/pgalloc.go
+index e821d1c..5065306 100644
+--- a/pkg/sentry/pgalloc/pgalloc.go
++++ b/pkg/sentry/pgalloc/pgalloc.go
+@@ -126,6 +126,16 @@ type MemoryFile struct {
+ 	// transitions from false to true.
+ 	releaseCond sync.Cond
+ 
++	// Waste is released after releaseDelay, or at once when there are
++	// maxDelayedWaste bytes of it or releaseNow is set, so that programs that
++	// map and unmap (or fork) in a loop recycle warm pages. Recycled pages are
++	// zeroed by Allocate(). pendingWaste is an upper bound of the waste
++	// created since the last release; releaseTimerSet is true while a timer
++	// that sets releaseNow is pending. All are protected by mu.
++	releaseNow      bool
++	releaseTimerSet bool
++	pendingWaste    uint64
++
+ 	// unfreeSmall and unfreeHuge track information for non-free ranges backed
+ 	// by small/huge pages respectively. Each unfreeSet also contains segments
+ 	// representing chunks that are backed by a different page size. Gaps in
+@@ -227,6 +237,11 @@ type MemoryFile struct {
+ 	chunks atomic.Pointer[[]chunkInfo]
+ }
+ 
++const (
++	releaseDelay    = 5 * time.Millisecond
++	maxDelayedWaste = 8 << 20
++)
++
+ const (
+ 	chunkShift = 30
+ 	chunkSize  = 1 << chunkShift // 1 GB
+@@ -1430,6 +1445,7 @@ func (f *MemoryFile) decRef(fr memmap.FileRange, asyncLoadTempRef bool) {
+ 				wasteFR := ufseg.Range()
+ 				unwaste.RemoveFullRange(wasteFR)
+ 				haveWaste = true
++				f.pendingWaste += wasteFR.Length()
+ 				// Reclassify waste memory as System until it's recycled or
+ 				// released.
+ 				f.memAcct.MutateFullRange(wasteFR, func(maseg memAcctIterator) bool {
+@@ -1453,8 +1469,9 @@ func (f *MemoryFile) decRef(fr memmap.FileRange, asyncLoadTempRef bool) {
+ 
+ 	// Wake the releaser if we marked any pages as waste. Leave this until just
+ 	// before unlocking f.mu.
+-	if haveWaste && !f.haveWaste {
++	if haveWaste && (!f.haveWaste || (!f.releaseNow && f.pendingWaste >= maxDelayedWaste)) {
+ 		f.haveWaste = true
++		f.releaseNow = f.releaseNow || f.pendingWaste >= maxDelayedWaste
+ 		f.releaseCond.Signal()
+ 	}
+ }
+@@ -1476,7 +1493,20 @@ MainLoop:
+ 				return
+ 			}
+ 			if f.haveWaste {
+-				break
++				if f.releaseNow {
++					break
++				}
++				if !f.releaseTimerSet {
++					f.releaseTimerSet = true
++					time.AfterFunc(releaseDelay, func() {
++						f.mu.Lock()
++						defer f.mu.Unlock()
++						f.releaseTimerSet = false
++						f.releaseWasteNowLocked()
++					})
++				}
++				f.releaseCond.Wait()
++				continue
+ 			}
+ 			if f.opts.DelayedEviction == DelayedEvictionEnabled && !f.opts.UseHostMemcgPressure {
+ 				// No work to do. Evict any pending evictable allocations to
+@@ -1507,6 +1537,18 @@ MainLoop:
+ 			}
+ 		}
+ 		f.haveWaste = false
++		f.releaseNow = false
++		f.pendingWaste = 0
++	}
++}
++
++// releaseWasteNowLocked ends the delay of the current waste, if any.
++//
++// +checklocks:f.mu
++func (f *MemoryFile) releaseWasteNowLocked() {
++	if f.haveWaste && !f.releaseNow {
++		f.releaseNow = true
++		f.releaseCond.Signal()
+ 	}
+ }
+ 
+diff --git a/pkg/sentry/pgalloc/save_restore.go b/pkg/sentry/pgalloc/save_restore.go
+index b369f1c..c1495b3 100644
+--- a/pkg/sentry/pgalloc/save_restore.go
++++ b/pkg/sentry/pgalloc/save_restore.go
+@@ -196,6 +196,7 @@ func (f *MemoryFile) SaveTo(ctx context.Context, w io.Writer, opts *SaveOpts) er
+ 	f.mu.Lock()
+ 	defer f.mu.Unlock()
+ 	for f.haveWaste {
++		f.releaseWasteNowLocked()
+ 		f.mu.Unlock()
+ 		runtime.Gosched()
+ 		f.mu.Lock()
