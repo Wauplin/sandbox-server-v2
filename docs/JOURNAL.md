@@ -310,3 +310,30 @@ Second request: get every terminal-bench 2 task green, honestly (no task or test
 - **protein-assembly**: impossible to pass honestly (broken at source, above).
 
 So with dated packages + the right flavor + retries for the one random oracle (bn-fit-modify, ~17.6%) + the disclosed verifier multiplier, the sandbox passes **88 of 89** — more than a bare Job's 81 — and the 89th cannot be passed by anything without editing the task.
+
+## 2026-12-23 · Faster reads and huge pages (patches 0007, 0008, `experiments/speed/`)
+Aim: `query-optimize`, `schemelike-metacircular-eval` and `compile-compcert` within their limits on cpu-upgrade. **Not reached for the first two on cpu-upgrade.** Both patches help their part of the work and are general. All numbers cpu-upgrade; nodes are shared (64 CPUs, load 5 to 90), so only runs of one Job are compared.
+
+**0007, mapped reads.** The slow query makes about 2,600 `pread64` of one page per million SQLite steps. The sentry answered each with a `preadv` on the host file; the gofer is not involved. After 64 small reads of a file that is not open for writing, the sentry now maps it and copies from there.
+- 500M steps, base and new build in turn, 4 rounds, medians: native 19.3 s, base 27.3, both patches 23.0 (`results/query.r2.log`; the memory rule below came later). The delivered build on another, busier Job: native 23.4, base 37.0, new 32.6 (`query.rc3.log`); there the four rounds gained 6, 8, 39 and 1%, so the gain depends much on the node.
+- **It narrows the gap and does not make the task pass.** Full verifier, one run, a build with both patches and longer spinning: 1059 s against Harbor's 900 s (v0.1 958 s, `sbx` 1082 s, native 868 s, all single runs). No gain can be seen on the full task.
+- Risk: a page that is not in the host's cache now blocks a sentry thread in a page fault, where Go cannot give its processor to another goroutine as it does in a system call. Not measured with a cold or slow disk.
+
+**0008, huge pages.** `shmem_enabled` is `never` in a Job, so gVisor turned its huge pages off. `MADV_COLLAPSE` works all the same (`hostmem.sh`): 0.35 µs per 4 KB page against 2.66 for a first touch.
+- First touch of 256 MB, per page: 3.29 → 0.62 µs (native 2.11). A child that writes 64 MB after fork: 5.79 → 0.94 (native 3.15). Mappings under 2 MB, fork and exec: within noise (`results/micro.rc2.log`).
+- Large Coq files (256 MB minor heap per process): 133 → 102 s (native 96), one round. With the longer spinning too, three rounds: 57 s, base 73-75, native 61-64 (`compcert.c1.log`; its OCaml step is broken, ignore it). OCaml compilation does **not** gain: 60 → 65 s (native 32), one round, and that kind of work is a large part of `compile-compcert`. We have no full run of it with the delivered build.
+- Risk, memory: a program that touches one page in every 2 MB of 1 GB went from 21 to 1044 MB. Ordinary ones (Python, 4 × node, idle) do not change.
+- **Memory rule**: with a limit, huge pages may only fill a sandbox up to half of it; the OOM killer grants the rest of that half each time it samples usage. Without any rule a sparse program in 1 GB was killed. A first version, a mere on/off switch at half, still lost 3 and 6 of 8 parallel sparse programs in 2 of 3 rounds, because samples are up to 250 ms apart. With the budget all five cases of `limit.sh` behave like the base in 6 of 6 rounds. Without a limit there is no cap; the daemon always sets one.
+- The sentry's own filter allows one more `madvise` advice, on its own memory. The stub's filter is unchanged.
+
+**Checks on the delivered build** (clean build of the exported patches, `Wauplin/sbx2-dev/speed/rc3`): `stress.c`, `hugestress.c` (partial unmap, DONTNEED, fork, reads against the end of a file) and a checkpoint with two restores say OK; `tests/run.sh` passes 11 of 11, GPU and packages included. 24 sandboxes at once: no difference beyond noise (47-63 s both, 8 rounds, `crowd.rc3.log`).
+
+**`schemelike-metacircular-eval` still fails on cpu-upgrade**: one program of 63 over 60 s (one full run, patches plus spinning, 343 s in all against 361 s for v0.1). It makes 519,000 pairs of mmap and munmap. A pair costs 48 µs in the sentry, 38 of them in two handoffs to the stub's system call thread; two context switches on one CPU alone cost 9-12 µs on these machines. Each call must change the stub's address space before it returns, so two handoffs are the minimum here.
+
+**Dropped**
+- Spinning for 100 µs instead of 20 before sleeping: 0-15% on scheme on a quiet node, nothing on a busy one, and 24 sandboxes on a Job got 8-12% slower.
+- Not populating small recycled ranges: only measured together with the spinning, no visible gain.
+- Pinning a sandbox to the CPUs of one L3 cache: from 10% faster to 60% slower, within the same Job. It depends on the neighbours.
+- Letting the stub's own threads call munmap: not tried. Guest code could then unmap parts of a stub process that is later reused for another process.
+- A first compile extract looked like a hang: it deleted `.vo` files before the OCaml step, so make proved everything again.
+- Not checked: cold disks, gVisor's own system call tests, other flavors, many large processes under huge pages for hours (fragmentation).

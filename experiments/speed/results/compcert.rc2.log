@@ -1,0 +1,4 @@
+HOST 6.12.115-140.210.amzn2023.x86_64 nproc=8 model name	: AMD EPYC 7R13 Processor 800000 100000 load 47.85 51.87 42.46 47/3285 24
+native 143574ms ocaml=31592 coq-small=13246 coq-big=96346 configure=733 gcc=1626 
+base 221113ms ocaml=59692 coq-small=20951 coq-big=132820 configure=2677 gcc=4527 
+rc2g 190271ms ocaml=64786 coq-small=14084 coq-big=102401 configure=3466 gcc=5068 

@@ -1,0 +1,24 @@
+HOST 6.12.120-145.218.amzn2023.x86_64 nproc=8 model name	: AMD EPYC 7R13 Processor 800000 100000 load 13.17 17.84 28.44 19/4640 22
+64
+pid 1's current affinity mask: ffffffffffffffff
+0-7,32-39
+Thread(s) per core:                      2
+Core(s) per socket:                      32
+Socket(s):                               1
+NUMA node(s):                            2
+NUMA node0 CPU(s):                       0-15,32-47
+NUMA node1 CPU(s):                       16-31,48-63
+L3 of cpu 0: 0-7,32-39
+native 13713ms 25741c18
+c3 34263ms 25741c18
+L3 0-7,32-39 c3 44075ms 25741c18
+native 21356ms 25741c18
+c3 35434ms 25741c18
+L3 8-15,40-47 c3 35182ms 25741c18
+native 22529ms 25741c18
+c3 42514ms 25741c18
+L3 8-15,40-47 c3 42344ms 25741c18
+native 21260ms 25741c18
+c3 37146ms 25741c18
+L3 24-31,56-63 c3 34545ms 25741c18
+Job 6b2b456a1ba84414f28bdbb8 completed

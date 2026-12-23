@@ -22,7 +22,7 @@ CHUNK = 16 * 1024 * 1024
 MAX_OUTPUT = 64 * 1024 * 1024  # characters of stdout, and of stderr, that a result keeps
 MAX_FILE = 16 * 1024**3  # a sandbox can show a file of any size: 1 TB of zeros costs it nothing
 # Where the server binaries live: a bucket, mounted read-only in the Job.
-DIST = os.environ.get("SBX_DIST", "Wauplin/sbx2-dev/v0.2")
+DIST = os.environ.get("SBX_DIST", "Wauplin/sbx2-dev/v0.3")
 
 # The binaries are copied out of the mount: a sandbox must not depend on it.
 _BOOT = """set -e
