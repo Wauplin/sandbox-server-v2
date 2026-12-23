@@ -3,7 +3,7 @@
 <title>Sandboxes v2: a real computer for code you don't trust</title>
 <meta name="description" content="Product vision for sandboxes on Hugging Face Jobs where code is really root.">
 <link rel="stylesheet" href="style.css"></head><body>
-<nav><div class="wrap"><b>Sandboxes v2</b><a href="index.html" aria-current="page">Vision</a><a href="technical.html">How it works</a><a href="agents.html">For agents</a></div></nav>
+<nav><div class="wrap"><b>Sandboxes v2</b><a href="index.html" aria-current="page">Vision</a><a href="technical.html">How it works</a><a href="next.html">Where it goes</a><a href="agents.html">For agents</a></div></nav>
 <main class="wrap">
 
 <header class="hero">
@@ -97,6 +97,7 @@ curl: (6) Could not resolve host: example.com
   <div class="head"><h2>Does it hold up on real work?</h2><p>We ran the whole of terminal-bench 2 with its reference solutions, through the real Harbor, on v2.</p></div>
   <dl class="nums" id="proof-nums"></dl>
   <p style="margin-top:1.6rem" id="proof-text"></p>
+  <p class="muted small">The newer suites — terminal-bench 2.1 and 4.0 — are not in Harbor's registry. We ran them with a harness of our own instead: <a href="next.html#benchmarks">87 of 89 on 2.1, outside Harbor</a>.</p>
 </section>
 
 <section id="sketches">
@@ -153,9 +154,9 @@ curl: (6) Could not resolve host: example.com
     <li><b>Do we want to own a patched gVisor?</b> Six small patches today, and security releases to follow. The best outcome is to have them accepted upstream.</li>
     <li><b>Who reviews the security?</b> We attacked it ourselves. It needs people who do that for a living before strangers share a Job.</li>
     <li><b>Where do startup seconds go?</b> Our part of a new Job's start is about 1 second. Faster dedicated sandboxes need faster Job scheduling, or a few warm Jobs kept ready.</li>
-    <li><b>Which clients first?</b> There is a small Python client, a command line and a Harbor plug-in here. Nothing is wired into <code>hf</code> or <code>huggingface_hub</code>, on purpose.</li>
+    <li><b>Which clients first?</b> There is a small Python client, a command line and a Harbor plug-in here. Nothing is wired into <code>hf</code> or <code>huggingface_hub</code>, on purpose — but the Hub already ships a v1 <code>Sandbox</code> and an <code>hf sandbox</code>, so v2 is an engine swap under them, not a new product. <a href="next.html#integration">How that would land</a>.</li>
   </ul>
-  <p style="margin-top:1.6rem"><a href="technical.html">Read how it works, what we measured and what we dropped</a></p>
+  <p style="margin-top:1.6rem"><a href="technical.html">Read how it works, what we measured and what we dropped</a> · <a href="next.html">where it goes next: newer benchmarks, elastic pools, the trade-offs</a></p>
 </section>
 </main>
 <footer><div class="wrap">Sandboxes v2, an exploration. Code: Wauplin/sandbox-server-v2 (private).</div></footer>
